@@ -103,7 +103,6 @@ public sealed class AddPicker : Window
         WidgetKind.ScreenTime => "Screen time",
         WidgetKind.SystemMeters => "System meters",
         WidgetKind.SunCompass => "Sun compass",
-        WidgetKind.Calculator => "Calculator",
         _ => kind.ToString(),
     };
 

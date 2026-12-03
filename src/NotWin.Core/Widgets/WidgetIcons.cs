@@ -28,7 +28,6 @@ public static class WidgetIcons
         WidgetKind.Toggle => "switch",
         WidgetKind.SystemMeters => "bars",
         WidgetKind.SunCompass => "sun",
-        WidgetKind.Calculator => "calc",
         _ => "star",
     };
 }

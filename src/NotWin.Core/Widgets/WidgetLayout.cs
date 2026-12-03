@@ -11,8 +11,6 @@ public enum WidgetKind
     Clock, Snake, Timer, Calendar, Weather, Media, Battery, Photo, Folder, Agenda, TicTacToe, Notes, Alarm,
     // Plan 13: the Nothing widget sheet.
     Toggle, AnalogClock, WorldClock, StackedClock, Stopwatch, ScreenTime, SystemMeters, SunCompass,
-    // Plan 15 (user 2026-12-03): a Nothing-style calculator.
-    Calculator,
 }
 
 /// <summary>A widget's size in grid cells (136 px cells with 12 px gaps, unscaled; spec §5).</summary>
@@ -40,7 +38,7 @@ public sealed record WidgetPlacement(WidgetKind Kind, WidgetSize Size, int X, in
 
 public static class WidgetRules
 {
-    private static readonly WidgetSize S11 = new(1, 1), S21 = new(2, 1), S22 = new(2, 2), S31 = new(3, 1), S33 = new(3, 3), S42 = new(4, 2), S12 = new(1, 2), S23 = new(2, 3);
+    private static readonly WidgetSize S11 = new(1, 1), S21 = new(2, 1), S22 = new(2, 2), S31 = new(3, 1), S33 = new(3, 3), S42 = new(4, 2), S12 = new(1, 2);
 
     /// <summary>Allowed sizes in cycling order; the first is the default (mockup <c>W[].sizes</c>).</summary>
     public static IReadOnlyList<WidgetSize> Sizes(WidgetKind kind) => kind switch
@@ -61,7 +59,6 @@ public static class WidgetRules
         WidgetKind.AnalogClock or WidgetKind.SunCompass => [S11, S22],
         WidgetKind.StackedClock => [S12, S11],
         WidgetKind.ScreenTime or WidgetKind.SystemMeters => [S21, S22],
-        WidgetKind.Calculator => [S23], // a portrait keypad (user 2026-12-03)
         _ => [S11, S21, S22],
     };
 
@@ -85,8 +82,8 @@ public static class WidgetRules
     [
         WidgetKind.Photo, WidgetKind.Folder, WidgetKind.Toggle, WidgetKind.Clock, WidgetKind.AnalogClock, WidgetKind.StackedClock,
         WidgetKind.WorldClock, WidgetKind.Snake, WidgetKind.TicTacToe, WidgetKind.Timer, WidgetKind.Stopwatch, WidgetKind.Calendar,
-        WidgetKind.Agenda, WidgetKind.Notes, WidgetKind.Alarm, WidgetKind.Calculator, WidgetKind.Weather, WidgetKind.Media,
-        WidgetKind.Battery, WidgetKind.ScreenTime, WidgetKind.SystemMeters, WidgetKind.SunCompass,
+        WidgetKind.Agenda, WidgetKind.Notes, WidgetKind.Alarm, WidgetKind.Weather, WidgetKind.Media, WidgetKind.Battery,
+        WidgetKind.ScreenTime, WidgetKind.SystemMeters, WidgetKind.SunCompass,
     ];
 }
 

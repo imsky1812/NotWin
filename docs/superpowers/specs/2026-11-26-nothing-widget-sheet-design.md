@@ -343,15 +343,3 @@ dot art; a blocked mic / camera is a plain card with a slashed icon.
   folder, and is found in search. Core: CustomApps / CustomAppsStore.
 - **Settings restyle:** each section is its own rounded card with a mono label; the header is a red dot + "SETTINGS" in
   the mono face with a round ✕ chip; Quit is a red-outlined full-width button.
-
-### Plan 15 (user 2026-12-03): a Nothing-style calculator widget
-
-Inspired by WacOS's macOS calculator, but rebuilt in NotWin's own language (not a macOS copy): a dot-matrix display
-over round keys, monochrome digits with a red operator column, on the dark card.
-
-- **Engine:** `NotWin.Core.Widgets.Calculator` — a click-driven four-function calculator, pocket-calculator rules
-  (operators fold left to right, no precedence), `decimal` so the display never shows float noise (0.1 + 0.2 = 0.3),
-  divide-by-zero → "Error", a 12-digit entry cap, percent and ±. Fully unit-tested.
-- **Widget:** `CalculatorWidget`, kind `Calculator`, size 2×3 only (a portrait keypad). The display is the dot-matrix
-  font (a new "." glyph was added for the decimal point); keys are round, operators red, all theme-aware. Click-only
-  for now (physical-keyboard typing would need a focused popup like Notes).
