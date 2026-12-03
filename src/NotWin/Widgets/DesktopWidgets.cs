@@ -194,10 +194,14 @@ public sealed class DesktopWidgets : IDisposable
             Log.Error($"widget {p.Kind} failed to build", e);
             return false;
         }
+        // A small inset so the hover lift has room to grow into without clipping the window edge (user 2026-12-03: the
+        // 1.02 lift was spilling past the card-sized window). 1.3% of the longer side covers the 1% half-growth at 1.02.
+        if (!Editing) card.Margin = new Thickness(Math.Ceiling(Math.Max(p.Size.PxW, p.Size.PxH) * 0.013));
         WidgetRoots.Fill(slot.Root, card, p.Size, _scale);
         // Smooth transitions (user 2026-12-03): a card fades and scales in when it is built (desktop shown, a toggle
-        // flipped, theme or edit mode changed). Only grows up to full size, so it never spills past the widget window.
-        // (No hover lift here: each widget's window is sized to the card, so scaling above 1.0 would clip its edge.)
+        // flipped, theme or edit mode changed), and lifts a little under the pointer. Per-second content updates happen
+        // inside the widget, not here, so the clock does not animate every tick.
+        if (!Editing) NotWin.Theme.Motion.Hover(card);
         NotWin.Theme.Motion.PopIn(card, fromScale: 0.98, fromY: 0, delay: delay);
         return true;
     }

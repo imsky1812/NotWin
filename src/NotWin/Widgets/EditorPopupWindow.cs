@@ -15,6 +15,7 @@ namespace NotWin.Widgets;
 public class EditorPopupWindow : Window
 {
     private bool _closed;
+    private PopupScrim? _scrim;
 
     /// <param name="themed">Follow the widgets' light / dark theme (the Notes editor, user 2026-11-26); otherwise dark.</param>
     protected EditorPopupWindow(FrameworkElement content, double width, bool themed = false)
@@ -44,12 +45,15 @@ public class EditorPopupWindow : Window
     {
         if (_closed) return;
         _closed = true;
+        _scrim?.CloseNow();
+        _scrim = null;
         Dispatcher.BeginInvoke(() => { try { Close(); } catch (InvalidOperationException) { } });
     }
 
     /// <summary>Shows the popup right of <paramref name="widget"/> (screen px), or left of it without room, and activates it.</summary>
     public void ShowNextTo(RectI widget)
     {
+        _scrim = PopupScrim.Open(); // dim the background behind the editor (user 2026-12-03)
         Opacity = 0;
         Left = widget.Left;
         Top = widget.Top;
