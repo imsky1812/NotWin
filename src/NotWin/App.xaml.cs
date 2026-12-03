@@ -192,7 +192,7 @@ public partial class App : Application
             _notch = new Notch.NotchController(_tray!, _mouse,
                 dockCtl is null ? null : () => dockCtl.Settings,
                 dockCtl is null ? null : dockCtl.UpdateSettings);
-            _notch.SetFullscreen(_fullscreen!.IsFullscreen);
+            _notch.SetFullscreen(NotchCovered());
 
             // The shared timer (spec §6.6): notch tile + live state now, the desktop widget in Plan 5.
             var minutes = dockCtl?.Settings.TimerMinutes ?? 25;
@@ -234,7 +234,10 @@ public partial class App : Application
                     => new Notch.Dashboard.Tiles.ToolTile(kind, tools.Run),
                 _ => new Notch.Dashboard.PlaceholderTile(kind),
             };
-            _fullscreen.Changed += fs => _notch?.SetFullscreen(fs);
+            // The notch hides when the screen is covered: a true-fullscreen app, or a maximized window in front
+            // (user 2026-12-03: the notch floated over a maximized window). The dock already uses the same signals.
+            _fullscreen!.Changed += _ => _notch?.SetFullscreen(NotchCovered());
+            _fullscreen.MaximizedChanged += _ => _notch?.SetFullscreen(NotchCovered());
             _launcher.Launched += name => _notch?.Opening(name);
 
             // Music state: the system media session (Changed arrives on this UI thread).
@@ -709,6 +712,9 @@ public partial class App : Application
         try { _appBar?.Dispose(); }
         finally { _taskbar?.Dispose(); }
     }
+
+    // The notch is hidden when the screen is covered: a fullscreen app or a maximized window in front (user 2026-12-03).
+    private bool NotchCovered() => _fullscreen is { } fs && (fs.IsFullscreen || fs.IsMaximizedFront);
 
     // "Add a program from your PC…" (Plan 14, user 2026-11-27: a game on D: that the launcher couldn't see). Picks an
     // exe or shortcut, remembers it (so search and folders find it from now on), and returns it to drop into the folder.
