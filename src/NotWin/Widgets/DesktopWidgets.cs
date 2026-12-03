@@ -196,9 +196,8 @@ public sealed class DesktopWidgets : IDisposable
         }
         WidgetRoots.Fill(slot.Root, card, p.Size, _scale);
         // Smooth transitions (user 2026-12-03): a card fades and scales in when it is built (desktop shown, a toggle
-        // flipped, theme or edit mode changed), and lifts a little under the pointer. Per-second content updates happen
-        // inside the widget, not here, so the clock does not animate every tick.
-        if (!Editing) NotWin.Theme.Motion.Hover(card);
+        // flipped, theme or edit mode changed). Only grows up to full size, so it never spills past the widget window.
+        // (No hover lift here: each widget's window is sized to the card, so scaling above 1.0 would clip its edge.)
         NotWin.Theme.Motion.PopIn(card, fromScale: 0.98, fromY: 0, delay: delay);
         return true;
     }
