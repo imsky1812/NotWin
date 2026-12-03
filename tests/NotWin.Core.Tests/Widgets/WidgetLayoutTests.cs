@@ -164,8 +164,8 @@ public sealed class WidgetLayoutTests
         Assert.True(WidgetRules.IsRepeatable(Folder));
         Assert.False(WidgetRules.IsRepeatable(Clock));
         Assert.Equal([Photo, Folder, WidgetKind.Toggle, Clock, WidgetKind.AnalogClock, WidgetKind.StackedClock, WidgetKind.WorldClock, Snake,
-            WidgetKind.TicTacToe, WidgetKind.Timer, WidgetKind.Stopwatch, Calendar, WidgetKind.Agenda, WidgetKind.Notes, WidgetKind.Alarm, Weather,
-            Media, Battery, WidgetKind.ScreenTime, WidgetKind.SystemMeters, WidgetKind.SunCompass], WidgetRules.PickerOrder);
+            WidgetKind.TicTacToe, WidgetKind.Timer, WidgetKind.Stopwatch, Calendar, WidgetKind.Agenda, WidgetKind.Notes, WidgetKind.Alarm, WidgetKind.Calculator,
+            Weather, Media, Battery, WidgetKind.ScreenTime, WidgetKind.SystemMeters, WidgetKind.SunCompass], WidgetRules.PickerOrder);
     }
 
     [Fact]
@@ -201,10 +201,10 @@ public sealed class WidgetLayoutTests
     {
         var l = DesktopLayout.Sanitize(null, 1600, 900, Ids());
         Assert.Equal([Photo, Folder, WidgetKind.Toggle, WidgetKind.AnalogClock, WidgetKind.StackedClock, WidgetKind.WorldClock, WidgetKind.TicTacToe,
-            WidgetKind.Stopwatch, WidgetKind.Agenda, WidgetKind.Notes, WidgetKind.Alarm, WidgetKind.ScreenTime, WidgetKind.SystemMeters, WidgetKind.SunCompass], l.Addable());
+            WidgetKind.Stopwatch, WidgetKind.Agenda, WidgetKind.Notes, WidgetKind.Alarm, WidgetKind.Calculator, WidgetKind.ScreenTime, WidgetKind.SystemMeters, WidgetKind.SunCompass], l.Addable());
         var snake = l.Widgets.Single(p => p.Kind == Snake).Id;
         Assert.Equal([Photo, Folder, WidgetKind.Toggle, WidgetKind.AnalogClock, WidgetKind.StackedClock, WidgetKind.WorldClock, Snake, WidgetKind.TicTacToe,
-            WidgetKind.Stopwatch, WidgetKind.Agenda, WidgetKind.Notes, WidgetKind.Alarm, WidgetKind.ScreenTime, WidgetKind.SystemMeters, WidgetKind.SunCompass], l.Remove(snake).Addable());
+            WidgetKind.Stopwatch, WidgetKind.Agenda, WidgetKind.Notes, WidgetKind.Alarm, WidgetKind.Calculator, WidgetKind.ScreenTime, WidgetKind.SystemMeters, WidgetKind.SunCompass], l.Remove(snake).Addable());
     }
 
     [Fact]
