@@ -40,7 +40,7 @@ public sealed record WidgetPlacement(WidgetKind Kind, WidgetSize Size, int X, in
 
 public static class WidgetRules
 {
-    private static readonly WidgetSize S11 = new(1, 1), S21 = new(2, 1), S22 = new(2, 2), S31 = new(3, 1), S33 = new(3, 3), S42 = new(4, 2), S12 = new(1, 2), S23 = new(2, 3);
+    private static readonly WidgetSize S11 = new(1, 1), S21 = new(2, 1), S22 = new(2, 2), S31 = new(3, 1), S33 = new(3, 3), S42 = new(4, 2), S12 = new(1, 2);
 
     /// <summary>Allowed sizes in cycling order; the first is the default (mockup <c>W[].sizes</c>).</summary>
     public static IReadOnlyList<WidgetSize> Sizes(WidgetKind kind) => kind switch
@@ -61,7 +61,7 @@ public static class WidgetRules
         WidgetKind.AnalogClock or WidgetKind.SunCompass => [S11, S22],
         WidgetKind.StackedClock => [S12, S11],
         WidgetKind.ScreenTime or WidgetKind.SystemMeters => [S21, S22],
-        WidgetKind.Calculator => [S23], // a portrait keypad (user 2026-12-03)
+        WidgetKind.Calculator => [S11, S21], // a button tile; the keypad opens in a popup (user 2026-12-03)
         _ => [S11, S21, S22],
     };
 

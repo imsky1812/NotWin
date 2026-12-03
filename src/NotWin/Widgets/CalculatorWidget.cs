@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using NotWin.Core;
 using NotWin.Core.Widgets;
 using NotWin.Notch;
 using NotWin.Notch.Dashboard;
@@ -10,29 +11,88 @@ using NotWin.Notch.Dashboard;
 namespace NotWin.Widgets;
 
 /// <summary>
-/// A Nothing-style calculator (Plan 15, user 2026-12-03): a dot-matrix display over round keys — monochrome digits, a
-/// red operator column, like the dock's language rather than the macOS look it was inspired by. Click-only; the engine
-/// is <see cref="Calculator"/>. 2×3 only, so the keypad has room.
+/// A Nothing-style calculator (Plan 15, user 2026-12-03). The widget is a small button tile (a dot calculator icon);
+/// tapping it opens the keypad in a popup next to it (<see cref="CalculatorPopup"/>), the way the folder and notes
+/// widgets open their own windows. The engine (<see cref="Calculator"/>) is kept so a reopen shows the last result.
 /// </summary>
 public sealed class CalculatorWidget : IDesktopWidget
 {
-    private enum Role { Digit, Util, Operator }
-
     private readonly Calculator _calc = new();
-    private Border? _display;
+    private RectI _screen;
+    private CalculatorPopup? _popup;
 
     public WidgetKind Kind => WidgetKind.Calculator;
 
     public FrameworkElement Build(WidgetSize size)
     {
-        var contentW = size.PxW - 32.0; // the card pads 16 all round
-        var contentH = size.PxH - 32.0;
-        const double displayH = 84, gap = 8;
-        var cellW = contentW / 4.0;
-        var cellH = (contentH - displayH - gap) / 5.0;
-        var d = Math.Max(24, Math.Min(cellW, cellH) - 8); // round-key diameter, with a little room in its cell
+        var icon = new DotArtView { Rows = DotArt.Rows("calc"), Dot = 3, Gap = 1.3, Fill = WidgetTheme.Text, HorizontalAlignment = HorizontalAlignment.Center };
+        FrameworkElement content;
+        if (size.W >= 2)
+        {
+            icon.Margin = new Thickness(0, 0, 12, 0);
+            var label = WidgetTheme.Body("Calculator", 14, FontWeights.SemiBold);
+            label.VerticalAlignment = VerticalAlignment.Center;
+            content = new StackPanel
+            {
+                Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+                Children = { icon, label },
+            };
+        }
+        else
+        {
+            var label = WidgetTheme.Label("CALC");
+            label.HorizontalAlignment = HorizontalAlignment.Center;
+            label.Margin = new Thickness(0, 6, 0, 0);
+            content = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Children = { icon, label } };
+        }
 
-        var grid = new Grid();
+        var tile = new Border { Background = System.Windows.Media.Brushes.Transparent, Cursor = Cursors.Hand, Child = content };
+        tile.MouseLeftButtonUp += (_, e) => { e.Handled = true; OpenPopup(); };
+        return tile;
+    }
+
+    public void Placed(RectI screen, RectI monitor) => _screen = screen;
+
+    private void OpenPopup()
+    {
+        _popup?.CloseIfOpen();
+        _popup = CalculatorPopup.Show(_calc, _screen);
+    }
+
+    public void Dispose() => _popup?.CloseIfOpen();
+}
+
+/// <summary>The calculator keypad, in a popup next to the widget: a dot-matrix display over round keys (red operators).</summary>
+public sealed class CalculatorPopup : WidgetPopupWindow
+{
+    private enum Role { Digit, Util, Operator }
+
+    private readonly Calculator _calc;
+    private Border? _display;
+
+    private CalculatorPopup(Calculator calc)
+    {
+        _calc = calc;
+        Content = new Border
+        {
+            Background = WidgetTheme.Popup, BorderBrush = WidgetTheme.Edge, BorderThickness = new Thickness(1.5),
+            CornerRadius = new CornerRadius(26), Padding = new Thickness(14), Child = Keypad(),
+        };
+    }
+
+    public static CalculatorPopup Show(Calculator calc, RectI widget)
+    {
+        var popup = new CalculatorPopup(calc);
+        popup.ShowNear(widget);
+        return popup;
+    }
+
+    private FrameworkElement Keypad()
+    {
+        const double w = 252, h = 392, displayH = 84, gap = 8;
+        var d = Math.Min(w / 4.0, (h - displayH - gap) / 5.0) - 8;
+
+        var grid = new Grid { Width = w, Height = h };
         grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(displayH) });
         grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(gap) });
         grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
@@ -71,7 +131,6 @@ public sealed class CalculatorWidget : IDesktopWidget
             };
             return;
         }
-        // The dot-matrix number fills the display height and shrinks to fit when it gets long (right-aligned).
         _display.Child = new Viewbox
         {
             Stretch = Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center,
@@ -96,8 +155,8 @@ public sealed class CalculatorWidget : IDesktopWidget
         btn.MouseEnter += (_, _) => btn.Background = role == Role.Operator ? RedHover : KeyHover;
         btn.MouseLeave += (_, _) => btn.Background = bg;
         btn.MouseLeftButtonUp += (_, e) => { e.Handled = true; Run(act); };
-        NotWin.Theme.Motion.Hover(btn); // a small press/lift, like the notch tiles
-        return new Grid { Children = { btn } }; // centre the round key in its cell
+        NotWin.Theme.Motion.Hover(btn);
+        return new Grid { Children = { btn } };
     }
 
     private void Run(Action act)
@@ -118,6 +177,4 @@ public sealed class CalculatorWidget : IDesktopWidget
     private static Brush KeyBg => WidgetTheme.Light ? TileChrome.Frozen(0xDD, 0xDD, 0xDD) : TileChrome.Frozen(0x2E, 0x2E, 0x2E);
     private static Brush KeyHover => WidgetTheme.Light ? TileChrome.Frozen(0xD2, 0xD2, 0xD2) : TileChrome.Frozen(0x38, 0x38, 0x38);
     private static Brush RedHover => TileChrome.Frozen(0xB3, 0x15, 0x1B);
-
-    public void Dispose() { }
 }
