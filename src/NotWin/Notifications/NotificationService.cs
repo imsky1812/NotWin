@@ -73,6 +73,27 @@ public sealed class NotificationService : IDisposable
         return item;
     }
 
+    /// <summary>The reserved AppId of the update-available row: the panel routes a click on it to <see cref="RaiseUpdateClicked"/>.</summary>
+    public const string UpdateAppId = "notwin:update";
+
+    /// <summary>A click on the update row (update checker, 2026-12-04): the UpdateService downloads and runs the installer.</summary>
+    public event Action? UpdateClicked;
+
+    public void RaiseUpdateClicked() => Post(() => UpdateClicked?.Invoke());
+
+    /// <summary>
+    /// Adds (or replaces) NotWin's own "update available" row, carrying <see cref="UpdateAppId"/> so the panel knows to
+    /// run the update instead of opening an app. Only one update row exists at a time.
+    /// </summary>
+    public NotificationItem AddUpdate(string text)
+    {
+        _local.RemoveAll(i => i.AppId == UpdateAppId);
+        var item = new NotificationItem(_nextLocalId--, UpdateAppId, "NotWin", text, DateTimeOffset.Now);
+        _local.Add(item);
+        Post(() => ListChanged?.Invoke());
+        return item;
+    }
+
     public async Task<IReadOnlyList<NotificationItem>> GetAllAsync()
     {
         var local = _local.ToList();
