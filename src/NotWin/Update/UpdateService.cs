@@ -25,6 +25,9 @@ public sealed class UpdateService
 
     private string? _assetUrl; // set only when the latest release carries a trusted NotWin-Setup.exe asset
 
+    /// <summary>The update window's data: a newer, installable release's version and its "what's new" lines. Null when there is no actionable update.</summary>
+    public UpdateInfo? Available { get; private set; }
+
     public UpdateService(
         Func<Version> currentVersion,
         Func<ShellSettings> getSettings,
@@ -47,6 +50,9 @@ public sealed class UpdateService
 
     public sealed record CheckResult(CheckOutcome Outcome, Version? Latest);
 
+    /// <summary>A newer, installable release: its version and its release notes as display lines.</summary>
+    public sealed record UpdateInfo(Version Version, IReadOnlyList<string> Notes);
+
     /// <summary>
     /// Fetches the latest release, compares it to the running version, and — when it is newer and not yet notified —
     /// raises the notice and remembers the tag. <paramref name="manual"/> distinguishes the Settings "Check now" call
@@ -60,12 +66,14 @@ public sealed class UpdateService
         catch (Exception e) { Log.Error("update check: fetch failed", e); return new CheckResult(CheckOutcome.Failed, null); }
 
         string? tag;
+        string? body = null;
         List<(string Name, string Url)> assets = [];
         try
         {
             using var doc = JsonDocument.Parse(json);
             var root = doc.RootElement;
             tag = root.TryGetProperty("tag_name", out var t) ? t.GetString() : null;
+            body = root.TryGetProperty("body", out var bd) ? bd.GetString() : null;
             if (root.TryGetProperty("assets", out var arr) && arr.ValueKind == JsonValueKind.Array)
                 foreach (var a in arr.EnumerateArray())
                 {
@@ -82,6 +90,8 @@ public sealed class UpdateService
         if (!decision.IsUpdate)
         {
             Log.Info("update check: up to date");
+            _assetUrl = null;
+            Available = null;
             return new CheckResult(CheckOutcome.UpToDate, decision.Latest);
         }
 
@@ -92,8 +102,11 @@ public sealed class UpdateService
             // Newer version exists but nothing to run: report it (Settings still says "available") but don't show a
             // clickable row that would dead-end on a no-op download.
             Log.Info("update check: newer release but no trusted NotWin-Setup.exe asset; no actionable row shown");
+            Available = null;
             return new CheckResult(CheckOutcome.UpdateAvailable, decision.Latest);
         }
+
+        Available = new UpdateInfo(decision.Latest!, ReleaseNotes.ToLines(body));
 
         // Notify on the once-per-version auto path, and always on a manual "Check now" so the user who deferred an
         // update in an earlier session still gets the actionable panel row when they ask (plan Task 3). The notice uses
