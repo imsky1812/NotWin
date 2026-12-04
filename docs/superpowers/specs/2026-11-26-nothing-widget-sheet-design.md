@@ -343,3 +343,13 @@ dot art; a blocked mic / camera is a plain card with a slashed icon.
   folder, and is found in search. Core: CustomApps / CustomAppsStore.
 - **Settings restyle:** each section is its own rounded card with a mono label; the header is a red dot + "SETTINGS" in
   the mono face with a round ✕ chip; Quit is a red-outlined full-width button.
+
+### Plan 15 continued (user 2026-12-03): custom wallpaper
+
+Settings › Wallpaper › "Choose image…" picks any picture; NotWin turns it into a wallpaper for each theme
+(CustomWallpaper.Generate): the image decoded tiny then drawn large (blur), a light/dark wash so the widgets read, the
+Nothing dot grid on top, and film grain. Two files (custom_{light|dark}_{gen}.png in %AppData%\NotWin\wallpaper); the
+generation number in the name beats Windows' path cache. CustomWallpaper (source path) + CustomWallpaperGen are saved
+per PC. The theme wallpaper (Dark mode tile, Settings › Theme, Windows' own switch) applies the matching custom file
+when one is set, else the Lucent pair; the photo-frame tint stands down (the custom files are not Lucent-named).
+"Use default" clears it back to Lucent.

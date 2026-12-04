@@ -44,4 +44,10 @@ public sealed record ShellSettings
 
     /// <summary>The tic-tac-toe widget's score (Plan 9).</summary>
     public Widgets.GameScore TicTacToeScore { get; init; } = new();
+
+    /// <summary>A picture the user chose as the wallpaper (Plan 15, user 2026-12-03); null uses the Lucent wallpapers. Per PC.</summary>
+    public string? CustomWallpaper { get; init; }
+
+    /// <summary>Bumped each time the custom wallpaper is regenerated, so its file name changes and Windows drops the cached copy.</summary>
+    public int CustomWallpaperGen { get; init; }
 }
