@@ -51,8 +51,11 @@ public sealed class SettingsWindow : Window
 
     public sealed record WidgetOptions(Action<string> SetScale, Action EditWidgets, Func<bool>? IsDark = null, Func<bool, Task>? SetDark = null);
 
-    /// <summary>Update checker (2026-12-04): the current version string and a manual "Check now" that returns a status line.</summary>
-    public sealed record UpdateOptions(Func<string> CurrentVersion, Func<Task<string>> CheckNow);
+    /// <summary>
+    /// Update checker (2026-12-04): the current version string, a manual "Check now" that returns a status line, and
+    /// <see cref="ShowWhatsNew"/> — opens the what's-new window for the available update (no-op when none is).
+    /// </summary>
+    public sealed record UpdateOptions(Func<string> CurrentVersion, Func<Task<string>> CheckNow, Action ShowWhatsNew);
 
     private SettingsWindow(Func<ShellSettings> settings, Action<bool> setStart, Action<bool> setKeep, WeatherService? weather,
         Action<WeatherPlace> saveWeather, Action quit, WidgetOptions? widgets, DockEffects? effects = null,
@@ -198,16 +201,33 @@ public sealed class SettingsWindow : Window
             host.Children.Add(DashChrome.Body($"Version {update.CurrentVersion()}", 13, FontWeights.Normal, DashChrome.Text));
             var status = DashChrome.Label("Check GitHub for a newer version.");
             status.Margin = new Thickness(2, 10, 0, 0);
+
+            // The "What's new…" pill opens the same update window as the panel row; hidden until a check finds an
+            // update (ShowWhatsNew is a no-op when none is). It keys off the "is available" status text, the one
+            // signal the manual check hands back (App.ShowSettings builds both strings together).
+            var whatsNew = Pill("What's new…");
+            whatsNew.HorizontalAlignment = HorizontalAlignment.Left;
+            whatsNew.Margin = new Thickness(0, 10, 0, 0);
+            whatsNew.Visibility = Visibility.Collapsed;
+            whatsNew.MouseLeftButtonUp += (_, _) => update.ShowWhatsNew();
+
             var check = Pill("Check now");
             check.HorizontalAlignment = HorizontalAlignment.Left;
             check.Margin = new Thickness(0, 10, 0, 0);
             check.MouseLeftButtonUp += async (_, _) =>
             {
                 status.Text = "Checking…";
-                try { status.Text = await update.CheckNow(); }
+                whatsNew.Visibility = Visibility.Collapsed;
+                try
+                {
+                    var line = await update.CheckNow();
+                    status.Text = line;
+                    if (line.Contains("is available", StringComparison.Ordinal)) whatsNew.Visibility = Visibility.Visible;
+                }
                 catch { status.Text = "Couldn't check for updates right now."; }
             };
             host.Children.Add(check);
+            host.Children.Add(whatsNew);
             host.Children.Add(status);
             cards.Add(Card("ABOUT", host));
         }

@@ -369,7 +369,11 @@ public partial class App : Application
                     },
                     launch: path => { using var _ = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true }); });
                 var update = _update;
-                notifications.UpdateClicked += () => _ = update.DownloadAndRunAsync();
+                notifications.UpdateClicked += () =>
+                {
+                    if (update.Available is { } info)
+                        Update.UpdateWindow.ShowOrActivate(info, () => _ = update.DownloadAndRunAsync());
+                };
                 _updateStartupCheck.Tick += (_, _) => { _updateStartupCheck.Stop(); _ = update.CheckAsync(manual: false); };
                 _updateStartupCheck.Start();
             }
@@ -722,9 +726,18 @@ public partial class App : Application
                     return r.Outcome switch
                     {
                         Update.UpdateService.CheckOutcome.UpToDate => "You're on the latest version.",
-                        Update.UpdateService.CheckOutcome.UpdateAvailable => $"NotWin {r.Latest} is available — open the notifications panel to update.",
+                        // Only the phrasing with "is available" reveals the What's new… pill. Use it only when the
+                        // update is actually openable (a trusted installer asset exists, so Available is set); a
+                        // newer release with no asset is reported without arming a pill that would dead-end.
+                        Update.UpdateService.CheckOutcome.UpdateAvailable when _update.Available is not null => $"NotWin {r.Latest} is available.",
+                        Update.UpdateService.CheckOutcome.UpdateAvailable => $"A newer version ({r.Latest}) is on GitHub.",
                         _ => "Couldn't check for updates right now.",
                     };
+                },
+                () =>
+                {
+                    if (_update?.Available is { } info)
+                        Update.UpdateWindow.ShowOrActivate(info, () => _ = _update.DownloadAndRunAsync());
                 }));
     }
 

@@ -25,6 +25,27 @@ public sealed class UpdateServiceTests
             launch: launch ?? (_ => { }));
     }
 
+    private const string JsonWithNotes =
+        """{"tag_name":"v1.5.5","body":"## What's new\n\n- Update window\n","assets":[{"name":"NotWin-Setup.exe","browser_download_url":"https://github.com/imsky1812/NotWin/releases/download/v1.5.5/NotWin-Setup.exe"}]}""";
+
+    [Fact]
+    public async Task Available_carries_version_and_notes_when_updatable()
+    {
+        var svc = Make(JsonWithNotes, new Version(1, 5, 4, 0), last: null, notify: _ => { }, save: _ => { });
+        await svc.CheckAsync(manual: true);
+        Assert.NotNull(svc.Available);
+        Assert.Equal(new Version(1, 5, 5), svc.Available!.Version);
+        Assert.Contains("• Update window", svc.Available.Notes);
+    }
+
+    [Fact]
+    public async Task Available_is_null_when_up_to_date()
+    {
+        var svc = Make(JsonWithNotes, new Version(1, 5, 5, 0), last: null, notify: _ => { }, save: _ => { });
+        await svc.CheckAsync(manual: true);
+        Assert.Null(svc.Available);
+    }
+
     [Fact]
     public async Task Newer_release_notifies_and_persists()
     {
