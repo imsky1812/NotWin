@@ -59,6 +59,17 @@ public sealed class UpdateServiceTests
     }
 
     [Fact]
+    public async Task Manual_check_resurfaces_already_notified_version()
+    {
+        string? notified = null;
+        var svc = Make(Json, new Version(1, 5, 3, 0), last: "v1.5.4", notify: t => notified = t, save: _ => { });
+
+        await svc.CheckAsync(manual: true);
+
+        Assert.Contains("1.5.4", notified);
+    }
+
+    [Fact]
     public async Task Up_to_date_reports_UpToDate()
     {
         var svc = Make(Json, new Version(1, 5, 4, 0), last: null, notify: _ => { }, save: _ => { });

@@ -55,7 +55,6 @@ public sealed class UpdateService
     /// </summary>
     public async Task<CheckResult> CheckAsync(bool manual, CancellationToken ct = default)
     {
-        _ = manual; // both paths compute the same result; the caller decides how to surface it
         string json;
         try { json = await _httpGetJson(UpdateCheck.LatestReleaseApiUrl(Owner, Repo), ct); }
         catch (Exception e) { Log.Error("update check: fetch failed", e); return new CheckResult(CheckOutcome.Failed, null); }
@@ -90,11 +89,13 @@ public sealed class UpdateService
         _assetUrl = UpdateCheck.IsTrustedAssetUrl(assetUrl) ? assetUrl : null;
         if (_assetUrl is null) Log.Info("update check: newer release but no trusted NotWin-Setup.exe asset");
 
-        if (decision.ShouldNotify)
+        // Notify on the once-per-version auto path, and always on a manual "Check now" so the user who deferred an
+        // update in an earlier session still gets the actionable panel row when they ask (plan Task 3).
+        if (decision.ShouldNotify || manual)
         {
             _notify($"NotWin {tag} is available");
             _updateSettings(s => s with { LastUpdateNotified = tag });
-            Log.Info($"update check: notified about {tag}");
+            Log.Info($"update check: notified about {tag} (manual={manual})");
         }
         return new CheckResult(CheckOutcome.UpdateAvailable, decision.Latest);
     }
