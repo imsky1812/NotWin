@@ -50,4 +50,10 @@ public sealed record ShellSettings
 
     /// <summary>Bumped each time the custom wallpaper is regenerated, so its file name changes and Windows drops the cached copy.</summary>
     public int CustomWallpaperGen { get; init; }
+
+    /// <summary>
+    /// First run has adopted the user's own Windows wallpaper as the NotWin wallpaper (user 2026-12-04): tried once so a
+    /// fresh install inherits what was already on the desktop, blurred + dotted. Per PC.
+    /// </summary>
+    public bool WallpaperSeeded { get; init; }
 }

@@ -20,6 +20,9 @@ public partial class NotchWindow : Window
     // DIPs: room for the open 770x326 pill (3 rows) plus its shadow. Click-through except while open, so the big band
     // costs nothing when closed.
     private const double BandWidth = 800, BandHeight = 360, PillTop = 8, DashboardWidth = 770;
+    private const double HideRise = 52; // how far the pill slides up (off the top edge) when the screen is covered
+    private readonly TranslateTransform _pillShift = new();
+    private int _hideGen; // cancels a pending hide if the notch is asked back before the slide-up finishes
     private const double SmallBandWidth = 480, SmallBandHeight = 112; // closed states (420x64 notification + shadow)
     private bool _bigBand;
     private readonly DispatcherTimer _shrink = new() { Interval = TimeSpan.FromMilliseconds(360) };
@@ -68,6 +71,7 @@ public partial class NotchWindow : Window
     public NotchWindow()
     {
         InitializeComponent();
+        Pill.RenderTransform = _pillShift; // used to slide the pill up off the top when the screen is covered
         SourceInitialized += (_, _) =>
         {
             var hwnd = new WindowInteropHelper(this).Handle;
@@ -305,13 +309,33 @@ public partial class NotchWindow : Window
             EndTyping();
             StopEqualizer();
             StopPower();
-            Hide();
+            if (!IsVisible) { _shown = state; return; } // already gone
             _shown = state;
+            // Animate out: morph the pill into a circle and push it up off the top edge, then hide the window once the
+            // slide finishes (a re-show before then bumps _hideGen and cancels this).
+            var gen = ++_hideGen;
+            Animate(Pill, WidthProperty, _pillH);
+            Pill.CornerRadius = new CornerRadius(_pillH / 2);
+            AnimateShift(-HideRise);
+            Fade(Pill, false);
+            var finish = new DispatcherTimer { Interval = Resize.TimeSpan + TimeSpan.FromMilliseconds(40) };
+            finish.Tick += (_, _) => { finish.Stop(); if (gen == _hideGen && _shown == NotchState.Hidden) Hide(); };
+            finish.Start();
             return;
         }
+        var wasHidden = _shown == NotchState.Hidden;
         if (!IsVisible) Show(); // ShowActivated=false: never steals focus
         if (state == _shown) return;
         _shown = state;
+        if (wasHidden)
+        {
+            _hideGen++; // cancel any pending hide
+            _pillShift.BeginAnimation(TranslateTransform.YProperty, null);
+            _pillShift.Y = -HideRise; // start up as a circle...
+            Pill.BeginAnimation(OpacityProperty, null);
+            Pill.Opacity = 1;
+            AnimateShift(0); // ...and slide back down; the Width animation below morphs it back to a pill
+        }
         if (state == NotchState.Open && !_bigBand) { _shrink.Stop(); _bigBand = true; Place(); }
         else if (state != NotchState.Open && _bigBand) { _shrink.Stop(); _shrink.Start(); } // after the close animation
 
@@ -401,6 +425,13 @@ public partial class NotchWindow : Window
 
     private static void Animate(FrameworkElement el, DependencyProperty p, double to) =>
         el.BeginAnimation(p, new DoubleAnimationUsingKeyFrames
+        {
+            KeyFrames = { new SplineDoubleKeyFrame(to, KeyTime.FromTimeSpan(Resize.TimeSpan), Ease) },
+        });
+
+    // Slides the pill vertically (its render transform, so layout and hit-testing are untouched): up to hide, back to 0.
+    private void AnimateShift(double to) =>
+        _pillShift.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimationUsingKeyFrames
         {
             KeyFrames = { new SplineDoubleKeyFrame(to, KeyTime.FromTimeSpan(Resize.TimeSpan), Ease) },
         });

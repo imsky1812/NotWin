@@ -30,7 +30,6 @@ public partial class App : Application
     private Clips.ClipboardService? _clips;
     private readonly Power.KeepAwakeService _awake = new();
     private Widgets.ScreenTimeTracker? _screenTime;
-    private Widgets.PhotoTint? _tint;
 
     // Light / dark switches NotWin's wallpaper too, with a cross-fade (Plan 13 follow-up; the Dark mode tile and
     // Settings › Theme): the user's custom wallpaper per theme when one is set (Plan 15), otherwise the soft Lucent pair.
@@ -96,6 +95,23 @@ public partial class App : Application
                     try { File.Delete(f); } catch (IOException) { }
         }
         catch (Exception e) { Log.Error("cleaning old wallpapers failed", e); }
+    }
+
+    // First run only: adopt whatever wallpaper the user already has on their desktop as NotWin's wallpaper, run through the
+    // blur + dot-matrix pipeline (user 2026-12-04). Tried once (WallpaperSeeded), skipped if they already picked one or if
+    // the desktop is already showing a NotWin-made wallpaper, so we never re-process our own output.
+    private void SeedWallpaperFromWindows()
+    {
+        if (_controller is not { } ctl) return;
+        var s = ctl.Settings;
+        if (s.WallpaperSeeded) return;
+        ctl.UpdateSettings(x => x with { WallpaperSeeded = true }); // try once, whatever happens below
+        if (!string.IsNullOrEmpty(s.CustomWallpaper)) return; // the user already chose a wallpaper
+        var src = Native.WallpaperNative.CurrentSource();
+        if (string.IsNullOrEmpty(src) || !File.Exists(src)) return; // solid colour / slideshow / unreadable
+        var name = Path.GetFileName(src);
+        if (Core.Widgets.LucentWallpaper.Owns(src) || name.StartsWith("custom_", StringComparison.OrdinalIgnoreCase)) return; // our own
+        SetCustomWallpaper(src);
     }
 
     // On startup, regenerate the custom wallpaper files if they went missing (e.g. after a reinstall), so theme toggles work.
@@ -350,12 +366,8 @@ public partial class App : Application
             Widgets.WidgetTheme.Changed += () => Theme.ShellTheme.Apply(Resources, Widgets.WidgetTheme.Light);
             Widgets.WidgetTheme.FollowWindows();
             Theme.ShellTheme.Apply(Resources, Widgets.WidgetTheme.Light);
-            // The Lucent wallpaper takes its colours from the photo frame and re-tints when the theme flips (only while a
-            // NotWin Lucent wallpaper is showing; a wallpaper the user picked is never replaced).
-            _tint = new Widgets.PhotoTint(Path.Combine(DataDir, "lucent"), Native.WallpaperNative.CurrentSource,
-                path => Task.Run(() => Native.WallpaperNative.ApplyFaded(path)), () => Widgets.WidgetTheme.Light); // cross-fade
-            Widgets.WidgetTheme.Changed += _tint.Schedule;
-            Widgets.WidgetTheme.Changed += ApplyCustomWallpaperForTheme; // a custom wallpaper follows the theme too (Plan 15)
+            Widgets.WidgetTheme.Changed += ApplyCustomWallpaperForTheme; // the wallpaper follows the theme (Plan 15)
+            SeedWallpaperFromWindows(); // first run: adopt the user's own wallpaper, blurred + dotted
             EnsureCustomWallpaper(); // regenerate the custom wallpaper files if they went missing
         }
         catch (Exception e) { Log.Error("widget theme failed to start", e); }
@@ -464,9 +476,7 @@ public partial class App : Application
                 return _tray is null ? null : new Widgets.BatteryWidget(new Widgets.DeviceBatteryService(_tray), ownsSource: true);
             case Core.Widgets.WidgetKind.Photo:
             {
-                var frame = new Widgets.PhotoFrameWidget(p.Id, p.Config, new Widgets.PhotoStore(Path.Combine(DataDir, "frames")), save);
-                if (_tint is { } tint) frame.PhotoShown += tint.OnPhoto; // the Lucent wallpaper takes the photo's colours
-                return frame;
+                return new Widgets.PhotoFrameWidget(p.Id, p.Config, new Widgets.PhotoStore(Path.Combine(DataDir, "frames")), save);
             }
             case Core.Widgets.WidgetKind.Folder:
                 if (_index is not { } index) return null;
@@ -905,7 +915,6 @@ public partial class App : Application
             try { _alarmSound?.Stop(); } catch { /* exiting */ }
             _widgets?.Dispose();
             _screenTime?.Dispose(); // saves today's minutes
-            _tint?.Dispose();
             _controller?.Dispose();
             _tray?.Dispose();
             _mouse?.Dispose();

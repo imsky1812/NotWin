@@ -96,15 +96,23 @@ public sealed record DesktopLayout(IReadOnlyList<WidgetPlacement> Widgets)
 {
     public const int Snap = 74, Gap = 6;
 
+    /// <summary>
+    /// The first-run arrangement (user 2026-12-04: a tidy, good-looking desktop so a new install makes a strong first
+    /// impression). A 3×3 block mixing round cards (analogue clock, dark-mode toggle, circular photo) with square ones.
+    /// Choices are pre-normalized so <see cref="Sanitize"/> leaves them untouched. Only ever used when nothing is saved
+    /// yet — an existing arrangement (kept in %APPDATA%, which survives reinstalls) is never replaced by this.
+    /// </summary>
     public static DesktopLayout Default { get; } = new(
     [
-        new(WidgetKind.Clock, new(3, 1), 0, 0),
-        new(WidgetKind.Snake, new(2, 2), 0, 148),
-        new(WidgetKind.Timer, new(2, 2), 296, 148),
-        new(WidgetKind.Calendar, new(2, 2), 592, 148),
-        new(WidgetKind.Weather, new(2, 1), 888, 148),
-        new(WidgetKind.Media, new(2, 1), 888, 296),
-        new(WidgetKind.Battery, new(1, 1), 0, 444),
+        new(WidgetKind.AnalogClock, new(2, 2), 0, 0, Config: new WidgetConfig(Choice: "light")),
+        new(WidgetKind.Weather, new(2, 1), 296, 0),
+        new(WidgetKind.Calendar, new(2, 2), 592, 0),
+        new(WidgetKind.Toggle, new(1, 1), 888, 0, Config: new WidgetConfig(Choice: "dark")),
+        new(WidgetKind.Media, new(2, 1), 296, 148),
+        new(WidgetKind.Battery, new(1, 1), 888, 148),
+        new(WidgetKind.Snake, new(2, 2), 0, 296),
+        new(WidgetKind.Photo, new(2, 2), 296, 296, Config: new WidgetConfig(Shape: "circle")),
+        new(WidgetKind.SystemMeters, new(2, 1), 592, 296),
     ]);
 
     public static int SnapTo(double v) => (int)Math.Round(v / Snap, MidpointRounding.AwayFromZero) * Snap;
