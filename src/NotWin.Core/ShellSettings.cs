@@ -56,4 +56,10 @@ public sealed record ShellSettings
     /// fresh install inherits what was already on the desktop, blurred + dotted. Per PC.
     /// </summary>
     public bool WallpaperSeeded { get; init; }
+
+    /// <summary>
+    /// The GitHub release tag the user was last told about (update checker, 2026-12-04), so the automatic check
+    /// notifies once per new version instead of every launch. Null until the first notice.
+    /// </summary>
+    public string? LastUpdateNotified { get; init; }
 }
