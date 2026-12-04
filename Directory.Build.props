@@ -4,7 +4,10 @@
     <LangVersion>latest</LangVersion>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Publisher/author shown in the exe's file properties and anywhere Windows reads the assembly's Company. -->
+    <Company>imSKY</Company>
+    <Authors>imSKY</Authors>
     <!-- The release version (one place for every project; setup and the sparse package carry it too). -->
-    <Version>1.5.2.0</Version>
+    <Version>1.5.3.0</Version>
   </PropertyGroup>
 </Project>

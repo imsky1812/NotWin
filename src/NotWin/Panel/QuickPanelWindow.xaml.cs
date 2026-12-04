@@ -8,13 +8,13 @@ using NotWin.Native;
 namespace NotWin.Panel;
 
 /// <summary>
-/// Quick settings + notifications (spec §6.3): bottom-right above the dock, 400 wide, activatable, topmost. Closes on
-/// Esc or when it loses focus. Sections live in <see cref="TilesHost"/>, <see cref="SlidersHost"/> and
-/// <see cref="NotificationsHost"/> and are filled by their controllers.
+/// Quick settings + notifications (spec §6.3): centred along the bottom, above the dock (user 2026-12-04), 400 wide,
+/// activatable, topmost. Closes on Esc or when it loses focus. Sections live in <see cref="TilesHost"/>,
+/// <see cref="SlidersHost"/> and <see cref="NotificationsHost"/> and are filled by their controllers.
 /// </summary>
 public partial class QuickPanelWindow : Window
 {
-    private const double RightGap = 24, BottomGap = 84; // DIPs: mockup .qsp right 24 / bottom 84 (above the dock)
+    private const double BottomGap = 84; // DIPs: sits this far above the screen bottom, clearing the dock
     private bool _hiding;
     private bool _allowClose;
 
@@ -27,7 +27,7 @@ public partial class QuickPanelWindow : Window
         PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) { e.Handled = true; Dismissed?.Invoke(); } };
         Deactivated += (_, _) => { if (IsVisible && !_hiding) Dismissed?.Invoke(); };
         Closing += (_, e) => { if (_allowClose) return; e.Cancel = true; Dismissed?.Invoke(); }; // Alt+F4 = dismiss
-        SizeChanged += (_, _) => PlaceBottomRight();
+        SizeChanged += (_, _) => PlaceBottomCentre();
     }
 
     /// <summary>True while the quick fade-out runs: the panel counts as closed.</summary>
@@ -42,7 +42,7 @@ public partial class QuickPanelWindow : Window
         Opacity = 0;
         PanelShift.Y = 8;
         Show();
-        PlaceBottomRight();
+        PlaceBottomCentre();
         ForegroundNative.Activate(new WindowInteropHelper(this).Handle);
         Activate();
         var ease = new KeySpline(0.2, 0.8, 0.2, 1);
@@ -83,9 +83,9 @@ public partial class QuickPanelWindow : Window
         Close();
     }
 
-    private void PlaceBottomRight()
+    private void PlaceBottomCentre()
     {
-        Left = SystemParameters.PrimaryScreenWidth - Width - RightGap;
+        Left = Math.Round((SystemParameters.PrimaryScreenWidth - Width) / 2);
         Top = SystemParameters.PrimaryScreenHeight - BottomGap - ActualHeight;
     }
 }
