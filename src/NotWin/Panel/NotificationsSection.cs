@@ -118,7 +118,8 @@ public sealed class NotificationsSection
         }.Themed(Border.BackgroundProperty, "Shell.Card");
         card.MouseLeftButtonUp += (_, _) =>
         {
-            _service.OpenApp(g.AppId);
+            if (g.AppId == NotificationService.UpdateAppId) _service.RaiseUpdateClicked();
+            else _service.OpenApp(g.AppId);
             _closePanel();
         };
         return card;

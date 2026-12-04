@@ -51,9 +51,12 @@ public sealed class SettingsWindow : Window
 
     public sealed record WidgetOptions(Action<string> SetScale, Action EditWidgets, Func<bool>? IsDark = null, Func<bool, Task>? SetDark = null);
 
+    /// <summary>Update checker (2026-12-04): the current version string and a manual "Check now" that returns a status line.</summary>
+    public sealed record UpdateOptions(Func<string> CurrentVersion, Func<Task<string>> CheckNow);
+
     private SettingsWindow(Func<ShellSettings> settings, Action<bool> setStart, Action<bool> setKeep, WeatherService? weather,
         Action<WeatherPlace> saveWeather, Action quit, WidgetOptions? widgets, DockEffects? effects = null,
-        GoogleCalendarService? calendar = null, SyncOptions? sync = null, WallpaperOptions? wallpaper = null)
+        GoogleCalendarService? calendar = null, SyncOptions? sync = null, WallpaperOptions? wallpaper = null, UpdateOptions? update = null)
     {
         NotWin.Theme.Motion.Smooth(this); // quick pop in, quicker fade out (Plan 13 follow-up)
         _effects = effects;
@@ -188,6 +191,27 @@ public sealed class SettingsWindow : Window
             cards.Add(Card("WALLPAPER", host));
         }
 
+        // About / updates (update checker, 2026-12-04): current version + a manual check against GitHub releases.
+        if (update is not null)
+        {
+            var host = new StackPanel();
+            host.Children.Add(DashChrome.Body($"Version {update.CurrentVersion()}", 13, FontWeights.Normal, DashChrome.Text));
+            var status = DashChrome.Label("Check GitHub for a newer version.");
+            status.Margin = new Thickness(2, 10, 0, 0);
+            var check = Pill("Check now");
+            check.HorizontalAlignment = HorizontalAlignment.Left;
+            check.Margin = new Thickness(0, 10, 0, 0);
+            check.MouseLeftButtonUp += async (_, _) =>
+            {
+                status.Text = "Checking…";
+                try { status.Text = await update.CheckNow(); }
+                catch { status.Text = "Couldn't check for updates right now."; }
+            };
+            host.Children.Add(check);
+            host.Children.Add(status);
+            cards.Add(Card("ABOUT", host));
+        }
+
         var shell = new StackPanel();
         shell.Children.Add(ToggleRow("Start with Windows", _startToggle, () => _settings().StartWithWindows, _setStart));
         shell.Children.Add(ToggleRow("Keep dock visible", _keepToggle, () => _settings().KeepDockVisible, _setKeep));
@@ -281,7 +305,7 @@ public sealed class SettingsWindow : Window
     /// <summary>Shows the settings window, or brings the open one to the front.</summary>
     public static void ShowOrActivate(Func<ShellSettings> settings, Action<bool> setStart, Action<bool> setKeep,
         WeatherService? weather, Action<WeatherPlace> saveWeather, Action quit, WidgetOptions? widgets = null, DockEffects? effects = null,
-        GoogleCalendarService? calendar = null, SyncOptions? sync = null, WallpaperOptions? wallpaper = null)
+        GoogleCalendarService? calendar = null, SyncOptions? sync = null, WallpaperOptions? wallpaper = null, UpdateOptions? update = null)
     {
         if (s_open is not null)
         {
@@ -289,8 +313,8 @@ public sealed class SettingsWindow : Window
             ForegroundNative.Activate(new WindowInteropHelper(s_open).Handle);
             return;
         }
-        s_reopen = () => ShowOrActivate(settings, setStart, setKeep, weather, saveWeather, quit, widgets, effects, calendar, sync, wallpaper);
-        s_open = new SettingsWindow(settings, setStart, setKeep, weather, saveWeather, quit, widgets, effects, calendar, sync, wallpaper);
+        s_reopen = () => ShowOrActivate(settings, setStart, setKeep, weather, saveWeather, quit, widgets, effects, calendar, sync, wallpaper, update);
+        s_open = new SettingsWindow(settings, setStart, setKeep, weather, saveWeather, quit, widgets, effects, calendar, sync, wallpaper, update);
         s_open.Show();
     }
 
