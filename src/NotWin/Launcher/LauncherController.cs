@@ -21,6 +21,12 @@ public sealed class LauncherController : IDisposable
     private LauncherWindow? _window;
     private bool _windowClosed;
     private bool _disposed;
+    private DateTime _hiddenAt; // when the launcher last hid, so a start-button click that dismissed it doesn't reopen it
+
+    // Clicking the dock start button while the launcher is open deactivates it (Dismissed -> Close) before the click's
+    // MouseUp reaches Toggle; without this, Toggle would see it already closed and open it straight back. Treat a toggle
+    // within this window of a hide as "it was open, leave it closed".
+    private static readonly TimeSpan JustHidden = TimeSpan.FromMilliseconds(250);
 
     /// <summary>Raised after a launch with the item's display name (Plan 3's notch shows "Opening ‹name›…").</summary>
     public event Action<string>? Launched;
@@ -44,8 +50,9 @@ public sealed class LauncherController : IDisposable
 
     public void Toggle()
     {
-        if (IsOpen) Close();
-        else Open();
+        if (IsOpen) { Close(); return; }
+        if (DateTime.UtcNow - _hiddenAt < JustHidden) return; // this click is what just dismissed it; stay closed
+        Open();
     }
 
     public void Open()
@@ -68,6 +75,7 @@ public sealed class LauncherController : IDisposable
     {
         if (_window is null || !IsOpen) return;
         _window.HideNow();
+        _hiddenAt = DateTime.UtcNow;
         _trim.Stop();
         _trim.Start();
     }
@@ -89,6 +97,7 @@ public sealed class LauncherController : IDisposable
         _window.IsVisibleChanged += (_, e) => VisibleChanged?.Invoke((bool)e.NewValue);
         _window.Dismissed += Close;
         _window.PowerRequested += OnPower;
+        _window.RunAsAdminRequested += OnRunAsAdmin;
         return _window;
     }
 
@@ -96,6 +105,16 @@ public sealed class LauncherController : IDisposable
     {
         Close();
         if (_index.Launch(item))
+        {
+            try { Launched?.Invoke(item.Name); }
+            catch (Exception e) { Log.Error("Launched handler failed", e); }
+        }
+    }
+
+    private void OnRunAsAdmin(LaunchItem item)
+    {
+        Close();
+        if (_index.LaunchElevated(item))
         {
             try { Launched?.Invoke(item.Name); }
             catch (Exception e) { Log.Error("Launched handler failed", e); }

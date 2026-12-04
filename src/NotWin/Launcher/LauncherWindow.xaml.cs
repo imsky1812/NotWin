@@ -31,6 +31,11 @@ public partial class LauncherWindow : Window
     /// <summary>A power choice was clicked ("sleep", "restart", "shutdown").</summary>
     public event Action<string>? PowerRequested;
 
+    /// <summary>A result's "Run as administrator" was chosen (right-click menu; apps and files only).</summary>
+    public event Action<LaunchItem>? RunAsAdminRequested;
+
+    private bool _menuOpen; // a result's context menu is up: don't dismiss the launcher while it steals focus
+
     public LauncherWindow(LauncherViewModel vm)
     {
         InitializeComponent();
@@ -50,7 +55,7 @@ public partial class LauncherWindow : Window
             if (_openPointer is null) { _openPointer = p; return; }
             if ((p - _openPointer.Value).Length > 2) _vm.PointerMoved();
         };
-        Deactivated += (_, _) => { if (IsVisible && !_hiding) Dismissed?.Invoke(); };
+        Deactivated += (_, _) => { if (IsVisible && !_hiding && !_menuOpen) Dismissed?.Invoke(); };
         // Alt+F4 would really close (destroy) the window, and the launcher (and the Win key, which still masks
         // Start) would be dead until the shell restarts. Turn it into an ordinary dismiss instead.
         Closing += (_, e) =>
@@ -291,7 +296,32 @@ public partial class LauncherWindow : Window
         if (b.Background is null) b.Background = Brushes.Transparent; // hit-testable
         b.MouseEnter += (_, _) => _vm.HoverSelect(item);
         b.MouseLeftButtonUp += (_, _) => _vm.Activate(item);
+        // Right-click an app or a file -> "Run as administrator" (user 2026-12-04: cmd / PowerShell as admin).
+        if (item.Kind is LaunchKind.App or LaunchKind.File)
+            b.MouseRightButtonUp += (s, _) => OpenItemMenu(item, (FrameworkElement)s);
         return b;
+    }
+
+    // A tiny context menu on a result. The launcher dismisses on focus loss, and opening the menu's popup takes focus,
+    // so _menuOpen is raised first (before IsOpen) to hold the launcher open, and dropped when the menu closes.
+    private void OpenItemMenu(LaunchItem item, FrameworkElement anchor)
+    {
+        _menuOpen = true;
+        var run = new System.Windows.Controls.MenuItem
+        {
+            Header = "Run as administrator",
+            Foreground = (Brush)FindResource("Shell.Text"),
+            FontSize = 13,
+        };
+        run.Click += (_, _) => { RunAsAdminRequested?.Invoke(item); Dismissed?.Invoke(); };
+        var menu = new System.Windows.Controls.ContextMenu
+        {
+            PlacementTarget = anchor,
+            Background = (Brush)FindResource("Shell.BestCard"),
+            Items = { run },
+        };
+        menu.Closed += (_, _) => _menuOpen = false;
+        menu.IsOpen = true;
     }
 
     private static string KindLabel(LaunchKind k) => k switch

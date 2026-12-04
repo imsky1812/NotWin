@@ -135,6 +135,7 @@ public sealed class DesktopWidgets : IDisposable
             DisposeSlot(slot);
         }
         var host = DesktopAttach.FindHost();
+        var shown = 0; // the order cards fade in (a light stagger, like the notch tiles)
         foreach (var p in _layout.Widgets)
         {
             if (!_slots.TryGetValue(p.Id, out var slot))
@@ -159,7 +160,8 @@ public sealed class DesktopWidgets : IDisposable
                 if (_paused) Safe(() => made.SetPaused(true));
             }
             var widget = slot.Widget;
-            if (!Present(slot, p)) continue;
+            if (!Present(slot, p, NotWin.Theme.Motion.Stagger(shown))) continue;
+            shown++;
             var rect = ScreenRect(p);
             if (host != 0)
             {
@@ -177,7 +179,7 @@ public sealed class DesktopWidgets : IDisposable
     }
 
     // Builds the widget's card (its surface and shape, Plan 13) into its window's root; false when the widget failed.
-    private bool Present(Slot slot, WidgetPlacement p)
+    private bool Present(Slot slot, WidgetPlacement p, TimeSpan delay = default)
     {
         var widget = slot.Widget;
         FrameworkElement card;
@@ -192,7 +194,15 @@ public sealed class DesktopWidgets : IDisposable
             Log.Error($"widget {p.Kind} failed to build", e);
             return false;
         }
+        // A small inset so the hover lift has room to grow into without clipping the window edge (user 2026-12-03: the
+        // 1.02 lift was spilling past the card-sized window). 1.3% of the longer side covers the 1% half-growth at 1.02.
+        if (!Editing) card.Margin = new Thickness(Math.Ceiling(Math.Max(p.Size.PxW, p.Size.PxH) * 0.013));
         WidgetRoots.Fill(slot.Root, card, p.Size, _scale);
+        // Smooth transitions (user 2026-12-03): a card fades and scales in when it is built (desktop shown, a toggle
+        // flipped, theme or edit mode changed), and lifts a little under the pointer. Per-second content updates happen
+        // inside the widget, not here, so the clock does not animate every tick.
+        if (!Editing) NotWin.Theme.Motion.Hover(card);
+        NotWin.Theme.Motion.PopIn(card, fromScale: 0.98, fromY: 0, delay: delay);
         return true;
     }
 

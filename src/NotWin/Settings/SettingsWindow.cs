@@ -46,11 +46,14 @@ public sealed class SettingsWindow : Window
     /// <summary>Plan 9 sync: the folder (null = off), the status line, and choosing / clearing the folder.</summary>
     public sealed record SyncOptions(Func<string?> Folder, Func<string> Status, Action<string?> SetFolder);
 
+    /// <summary>Plan 15: the custom wallpaper — whether one is set, choosing an image, and clearing back to default.</summary>
+    public sealed record WallpaperOptions(Func<bool> HasCustom, Action<string> SetImage, Action Clear);
+
     public sealed record WidgetOptions(Action<string> SetScale, Action EditWidgets, Func<bool>? IsDark = null, Func<bool, Task>? SetDark = null);
 
     private SettingsWindow(Func<ShellSettings> settings, Action<bool> setStart, Action<bool> setKeep, WeatherService? weather,
         Action<WeatherPlace> saveWeather, Action quit, WidgetOptions? widgets, DockEffects? effects = null,
-        GoogleCalendarService? calendar = null, SyncOptions? sync = null)
+        GoogleCalendarService? calendar = null, SyncOptions? sync = null, WallpaperOptions? wallpaper = null)
     {
         NotWin.Theme.Motion.Smooth(this); // quick pop in, quicker fade out (Plan 13 follow-up)
         _effects = effects;
@@ -147,6 +150,44 @@ public sealed class SettingsWindow : Window
             cards.Add(Card("SYNC", host));
         }
 
+        // Wallpaper (Plan 15): pick a picture; NotWin blurs it and lays the dot grid over it, in light and dark.
+        if (wallpaper is not null)
+        {
+            var host = new StackPanel();
+            void PaintWallpaper()
+            {
+                host.Children.Clear();
+                var has = wallpaper.HasCustom();
+                var about = DashChrome.Body(
+                    "Pick any picture. NotWin blurs it and lays the dot grid over it, matched to light and dark.",
+                    12, FontWeights.Normal, DashChrome.Dim);
+                about.TextWrapping = TextWrapping.Wrap;
+                host.Children.Add(about);
+                var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 0) };
+                var choose = Pill(has ? "Change…" : "Choose image…");
+                choose.MouseLeftButtonUp += (_, _) =>
+                {
+                    var dialog = new Microsoft.Win32.OpenFileDialog
+                    {
+                        Title = "Choose a wallpaper", CheckFileExists = true,
+                        Filter = "Images (*.jpg;*.jpeg;*.png;*.bmp;*.webp)|*.jpg;*.jpeg;*.png;*.bmp;*.webp|All files (*.*)|*.*",
+                    };
+                    if (dialog.ShowDialog(this) == true) { wallpaper.SetImage(dialog.FileName); PaintWallpaper(); }
+                };
+                row.Children.Add(choose);
+                if (has)
+                {
+                    var def = Pill("Use default");
+                    def.Margin = new Thickness(8, 0, 0, 0);
+                    def.MouseLeftButtonUp += (_, _) => { wallpaper.Clear(); PaintWallpaper(); };
+                    row.Children.Add(def);
+                }
+                host.Children.Add(row);
+            }
+            PaintWallpaper();
+            cards.Add(Card("WALLPAPER", host));
+        }
+
         var shell = new StackPanel();
         shell.Children.Add(ToggleRow("Start with Windows", _startToggle, () => _settings().StartWithWindows, _setStart));
         shell.Children.Add(ToggleRow("Keep dock visible", _keepToggle, () => _settings().KeepDockVisible, _setKeep));
@@ -240,7 +281,7 @@ public sealed class SettingsWindow : Window
     /// <summary>Shows the settings window, or brings the open one to the front.</summary>
     public static void ShowOrActivate(Func<ShellSettings> settings, Action<bool> setStart, Action<bool> setKeep,
         WeatherService? weather, Action<WeatherPlace> saveWeather, Action quit, WidgetOptions? widgets = null, DockEffects? effects = null,
-        GoogleCalendarService? calendar = null, SyncOptions? sync = null)
+        GoogleCalendarService? calendar = null, SyncOptions? sync = null, WallpaperOptions? wallpaper = null)
     {
         if (s_open is not null)
         {
@@ -248,8 +289,8 @@ public sealed class SettingsWindow : Window
             ForegroundNative.Activate(new WindowInteropHelper(s_open).Handle);
             return;
         }
-        s_reopen = () => ShowOrActivate(settings, setStart, setKeep, weather, saveWeather, quit, widgets, effects, calendar, sync);
-        s_open = new SettingsWindow(settings, setStart, setKeep, weather, saveWeather, quit, widgets, effects, calendar, sync);
+        s_reopen = () => ShowOrActivate(settings, setStart, setKeep, weather, saveWeather, quit, widgets, effects, calendar, sync, wallpaper);
+        s_open = new SettingsWindow(settings, setStart, setKeep, weather, saveWeather, quit, widgets, effects, calendar, sync, wallpaper);
         s_open.Show();
     }
 

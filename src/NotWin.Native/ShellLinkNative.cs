@@ -102,6 +102,7 @@ public static unsafe class ShellLinkNative
         string? dir;
         try { dir = System.IO.Path.IsPathRooted(path) ? System.IO.Path.GetDirectoryName(path) : null; }
         catch (ArgumentException) { dir = null; }
+        ForegroundNative.AllowAnyForeground(); // let the launched app come to the front, like a normal double-click
         if (UnelevatedOpener(path, dir)) return true;
         OnError?.Invoke("launch: Explorer unavailable, nothing started (never with this process's raised rights)", null);
         LastError = 1;
@@ -110,6 +111,37 @@ public static unsafe class ShellLinkNative
 
     /// <summary>How a launch reaches Explorer (tests replace it).</summary>
     public static Func<string, string?, bool> UnelevatedOpener { get; set; } = (path, dir) => UnelevatedShell.Open(path, dir, OnError);
+
+    /// <summary>
+    /// Opens <paramref name="path"/> elevated with the "runas" verb, so Windows shows its UAC consent prompt and the
+    /// program runs as administrator (user 2026-12-04: a search result like cmd or PowerShell opened as admin). Unlike
+    /// <see cref="Open"/> this does NOT go through Explorer: elevation gets a fresh admin token from the consent service,
+    /// so there is nothing to de-elevate. Returns false when the user cancels UAC or the target has no runas verb; never
+    /// throws. Paths are never logged.
+    /// </summary>
+    public static bool OpenElevated(string path)
+    {
+        try
+        {
+            string? dir;
+            try { dir = System.IO.Path.IsPathRooted(path) ? System.IO.Path.GetDirectoryName(path) : null; }
+            catch (ArgumentException) { dir = null; }
+            ForegroundNative.AllowAnyForeground();
+            using var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = path,
+                UseShellExecute = true, // required for the runas verb / UAC
+                Verb = "runas",
+                WorkingDirectory = dir ?? "",
+            });
+            return true;
+        }
+        catch (Exception e)
+        {
+            OnError?.Invoke("elevated launch failed (or UAC was cancelled)", e);
+            return false;
+        }
+    }
 
 
 

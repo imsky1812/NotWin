@@ -89,6 +89,16 @@ public sealed class AppIndex
         return ok;
     }
 
+    /// <summary>Records the launch and opens the item as administrator (UAC prompt). Never throws; logs the kind only.</summary>
+    public bool LaunchElevated(LaunchItem item)
+    {
+        try { _usage.Record(item.Id, DateTimeOffset.Now); }
+        catch (Exception e) { Log.Error("launcher usage save failed", e); }
+        var ok = ShellLinkNative.OpenElevated(item.Target);
+        Log.Info($"launch {item.Kind} as admin ok={ok}"); // never the name (privacy)
+        return ok;
+    }
+
     /// <summary>An indexed app whose Id is <paramref name="idOrExePath"/> (AUMID or path), or the only app with that exe file name.</summary>
     public LaunchItem? FindApp(string idOrExePath)
     {

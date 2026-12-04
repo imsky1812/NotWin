@@ -262,6 +262,7 @@ public sealed class FolderWidget : IDesktopWidget
 public abstract class WidgetPopupWindow : Window
 {
     private bool _closed;
+    private PopupScrim? _scrim;
 
     protected WidgetPopupWindow()
     {
@@ -280,6 +281,7 @@ public abstract class WidgetPopupWindow : Window
     /// <summary>Shows the window above <paramref name="anchor"/> (below when there is no room), clamped to the monitor.</summary>
     protected void ShowNear(RectI anchor)
     {
+        _scrim = PopupScrim.Open(); // dim the background behind the popup (user 2026-12-03)
         Opacity = 0;
         Left = anchor.Left;
         Top = anchor.Top;
@@ -301,6 +303,8 @@ public abstract class WidgetPopupWindow : Window
     {
         if (_closed) return;
         _closed = true;
+        _scrim?.CloseNow();
+        _scrim = null;
         Dispatcher.BeginInvoke(() => { try { Close(); } catch (InvalidOperationException) { } });
     }
 }

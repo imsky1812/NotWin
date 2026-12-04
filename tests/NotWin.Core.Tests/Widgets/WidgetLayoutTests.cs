@@ -11,12 +11,23 @@ public sealed class WidgetLayoutTests
     private static WidgetPlacement NoId(WidgetPlacement p) => p with { Id = "" };
     private static Func<string> Ids() { var n = 0; return () => $"id{n++}"; }
 
+    // A controlled layout for the move / resize / overlap mechanics, independent of the cosmetic first-run Default.
+    private static DesktopLayout Grid() => new(
+    [
+        P(Clock, 3, 1, 0, 0), P(Snake, 2, 2, 0, 148), P(WidgetKind.Timer, 2, 2, 296, 148), P(Calendar, 2, 2, 592, 148),
+        P(Weather, 2, 1, 888, 148), P(Media, 2, 1, 888, 296), P(Battery, 1, 1, 0, 444),
+    ]);
+
     [Fact]
     public void Default_MatchesMockup()
     {
         Assert.Equal(
-            [P(Clock, 3, 1, 0, 0), P(Snake, 2, 2, 0, 148), P(WidgetKind.Timer, 2, 2, 296, 148), P(Calendar, 2, 2, 592, 148),
-             P(Weather, 2, 1, 888, 148), P(Media, 2, 1, 888, 296), P(Battery, 1, 1, 0, 444)],
+            [new(AnalogClock, new WidgetSize(2, 2), 0, 0, Config: new WidgetConfig(Choice: "light")),
+             P(Weather, 2, 1, 296, 0), P(Calendar, 2, 2, 592, 0),
+             new(WidgetKind.Toggle, new WidgetSize(1, 1), 888, 0, Config: new WidgetConfig(Choice: "dark")),
+             P(Media, 2, 1, 296, 148), P(Battery, 1, 1, 888, 148), P(Snake, 2, 2, 0, 296),
+             new(Photo, new WidgetSize(2, 2), 296, 296, Config: new WidgetConfig(Shape: "circle")),
+             new(WidgetKind.SystemMeters, new WidgetSize(2, 1), 592, 296)],
             DesktopLayout.Default.Widgets);
     }
 
@@ -42,7 +53,7 @@ public sealed class WidgetLayoutTests
     [Fact]
     public void TryMove_SnapsAndMoves()
     {
-        var l = DesktopLayout.Default;
+        var l = Grid();
         var (after, moved) = l.TryMove(IndexOf(l, Battery), 520, 470, AreaW, AreaH);
         Assert.True(moved);
         Assert.Equal(P(Battery, 1, 1, 518, 444), after.Widgets[IndexOf(l, Battery)]);
@@ -51,7 +62,7 @@ public sealed class WidgetLayoutTests
     [Fact]
     public void TryMove_RefusesOverlap_StaysPut()
     {
-        var l = DesktopLayout.Default;
+        var l = Grid();
         var (after, moved) = l.TryMove(IndexOf(l, Snake), 296, 148, AreaW, AreaH);
         Assert.False(moved);
         Assert.Same(l, after);
@@ -60,7 +71,7 @@ public sealed class WidgetLayoutTests
     [Fact]
     public void TryMove_ClampsInsideTheArea()
     {
-        var l = DesktopLayout.Default;
+        var l = Grid();
         var i = IndexOf(l, Battery);
         var (after, moved) = l.TryMove(i, 5000, 5000, AreaW, AreaH);
         Assert.True(moved);
@@ -72,7 +83,7 @@ public sealed class WidgetLayoutTests
     [Fact]
     public void CycleSize_AllowsOverlap_ThenFlagged()
     {
-        var l = DesktopLayout.Default;
+        var l = Grid();
         var t = IndexOf(l, WidgetKind.Timer);
         l = l.CycleSize(t);
         Assert.Equal(new WidgetSize(1, 1), l.Widgets[t].Size);
@@ -116,11 +127,11 @@ public sealed class WidgetLayoutTests
     }
 
     [Fact]
-    public void Sanitize_Null_IsDefaultSevenWithIds()
+    public void Sanitize_Null_IsTheDefaultWithIds()
     {
         var s = DesktopLayout.Sanitize(null, 1723, 1015, Ids());
         Assert.Equal(DesktopLayout.Default.Widgets, s.Widgets.Select(NoId));
-        Assert.Equal(7, s.Widgets.Select(p => p.Id).Distinct().Count());
+        Assert.Equal(DesktopLayout.Default.Widgets.Count, s.Widgets.Select(p => p.Id).Distinct().Count());
         Assert.DoesNotContain("", s.Widgets.Select(p => p.Id));
     }
 
@@ -199,12 +210,18 @@ public sealed class WidgetLayoutTests
     [Fact]
     public void Addable_HidesPresentOneOffs_AlwaysOffersPhotoAndFolder()
     {
-        var l = DesktopLayout.Sanitize(null, 1600, 900, Ids());
-        Assert.Equal([Photo, Folder, WidgetKind.Toggle, WidgetKind.AnalogClock, WidgetKind.StackedClock, WidgetKind.WorldClock, WidgetKind.TicTacToe,
-            WidgetKind.Stopwatch, WidgetKind.Agenda, WidgetKind.Notes, WidgetKind.Alarm, WidgetKind.ScreenTime, WidgetKind.SystemMeters, WidgetKind.SunCompass], l.Addable());
-        var snake = l.Widgets.Single(p => p.Kind == Snake).Id;
-        Assert.Equal([Photo, Folder, WidgetKind.Toggle, WidgetKind.AnalogClock, WidgetKind.StackedClock, WidgetKind.WorldClock, Snake, WidgetKind.TicTacToe,
-            WidgetKind.Stopwatch, WidgetKind.Agenda, WidgetKind.Notes, WidgetKind.Alarm, WidgetKind.ScreenTime, WidgetKind.SystemMeters, WidgetKind.SunCompass], l.Remove(snake).Addable());
+        // Two one-offs present (Clock, Weather) plus a repeatable Photo; independent of the cosmetic first-run Default.
+        var l = new DesktopLayout([P(Clock, 3, 1, 0, 0) with { Id = "c" }, P(Weather, 2, 1, 592, 0) with { Id = "w" },
+            P(Photo, 2, 2, 0, 296) with { Id = "p" }]);
+        var add = l.Addable();
+        Assert.Contains(Photo, add);                 // repeatable: still offered though one is present
+        Assert.Contains(Folder, add);                // always offered
+        Assert.Contains(WidgetKind.Toggle, add);     // repeatable
+        Assert.DoesNotContain(Clock, add);           // present one-off: hidden
+        Assert.DoesNotContain(Weather, add);         // present one-off: hidden
+        Assert.Contains(Clock, l.Remove("c").Addable()); // removing it brings the one-off back
+        // The picker's order is preserved (a subsequence of PickerOrder).
+        Assert.Equal(add, WidgetRules.PickerOrder.Where(add.Contains));
     }
 
     [Fact]

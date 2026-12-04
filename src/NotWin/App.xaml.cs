@@ -30,18 +30,99 @@ public partial class App : Application
     private Clips.ClipboardService? _clips;
     private readonly Power.KeepAwakeService _awake = new();
     private Widgets.ScreenTimeTracker? _screenTime;
-    private Widgets.PhotoTint? _tint;
 
-    // Light / dark switches NotWin's soft blurred Lucent wallpapers too, with a cross-fade (Plan 13 follow-up); used by
-    // the Dark mode tile and Settings › Theme.
-    private static Widgets.DarkModeWallpaperHost DarkWallpaper
+    // Light / dark switches NotWin's wallpaper too, with a cross-fade (Plan 13 follow-up; the Dark mode tile and
+    // Settings › Theme): the user's custom wallpaper per theme when one is set (Plan 15), otherwise the soft Lucent pair.
+    private Widgets.DarkModeWallpaperHost BuildDarkWallpaper()
     {
-        get
+        void Apply(string p) => Native.WallpaperNative.ApplyFaded(p);
+        if (_controller?.Settings is { CustomWallpaper.Length: > 0 } s)
         {
-            var walls = Path.Combine(AppContext.BaseDirectory, "Wallpapers");
-            return new Widgets.DarkModeWallpaperHost(path => Native.WallpaperNative.ApplyFaded(path),
-                Path.Combine(walls, "nothing_lucent_dark.png"), Path.Combine(walls, "nothing_lucent_light.png"), File.Exists);
+            var dark = CustomWallpaperFile(false, s.CustomWallpaperGen);
+            var light = CustomWallpaperFile(true, s.CustomWallpaperGen);
+            if (File.Exists(dark) && File.Exists(light)) return new Widgets.DarkModeWallpaperHost(Apply, dark, light, File.Exists);
         }
+        var walls = Path.Combine(AppContext.BaseDirectory, "Wallpapers");
+        return new Widgets.DarkModeWallpaperHost(Apply, Path.Combine(walls, "nothing_lucent_dark.png"), Path.Combine(walls, "nothing_lucent_light.png"), File.Exists);
+    }
+
+    private string WallpaperDir => Path.Combine(DataDir, "wallpaper");
+    private string CustomWallpaperFile(bool light, int gen) => Path.Combine(WallpaperDir, $"custom_{(light ? "light" : "dark")}_{gen}.png");
+
+    // Pick a picture: generate a blurred, dotted wallpaper for light and dark, remember it, and apply the current theme's.
+    private void SetCustomWallpaper(string source)
+    {
+        if (_controller is not { } ctl) return;
+        var gen = ctl.Settings.CustomWallpaperGen + 1;
+        if (!Widgets.CustomWallpaper.Generate(source, false, CustomWallpaperFile(false, gen))
+            || !Widgets.CustomWallpaper.Generate(source, true, CustomWallpaperFile(true, gen)))
+        {
+            Log.Error("custom wallpaper: could not generate", null);
+            return;
+        }
+        ctl.UpdateSettings(s => s with { CustomWallpaper = source, CustomWallpaperGen = gen });
+        CleanOldWallpapers(gen);
+        Log.Info("custom wallpaper set"); // never the path
+        var file = CustomWallpaperFile(Widgets.WidgetTheme.Light, gen);
+        Task.Run(() => Native.WallpaperNative.ApplyFaded(file));
+    }
+
+    private void ClearCustomWallpaper()
+    {
+        if (_controller is not { } ctl) return;
+        ctl.UpdateSettings(s => s with { CustomWallpaper = null });
+        Log.Info("custom wallpaper cleared; back to the Lucent wallpaper");
+        var walls = Path.Combine(AppContext.BaseDirectory, "Wallpapers");
+        var lucent = Path.Combine(walls, Widgets.WidgetTheme.Light ? "nothing_lucent_light.png" : "nothing_lucent_dark.png");
+        if (File.Exists(lucent)) Task.Run(() => Native.WallpaperNative.ApplyFaded(lucent));
+    }
+
+    // The theme changed while a custom wallpaper is set (Windows' own switch too, not just the tile): show its matching file.
+    private void ApplyCustomWallpaperForTheme()
+    {
+        if (_controller?.Settings is not { CustomWallpaper.Length: > 0 } s) return;
+        var file = CustomWallpaperFile(Widgets.WidgetTheme.Light, s.CustomWallpaperGen);
+        if (File.Exists(file)) Task.Run(() => Native.WallpaperNative.ApplyFaded(file));
+    }
+
+    private void CleanOldWallpapers(int keepGen)
+    {
+        try
+        {
+            if (!Directory.Exists(WallpaperDir)) return;
+            foreach (var f in Directory.EnumerateFiles(WallpaperDir, "custom_*.png"))
+                if (!Path.GetFileNameWithoutExtension(f).EndsWith("_" + keepGen, StringComparison.Ordinal))
+                    try { File.Delete(f); } catch (IOException) { }
+        }
+        catch (Exception e) { Log.Error("cleaning old wallpapers failed", e); }
+    }
+
+    // First run only: adopt whatever wallpaper the user already has on their desktop as NotWin's wallpaper, run through the
+    // blur + dot-matrix pipeline (user 2026-12-04). Tried once (WallpaperSeeded), skipped if they already picked one or if
+    // the desktop is already showing a NotWin-made wallpaper, so we never re-process our own output.
+    private void SeedWallpaperFromWindows()
+    {
+        if (_controller is not { } ctl) return;
+        var s = ctl.Settings;
+        if (s.WallpaperSeeded) return;
+        ctl.UpdateSettings(x => x with { WallpaperSeeded = true }); // try once, whatever happens below
+        if (!string.IsNullOrEmpty(s.CustomWallpaper)) return; // the user already chose a wallpaper
+        var src = Native.WallpaperNative.CurrentSource();
+        if (string.IsNullOrEmpty(src) || !File.Exists(src)) return; // solid colour / slideshow / unreadable
+        var name = Path.GetFileName(src);
+        if (Core.Widgets.LucentWallpaper.Owns(src) || name.StartsWith("custom_", StringComparison.OrdinalIgnoreCase)) return; // our own
+        SetCustomWallpaper(src);
+    }
+
+    // On startup, regenerate the custom wallpaper files if they went missing (e.g. after a reinstall), so theme toggles work.
+    private void EnsureCustomWallpaper()
+    {
+        if (_controller?.Settings is not { CustomWallpaper.Length: > 0 } s || !File.Exists(s.CustomWallpaper)) return;
+        var dark = CustomWallpaperFile(false, s.CustomWallpaperGen);
+        var light = CustomWallpaperFile(true, s.CustomWallpaperGen);
+        if (File.Exists(dark) && File.Exists(light)) return;
+        Widgets.CustomWallpaper.Generate(s.CustomWallpaper, false, dark);
+        Widgets.CustomWallpaper.Generate(s.CustomWallpaper, true, light);
     }
     private Forecast.WeatherService? _weather;
     private GoogleCalendar.GoogleCalendarService? _calendar;
@@ -192,7 +273,7 @@ public partial class App : Application
             _notch = new Notch.NotchController(_tray!, _mouse,
                 dockCtl is null ? null : () => dockCtl.Settings,
                 dockCtl is null ? null : dockCtl.UpdateSettings);
-            _notch.SetFullscreen(_fullscreen!.IsFullscreen);
+            _notch.SetFullscreen(NotchCovered());
 
             // The shared timer (spec §6.6): notch tile + live state now, the desktop widget in Plan 5.
             var minutes = dockCtl?.Settings.TimerMinutes ?? 25;
@@ -234,7 +315,10 @@ public partial class App : Application
                     => new Notch.Dashboard.Tiles.ToolTile(kind, tools.Run),
                 _ => new Notch.Dashboard.PlaceholderTile(kind),
             };
-            _fullscreen.Changed += fs => _notch?.SetFullscreen(fs);
+            // The notch hides when the screen is covered: a true-fullscreen app, or a maximized window in front
+            // (user 2026-12-03: the notch floated over a maximized window). The dock already uses the same signals.
+            _fullscreen!.Changed += _ => _notch?.SetFullscreen(NotchCovered());
+            _fullscreen.MaximizedChanged += _ => _notch?.SetFullscreen(NotchCovered());
             _launcher.Launched += name => _notch?.Opening(name);
 
             // Music state: the system media session (Changed arrives on this UI thread).
@@ -282,11 +366,9 @@ public partial class App : Application
             Widgets.WidgetTheme.Changed += () => Theme.ShellTheme.Apply(Resources, Widgets.WidgetTheme.Light);
             Widgets.WidgetTheme.FollowWindows();
             Theme.ShellTheme.Apply(Resources, Widgets.WidgetTheme.Light);
-            // The Lucent wallpaper takes its colours from the photo frame and re-tints when the theme flips (only while a
-            // NotWin Lucent wallpaper is showing; a wallpaper the user picked is never replaced).
-            _tint = new Widgets.PhotoTint(Path.Combine(DataDir, "lucent"), Native.WallpaperNative.CurrentSource,
-                path => Task.Run(() => Native.WallpaperNative.ApplyFaded(path)), () => Widgets.WidgetTheme.Light); // cross-fade
-            Widgets.WidgetTheme.Changed += _tint.Schedule;
+            Widgets.WidgetTheme.Changed += ApplyCustomWallpaperForTheme; // the wallpaper follows the theme (Plan 15)
+            SeedWallpaperFromWindows(); // first run: adopt the user's own wallpaper, blurred + dotted
+            EnsureCustomWallpaper(); // regenerate the custom wallpaper files if they went missing
         }
         catch (Exception e) { Log.Error("widget theme failed to start", e); }
         try { StartWidgets(); }
@@ -365,7 +447,7 @@ public partial class App : Application
             case Core.Widgets.WidgetKind.Clock: return new Widgets.ClockWidget();
             case Core.Widgets.WidgetKind.Toggle:
             {
-                return new Widgets.ToggleWidget(id => Widgets.ToggleBackends.For(id, _awake, DarkWallpaper), uri => Native.ShellLinkNative.Open(uri));
+                return new Widgets.ToggleWidget(id => Widgets.ToggleBackends.For(id, _awake, BuildDarkWallpaper()), uri => Native.ShellLinkNative.Open(uri));
             }
             case Core.Widgets.WidgetKind.AnalogClock: return new Widgets.AnalogClockWidget(() => DateTime.Now);
             case Core.Widgets.WidgetKind.WorldClock: return new Widgets.WorldClockWidget(() => DateTime.UtcNow);
@@ -394,9 +476,7 @@ public partial class App : Application
                 return _tray is null ? null : new Widgets.BatteryWidget(new Widgets.DeviceBatteryService(_tray), ownsSource: true);
             case Core.Widgets.WidgetKind.Photo:
             {
-                var frame = new Widgets.PhotoFrameWidget(p.Id, p.Config, new Widgets.PhotoStore(Path.Combine(DataDir, "frames")), save);
-                if (_tint is { } tint) frame.PhotoShown += tint.OnPhoto; // the Lucent wallpaper takes the photo's colours
-                return frame;
+                return new Widgets.PhotoFrameWidget(p.Id, p.Config, new Widgets.PhotoStore(Path.Combine(DataDir, "frames")), save);
             }
             case Core.Widgets.WidgetKind.Folder:
                 if (_index is not { } index) return null;
@@ -591,13 +671,15 @@ public partial class App : Application
                 async dark =>
                 {
                     // Settings › Theme: the same path as the Dark mode tile (Windows' theme + the Lucent wallpaper).
-                    using var theme = new Widgets.DarkModeToggle(DarkWallpaper);
+                    using var theme = new Widgets.DarkModeToggle(BuildDarkWallpaper());
                     await theme.SetAsync(dark);
                 }),
             new Settings.SettingsWindow.DockEffects(
                 on => { dock.UpdateSettings(s => s with { WindowPreviews = on }); dock.PreviewsEnabled = on; }),
             _calendar,
-            new Settings.SettingsWindow.SyncOptions(() => dock.Settings.SyncFolder, () => _syncStatus, SetSyncFolder));
+            new Settings.SettingsWindow.SyncOptions(() => dock.Settings.SyncFolder, () => _syncStatus, SetSyncFolder),
+            new Settings.SettingsWindow.WallpaperOptions(
+                () => !string.IsNullOrEmpty(dock.Settings.CustomWallpaper), SetCustomWallpaper, ClearCustomWallpaper));
     }
 
     // Source app of a media session (AUMID or exe) as a short name for the media tile: the launcher index, else the
@@ -709,6 +791,9 @@ public partial class App : Application
         try { _appBar?.Dispose(); }
         finally { _taskbar?.Dispose(); }
     }
+
+    // The notch is hidden when the screen is covered: a fullscreen app or a maximized window in front (user 2026-12-03).
+    private bool NotchCovered() => _fullscreen is { } fs && (fs.IsFullscreen || fs.IsMaximizedFront);
 
     // "Add a program from your PC…" (Plan 14, user 2026-11-27: a game on D: that the launcher couldn't see). Picks an
     // exe or shortcut, remembers it (so search and folders find it from now on), and returns it to drop into the folder.
@@ -830,7 +915,6 @@ public partial class App : Application
             try { _alarmSound?.Stop(); } catch { /* exiting */ }
             _widgets?.Dispose();
             _screenTime?.Dispose(); // saves today's minutes
-            _tint?.Dispose();
             _controller?.Dispose();
             _tray?.Dispose();
             _mouse?.Dispose();
