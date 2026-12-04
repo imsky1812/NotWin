@@ -87,13 +87,20 @@ public sealed class UpdateService
 
         var assetUrl = UpdateCheck.PickSetupAssetUrl(assets);
         _assetUrl = UpdateCheck.IsTrustedAssetUrl(assetUrl) ? assetUrl : null;
-        if (_assetUrl is null) Log.Info("update check: newer release but no trusted NotWin-Setup.exe asset");
+        if (_assetUrl is null)
+        {
+            // Newer version exists but nothing to run: report it (Settings still says "available") but don't show a
+            // clickable row that would dead-end on a no-op download.
+            Log.Info("update check: newer release but no trusted NotWin-Setup.exe asset; no actionable row shown");
+            return new CheckResult(CheckOutcome.UpdateAvailable, decision.Latest);
+        }
 
         // Notify on the once-per-version auto path, and always on a manual "Check now" so the user who deferred an
-        // update in an earlier session still gets the actionable panel row when they ask (plan Task 3).
+        // update in an earlier session still gets the actionable panel row when they ask (plan Task 3). The notice uses
+        // the normalized version so it reads the same as the Settings message.
         if (decision.ShouldNotify || manual)
         {
-            _notify($"NotWin {tag} is available");
+            _notify($"NotWin {decision.Latest} is available");
             _updateSettings(s => s with { LastUpdateNotified = tag });
             Log.Info($"update check: notified about {tag} (manual={manual})");
         }

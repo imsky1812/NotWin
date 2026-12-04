@@ -14,6 +14,8 @@ namespace NotWin.Notifications;
 public sealed class NotificationService : IDisposable
 {
     private UserNotificationListener? _listener;
+    // UI-thread only: every mutator/reader (AddLocal, AddUpdate, Remove, ClearAll, GetAllAsync) is called on the WPF UI
+    // thread, and the listener callback is marshalled there via Post. A caller off that thread would need a lock.
     private readonly List<NotificationItem> _local = [];
     private uint _nextLocalId = uint.MaxValue;
     private SynchronizationContext? _ui;

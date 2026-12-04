@@ -88,6 +88,22 @@ public sealed class UpdateServiceTests
     }
 
     [Fact]
+    public async Task Newer_release_without_setup_asset_shows_no_actionable_row()
+    {
+        const string noAsset = """{"tag_name":"v1.5.4","assets":[{"name":"source.zip","browser_download_url":"https://github.com/imsky1812/NotWin/releases/download/v1.5.4/source.zip"}]}""";
+        string? notified = null;
+        var launched = false;
+        var svc = Make(noAsset, new Version(1, 5, 3, 0), last: null, notify: t => notified = t, save: _ => { }, launch: _ => launched = true);
+
+        var r = await svc.CheckAsync(manual: true);
+        await svc.DownloadAndRunAsync();
+
+        Assert.Equal(UpdateService.CheckOutcome.UpdateAvailable, r.Outcome); // still reported
+        Assert.Null(notified); // but no clickable row that would dead-end
+        Assert.False(launched);
+    }
+
+    [Fact]
     public async Task Untrusted_asset_host_is_not_downloaded()
     {
         const string bad =
