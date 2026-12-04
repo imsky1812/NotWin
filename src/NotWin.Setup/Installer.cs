@@ -16,7 +16,7 @@ public static class Installer
     private const string UninstallKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\NotWin";
     private const string StateKey = @"SOFTWARE\NotWin";
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    public const string Version = "1.5.2.0";
+    public const string Version = "1.5.3.0";
 
     public static void Install(string setupExe, (long Offset, long Length) payload, Action<string> log)
     {
@@ -64,7 +64,7 @@ public static class Installer
         {
             u.SetValue("DisplayName", "NotWin");
             u.SetValue("DisplayVersion", Version);
-            u.SetValue("Publisher", "NotWin");
+            u.SetValue("Publisher", "imSKY");
             u.SetValue("DisplayIcon", Path.Combine(InstallDir, "NotWin.exe"));
             u.SetValue("InstallLocation", InstallDir);
             u.SetValue("UninstallString", $"\"{Path.Combine(InstallDir, "uninstall.exe")}\" --uninstall");
