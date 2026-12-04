@@ -146,6 +146,9 @@ public partial class App : Application
     private Media.MediaSessionService? _media;
     private Notifications.NotificationService? _notifications;
     private Panel.QuickPanelController? _panel;
+    private Update.UpdateService? _update;
+    private readonly System.Net.Http.HttpClient _updateHttp = new();
+    private readonly System.Windows.Threading.DispatcherTimer _updateStartupCheck = new() { Interval = TimeSpan.FromSeconds(5) };
     private bool _secondInstance;
 
     protected override void OnStartup(StartupEventArgs e)
@@ -342,6 +345,37 @@ public partial class App : Application
             };
         }
         catch (Exception e) { Log.Error("notch failed to start", e); }
+
+        // Update checker (2026-12-04): quietly ask GitHub for a newer release a few seconds after start, and on a
+        // click of the panel row download + run its installer. Guarded: a failure must never take the shell down.
+        try
+        {
+            if (_controller is { } dock && _notifications is { } notifications)
+            {
+                _updateHttp.DefaultRequestHeaders.UserAgent.ParseAdd("NotWin-UpdateCheck");
+                _updateHttp.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
+                _update = new Update.UpdateService(
+                    currentVersion: () => System.Reflection.Assembly.GetExecutingAssembly().GetName().Version ?? new Version(0, 0, 0),
+                    getSettings: () => dock.Settings,
+                    updateSettings: f => dock.UpdateSettings(f),
+                    notify: text => { _notch?.NotifyLocal("NotWin", text, "timer"); notifications.AddUpdate(text); },
+                    httpGetJson: (url, ct) => _updateHttp.GetStringAsync(url, ct),
+                    downloadToTemp: async (url, ct) =>
+                    {
+                        var bytes = await _updateHttp.GetByteArrayAsync(url, ct);
+                        var path = Path.Combine(Path.GetTempPath(), "NotWin-Setup.exe");
+                        await File.WriteAllBytesAsync(path, bytes, ct);
+                        return path;
+                    },
+                    launch: path => { using var _ = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true }); });
+                var update = _update;
+                notifications.UpdateClicked += () => _ = update.DownloadAndRunAsync();
+                _updateStartupCheck.Tick += (_, _) => { _updateStartupCheck.Stop(); _ = update.CheckAsync(manual: false); };
+                _updateStartupCheck.Start();
+            }
+        }
+        catch (Exception e) { Log.Error("update checker failed to start", e); }
+
         if (_dock is not null)
         {
             _dock.StartClicked += _launcher.Toggle;
@@ -679,7 +713,19 @@ public partial class App : Application
             _calendar,
             new Settings.SettingsWindow.SyncOptions(() => dock.Settings.SyncFolder, () => _syncStatus, SetSyncFolder),
             new Settings.SettingsWindow.WallpaperOptions(
-                () => !string.IsNullOrEmpty(dock.Settings.CustomWallpaper), SetCustomWallpaper, ClearCustomWallpaper));
+                () => !string.IsNullOrEmpty(dock.Settings.CustomWallpaper), SetCustomWallpaper, ClearCustomWallpaper),
+            _update is null ? null : new Settings.SettingsWindow.UpdateOptions(
+                () => (System.Reflection.Assembly.GetExecutingAssembly().GetName().Version ?? new Version(0, 0, 0)).ToString(),
+                async () =>
+                {
+                    var r = await _update.CheckAsync(manual: true);
+                    return r.Outcome switch
+                    {
+                        Update.UpdateService.CheckOutcome.UpToDate => "You're on the latest version.",
+                        Update.UpdateService.CheckOutcome.UpdateAvailable => $"NotWin {r.Latest} is available — open the notifications panel to update.",
+                        _ => "Couldn't check for updates right now.",
+                    };
+                }));
     }
 
     // Source app of a media session (AUMID or exe) as a short name for the media tile: the launcher index, else the
@@ -902,6 +948,8 @@ public partial class App : Application
             _media?.Dispose();
             _notifications?.Dispose();
             _panel?.Dispose();
+            _updateStartupCheck.Stop();
+            _updateHttp.Dispose();
             _notch?.Dispose();
             _timer?.Dispose();
             _clips?.Dispose();
