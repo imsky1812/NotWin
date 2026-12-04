@@ -1,4 +1,8 @@
 <p align="center">
+  <img alt="NotWin logo" src="docs/brand/png/notwin-128.png" width="96">
+</p>
+
+<p align="center">
   <a href="https://github.com/imsky1812/NotWin/releases/latest"><img alt="NotWin: a Nothing-style shell for Windows 11" src="docs/readme/banner.png" width="100%"></a>
 </p>
 

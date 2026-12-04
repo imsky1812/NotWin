@@ -1,0 +1,11 @@
+<svg width="520" height="160" viewBox="0 0 520 160" xmlns="http://www.w3.org/2000/svg">
+  <!-- Horizontal lockup: mark + wordmark. Monospace wordmark in the app's ink; red lives in the mark. -->
+  <g transform="translate(16,32)">
+    <rect width="96" height="96" rx="22" fill="#0A0A0C"/>
+    <rect x="16" y="16" width="26" height="26" rx="8" fill="#F4F4F6"/>
+    <rect x="54" y="16" width="26" height="26" rx="8" fill="#F4F4F6"/>
+    <rect x="16" y="54" width="26" height="26" rx="8" fill="#F4F4F6"/>
+    <rect x="54" y="54" width="26" height="26" rx="8" fill="none" stroke="#D71921" stroke-width="4.5" stroke-dasharray="6 5" stroke-linecap="round"/>
+  </g>
+  <text x="140" y="98" font-family="'DejaVu Sans Mono','Consolas',monospace" font-size="56" font-weight="500" fill="#0A0A0C">notwin</text>
+</svg>
