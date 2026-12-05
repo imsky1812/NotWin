@@ -89,7 +89,8 @@ public sealed class AppIconCache
     {
         // A Store app's exe resolves to its app id even when its version folder is gone (the app updated itself).
         var parsing = ParsingName(exePathOrAumid, StoreApps.ReadText, StoreApps.CurrentRoot);
-        if (Path.IsPathRooted(parsing) && !File.Exists(parsing)) return null;
+        // A rooted path must exist to have a shell icon — a file or a folder (the Files widget shortcuts both).
+        if (Path.IsPathRooted(parsing) && !File.Exists(parsing) && !Directory.Exists(parsing)) return null;
         var icon = IconNative.GetIcon(parsing, sizePx);
         return icon is { } i ? ToBitmap(i.Bgra, i.Size) : null;
     }

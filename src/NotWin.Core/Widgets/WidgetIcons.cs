@@ -30,6 +30,7 @@ public static class WidgetIcons
         WidgetKind.SunCompass => "sun",
         WidgetKind.Glance => "calendar",
         WidgetKind.Bookmarks => "globe",
+        WidgetKind.Files => "folder",
         _ => "star",
     };
 }

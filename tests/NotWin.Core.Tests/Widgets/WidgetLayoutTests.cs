@@ -176,7 +176,7 @@ public sealed class WidgetLayoutTests
         Assert.False(WidgetRules.IsRepeatable(Clock));
         Assert.Equal([Photo, Folder, WidgetKind.Toggle, Clock, WidgetKind.AnalogClock, WidgetKind.StackedClock, WidgetKind.WorldClock, Snake,
             WidgetKind.TicTacToe, WidgetKind.Timer, WidgetKind.Stopwatch, Calendar, WidgetKind.Agenda, WidgetKind.Notes, WidgetKind.Alarm, Weather,
-            Media, Battery, WidgetKind.ScreenTime, WidgetKind.SystemMeters, WidgetKind.SunCompass, WidgetKind.Glance, WidgetKind.Bookmarks], WidgetRules.PickerOrder);
+            Media, Battery, WidgetKind.ScreenTime, WidgetKind.SystemMeters, WidgetKind.SunCompass, WidgetKind.Glance, WidgetKind.Bookmarks, WidgetKind.Files], WidgetRules.PickerOrder);
     }
 
     [Fact]
