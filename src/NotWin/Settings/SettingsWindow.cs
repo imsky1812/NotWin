@@ -77,7 +77,9 @@ public sealed class SettingsWindow : Window
         Background = Brushes.Transparent;
         ResizeMode = ResizeMode.NoResize;
         ShowInTaskbar = false;
-        Topmost = true;
+        // Not topmost (user 2026-12-05): Settings behaves like a normal window, so clicking the active app sends it behind
+        // instead of hovering over everything.
+        Topmost = false;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         FontFamily = DashChrome.Font;
         Foreground = DashChrome.Text;
@@ -439,18 +441,14 @@ public sealed class SettingsWindow : Window
 
     private async Task ConnectAsync(GoogleCalendarService c)
     {
-        Topmost = false; // the browser comes to the front for the sign-in
         try
         {
             if (await c.ConnectAsync(_clientId.Text, _clientSecret.Password)) _clientSecret.Clear();
         }
         finally
         {
-            if (IsLoaded)
-            {
-                Topmost = true;
-                ForegroundNative.Activate(new WindowInteropHelper(this).Handle);
-            }
+            // Bring Settings back to the foreground after the browser sign-in, but without pinning it on top.
+            if (IsLoaded) ForegroundNative.Activate(new WindowInteropHelper(this).Handle);
         }
     }
 

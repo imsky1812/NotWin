@@ -53,7 +53,12 @@ public sealed class StopwatchWidget : IDesktopWidget
             _glyph = new Grid { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
             var dial = new Grid { VerticalAlignment = VerticalAlignment.Center, Children = { _ring, _glyph } };
             _time = new DotMatrix { Dot = 3.4, Gap = 1.2, Fill = WidgetTheme.Text, Margin = new Thickness(0, 6, 0, 6) };
+            // The hint sits in a narrow column beside the dial, so it wraps instead of clipping at the card edge.
             _state = WidgetTheme.Label("");
+            _state.TextWrapping = TextWrapping.Wrap;
+            _state.MaxWidth = 126;
+            _state.LineHeight = 14;
+            _state.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
             content = new StackPanel
             {
                 Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center,
@@ -124,7 +129,7 @@ public sealed class StopwatchWidget : IDesktopWidget
         if (_ring is not null) _ring.Lit = (int)e.TotalSeconds % 60;
         if (_time is not null) _time.Text = StopwatchModel.Format(e);
         if (_state is not null)
-            _state.Text = _model.Running ? "RUNNING" : e == TimeSpan.Zero ? "TAP TO START" : "PAUSED · DOUBLE-CLICK TO RESET";
+            _state.Text = _model.Running ? "RUNNING" : e == TimeSpan.Zero ? "TAP TO START" : "PAUSED\nDBL-CLICK TO RESET";
         if (_glyph is not null)
         {
             _glyph.Children.Clear();
