@@ -62,7 +62,7 @@ public sealed class NotesWidget : IDesktopWidget
 
         if (_notes.Items.Count == 0)
         {
-            panel.Children.Add(WidgetTheme.Body("TAP TO ADD A NOTE", 13, FontWeights.Normal, WidgetTheme.Dim));
+            panel.Children.Add(WidgetTheme.Body("TAP TO ADD A NOTE", 16, FontWeights.Normal, WidgetTheme.Dim));
         }
         else
         {
@@ -70,7 +70,7 @@ public sealed class NotesWidget : IDesktopWidget
             var max = _size.H == 1 ? 3 : 8; // how many lines fit before the card clips
             foreach (var item in _notes.Items.Take(max)) rows.Children.Add(RowView(item));
             if (_notes.Items.Count > max)
-                rows.Children.Add(WidgetTheme.Body($"+{_notes.Items.Count - max} more", 12, FontWeights.Normal, WidgetTheme.Dim));
+                rows.Children.Add(WidgetTheme.Body($"+{_notes.Items.Count - max} more", 14, FontWeights.Normal, WidgetTheme.Dim));
             panel.Children.Add(rows);
         }
 
@@ -79,16 +79,16 @@ public sealed class NotesWidget : IDesktopWidget
 
     private static FrameworkElement RowView(NoteItem item)
     {
-        var row = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
+        var row = new DockPanel { Margin = new Thickness(0, 0, 0, 7) };
         var dot = new Border
         {
-            Width = 11, Height = 11, CornerRadius = new CornerRadius(6),
+            Width = 13, Height = 13, CornerRadius = new CornerRadius(7),
             Background = item.Done ? WidgetTheme.Unlit : TileChrome.Red,
-            VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 9, 0),
+            VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0),
         };
         DockPanel.SetDock(dot, WpfDock.Left);
         row.Children.Add(dot);
-        var text = WidgetTheme.Body(item.Text, 13, FontWeights.Normal, item.Done ? WidgetTheme.Dim : WidgetTheme.Text);
+        var text = WidgetTheme.Body(item.Text, 16, FontWeights.Normal, item.Done ? WidgetTheme.Dim : WidgetTheme.Text);
         text.TextTrimming = TextTrimming.CharacterEllipsis;
         text.VerticalAlignment = VerticalAlignment.Center;
         row.Children.Add(text);

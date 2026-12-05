@@ -28,6 +28,9 @@ public static class TileChrome
     public static FontFamily Font => Application.Current?.TryFindResource("Font.Grotesk") as FontFamily ?? new FontFamily("Segoe UI");
     public static FontFamily Mono => Application.Current?.TryFindResource("Font.Mono") as FontFamily ?? new FontFamily("Consolas");
 
+    /// <summary>DotGothic16: the dot-matrix face for the Nothing lock-strip (Glance widget). Falls back to <see cref="Mono"/>.</summary>
+    public static FontFamily Dot => Application.Current?.TryFindResource("Font.Dot") as FontFamily ?? Mono;
+
     /// <summary>A tile surface. <paramref name="center"/> centres its content (mockup <c>.t.center</c>).</summary>
     public static Border Tile(UIElement content, bool center = false, Brush? background = null)
     {

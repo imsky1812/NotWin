@@ -88,19 +88,27 @@ public sealed class BatteryWidget : IDesktopWidget
         var low = d.Percent is < 20;
         var ring = new Grid { Width = ringSize, Height = ringSize, ToolTip = d.Percent is { } p ? $"{d.Name} · {p}%" : d.Name };
         if (d.Percent is { } pct) ring.Children.Add(Ring(ringSize, pct, low));
+        // Icon above the battery % (a mono numeral) — the number is the information the ring only hints at. A charging
+        // bolt sits just before the %. A device that reports no level shows its icon alone.
+        var center = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         var icon = TileChrome.Icon(d.Icon, iconSize, low ? TileChrome.Red : WidgetTheme.Text);
         icon.HorizontalAlignment = HorizontalAlignment.Center;
-        icon.VerticalAlignment = VerticalAlignment.Center;
-        ring.Children.Add(icon);
-        if (d.Charging)
+        center.Children.Add(icon);
+        if (d.Percent is { } level)
         {
-            var bolt = new TextBlock
+            var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, big ? 8 : 3, 0, 0) };
+            if (d.Charging)
+                row.Children.Add(new TextBlock { Text = "⚡", FontSize = big ? 18 : 10, Foreground = WidgetTheme.Text, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 2, 0) });
+            row.Children.Add(new TextBlock
             {
-                Text = "⚡", FontSize = iconSize * 0.45, Foreground = WidgetTheme.Text,
-                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, ringSize * 0.14),
-            };
-            ring.Children.Add(bolt);
+                Text = $"{level}%", FontFamily = TileChrome.Mono, FontSize = big ? 28 : 15, FontWeight = FontWeights.Medium,
+                Foreground = low ? TileChrome.Red : WidgetTheme.Text, VerticalAlignment = VerticalAlignment.Center,
+            });
+            center.Children.Add(row);
         }
+        else if (d.Charging)
+            center.Children.Add(new TextBlock { Text = "⚡", FontSize = big ? 22 : 13, Foreground = WidgetTheme.Text, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, big ? 6 : 2, 0, 0) });
+        ring.Children.Add(center);
         if (_size != new WidgetSize(2, 1))
             return new Grid { Children = { ring }, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         // 2×1 (user, 2026-11-21: "pace the content better"): two equal halves — the ring centred on the left, the name and
@@ -143,14 +151,15 @@ public sealed class BatteryWidget : IDesktopWidget
         return grid;
     }
 
+    // Page dots sit along the bottom edge, centred (user 2026-12-05 polish): a device per dot, the current one lit.
     private FrameworkElement Dots(int count)
     {
-        var stack = new StackPanel { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
+        var stack = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 9) };
         for (var i = 0; i < count; i++)
         {
             var index = i;
-            var dot = new Ellipse { Width = 7, Height = 7, Fill = i == _pages.Current ? WidgetTheme.Text : WidgetTheme.Unlit };
-            var hit = new Border { Padding = new Thickness(3, 3.5, 3, 3.5), Background = Brushes.Transparent, Cursor = Cursors.Hand, Child = dot };
+            var dot = new Ellipse { Width = 6, Height = 6, Fill = i == _pages.Current ? WidgetTheme.Text : WidgetTheme.Unlit };
+            var hit = new Border { Padding = new Thickness(3.5, 3, 3.5, 3), Background = Brushes.Transparent, Cursor = Cursors.Hand, Child = dot };
             hit.MouseLeftButtonUp += (_, e) => { e.Handled = true; _pages.Go(index); Fill(); };
             stack.Children.Add(hit);
         }

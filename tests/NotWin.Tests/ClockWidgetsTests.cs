@@ -88,8 +88,11 @@ public sealed class ClockWidgetsTests
         var w = new StackedClockWidget(() => new DateTime(2026, 1, 15, 22, 10, 5));
         foreach (var size in WidgetRules.Sizes(WidgetKind.StackedClock))
         {
-            var dots = Tree(Laid(w.Build(size), size)).OfType<DotMatrix>().Select(d => d.Text).ToList();
-            Assert.Equal(["22", "10"], dots);
+            var tree = Tree(Laid(w.Build(size), size)).ToList();
+            Assert.Equal(["22", "10"], tree.OfType<DotMatrix>().Select(d => d.Text).ToList());
+            // The separator is a blinking colon: two red dots between the hours and minutes.
+            var reds = tree.OfType<System.Windows.Shapes.Ellipse>().Where(e => ReferenceEquals(e.Fill, NotWin.Notch.Dashboard.TileChrome.Red)).ToList();
+            Assert.Equal(2, reds.Count);
         }
         w.Dispose();
     });

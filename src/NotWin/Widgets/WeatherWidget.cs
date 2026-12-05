@@ -92,8 +92,15 @@ public sealed class WeatherWidget : IDesktopWidget
         stack.Children.Add(g);
         var t = Dots(Deg(r.Temp), 3.4, 1.2);
         t.HorizontalAlignment = HorizontalAlignment.Center;
-        t.Margin = new Thickness(0, 8, 0, 8);
+        t.Margin = new Thickness(0, 8, 0, 6);
         stack.Children.Add(t);
+        if (!stale)
+        {
+            var hl = WidgetTheme.Body($"↑{Deg(r.High)}  ↓{Deg(r.Low)}", 11, FontWeights.Normal, WidgetTheme.Soft);
+            hl.HorizontalAlignment = HorizontalAlignment.Center;
+            hl.Margin = new Thickness(0, 0, 0, 6);
+            stack.Children.Add(hl);
+        }
         var city = WidgetTheme.Label(stale ? Updated(r) : p.Name);
         city.HorizontalAlignment = HorizontalAlignment.Center;
         stack.Children.Add(city);

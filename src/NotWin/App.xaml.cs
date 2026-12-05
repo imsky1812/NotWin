@@ -141,6 +141,7 @@ public partial class App : Application
     private Widgets.DesktopWidgets? _widgets;
     private readonly Core.Widgets.SnakeKeyGate _snakeGate = new(); // one gate for whichever snake is on the desktop
     private Dock.AppIconCache? _folderIcons; // shared by every app folder
+    private Widgets.FaviconCache? _favicons; // shared by every bookmarks folder
 
     private static string DataDir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "NotWin");
     private Media.MediaSessionService? _media;
@@ -500,6 +501,7 @@ public partial class App : Application
             case Core.Widgets.WidgetKind.Timer: return _timer is null ? null : new Widgets.TimerWidget(_timer);
             case Core.Widgets.WidgetKind.Calendar: return new Widgets.CalendarWidget(_calendar, () => _widgets?.Editing == true);
             case Core.Widgets.WidgetKind.Agenda: return new Widgets.AgendaWidget(_calendar);
+            case Core.Widgets.WidgetKind.Glance: return new Widgets.GlanceWidget(() => DateTime.Now, _weather, _calendar);
             case Core.Widgets.WidgetKind.Notes: return new Widgets.NotesWidget(_notes ??= new Notch.Dashboard.SharedNotes(new NotesStore(DataDir)));
             case Core.Widgets.WidgetKind.Alarm: return _alarms is null ? null : new Alarms.AlarmWidget(_alarms);
             case Core.Widgets.WidgetKind.TicTacToe:
@@ -521,6 +523,9 @@ public partial class App : Application
                 _folderIcons ??= new Dock.AppIconCache();
                 return new Widgets.FolderWidget(p.Id, p.Config, () => index.Apps, index.FindApp, _folderIcons, save,
                     browse: () => BrowseForProgram(index));
+            case Core.Widgets.WidgetKind.Bookmarks:
+                _favicons ??= new Widgets.FaviconCache(DataDir);
+                return new Widgets.BookmarksWidget(p.Config, _favicons, save, uri => Native.ShellLinkNative.Open(uri));
             default: return null;
         }
     }

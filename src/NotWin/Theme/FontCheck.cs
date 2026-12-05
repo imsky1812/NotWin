@@ -14,6 +14,7 @@ internal static class FontCheck
         ("Font.Geist", "Geist"), // bundled, no longer used (Nothing design pass)
         ("Font.GeistMono", "Geist Mono"),
         ("Font.Serif", "DM Serif Display"),
+        ("Font.Dot", "DotGothic16"),
     ];
 
     public static void Run(ResourceDictionary resources)
