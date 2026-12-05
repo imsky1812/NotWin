@@ -39,10 +39,12 @@ public static class ShellTheme
         ["Shell.Tile"] = (Color.FromRgb(0x26, 0x26, 0x26), Color.FromRgb(0xE4, 0xE4, 0xE4)),           // off tile, track, chip
         ["Shell.Card"] = (Color.FromArgb(0x0F, 0xFF, 0xFF, 0xFF), Color.FromRgb(0xFF, 0xFF, 0xFF)),    // notification card
         ["Shell.Hover"] = (Color.FromArgb(0x0F, 0xFF, 0xFF, 0xFF), Color.FromArgb(0x0A, 0x00, 0x00, 0x00)),
-        ["Shell.OnBg"] = (Color.FromRgb(0xE8, 0xE8, 0xE8), Color.FromRgb(0x1A, 0x1A, 0x1A)),           // an "on" tile
-        ["Shell.OnText"] = (Color.FromRgb(0x11, 0x11, 0x11), Color.FromRgb(0xF2, 0xF2, 0xF2)),
-        ["Shell.OnDim"] = (Color.FromRgb(0x55, 0x55, 0x55), Color.FromRgb(0x99, 0x99, 0x99)),
-        ["Shell.Fill"] = (Color.FromRgb(0xE8, 0xE8, 0xE8), Color.FromRgb(0x1A, 0x1A, 0x1A)),           // slider fill, dots
+        // Nothing red accent in quick settings (user 2026-12-05): an "on" tile and the slider fills are red in both
+        // modes, matching the desktop toggle widget's red-on. White text/glyphs sit on the red.
+        ["Shell.OnBg"] = (Color.FromRgb(0xD7, 0x19, 0x21), Color.FromRgb(0xD7, 0x19, 0x21)),           // an "on" tile
+        ["Shell.OnText"] = (Color.FromRgb(0xF2, 0xF2, 0xF2), Color.FromRgb(0xF2, 0xF2, 0xF2)),
+        ["Shell.OnDim"] = (Color.FromArgb(0xC2, 0xFF, 0xFF, 0xFF), Color.FromArgb(0xC2, 0xFF, 0xFF, 0xFF)),
+        ["Shell.Fill"] = (Color.FromRgb(0xD7, 0x19, 0x21), Color.FromRgb(0xD7, 0x19, 0x21)),           // slider fill, dots
         ["Shell.Ink"] = (Color.FromRgb(0x00, 0x00, 0x00), Color.FromRgb(0xFF, 0xFF, 0xFF)),            // a glyph cut out of Fill
         // The launcher (user 2026-11-26: "why did you leave the start menu like that"). Dark values = the old tokens.
         ["Shell.Field"] = (Color.FromArgb(0x0F, 0xFF, 0xFF, 0xFF), Color.FromArgb(0x0D, 0x00, 0x00, 0x00)),     // search box

@@ -6,7 +6,7 @@ namespace NotWin.Core.Widgets;
 /// </summary>
 public static class WidgetChoices
 {
-    public static IReadOnlyList<string> Toggles { get; } = ["wifi", "bluetooth", "dark", "awake", "mic", "camera"];
+    public static IReadOnlyList<string> Toggles { get; } = ["wifi", "bluetooth", "dark", "nightlight", "awake", "mic", "camera"];
 
     public static IReadOnlyList<string> Faces { get; } = ["light", "dark"];
 

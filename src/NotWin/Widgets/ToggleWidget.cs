@@ -18,7 +18,7 @@ public sealed class ToggleWidget : IDesktopWidget
 {
     private static readonly Dictionary<string, string> Icons = new()
     {
-        ["wifi"] = "wifi", ["bluetooth"] = "bluetooth", ["dark"] = "contrast", ["awake"] = "cup", ["mic"] = "mic", ["camera"] = "camera",
+        ["wifi"] = "wifi", ["bluetooth"] = "bluetooth", ["dark"] = "contrast", ["nightlight"] = "nightlight", ["awake"] = "cup", ["mic"] = "mic", ["camera"] = "camera",
     };
 
     private readonly Func<string, IToggleBackend> _backendFor;

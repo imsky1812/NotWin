@@ -176,7 +176,7 @@ public sealed class MediaSessionService : IDisposable
             var bmp = new BitmapImage();
             bmp.BeginInit();
             bmp.CacheOption = BitmapCacheOption.OnLoad;
-            bmp.DecodePixelWidth = 120; // the media tile's 54 DIP art at up to 200%
+            bmp.DecodePixelWidth = 420; // art now fills the whole card as a background (2026-12-05), not a 54 DIP thumbnail
             bmp.StreamSource = stream;
             bmp.EndInit();
             bmp.Freeze();

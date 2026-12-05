@@ -35,4 +35,19 @@ public sealed class ClipboardStore(string directory)
     }
 
     public void Save(IReadOnlyList<ClipItem> items) => JsonFile.WriteAtomic(directory, FileName, items);
+
+    /// <summary>When clipboard.json was last written (UTC), or null if there is none — lets the service drop history
+    /// saved before the current boot.</summary>
+    public DateTime? SavedAtUtc()
+    {
+        try
+        {
+            var path = Path.Combine(directory, FileName);
+            return File.Exists(path) ? File.GetLastWriteTimeUtc(path) : null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
 }
