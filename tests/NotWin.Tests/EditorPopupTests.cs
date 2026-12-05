@@ -28,16 +28,16 @@ public sealed class EditorPopupTests : IDisposable
     }
 
     [Fact]
-    public void NotesPopup_NoTyping_DoesNotOverwriteASyncedNote() => OnSta(() =>
+    public void NotesPopup_ShowsASyncedChange_WhenNothingIsTyped() => OnSta(() =>
     {
         var notes = new SharedNotes(new NotesStore(_dir));
-        notes.Set("old", null);
+        notes.Add("old", null);
         var popup = new NotesEditorPopup(notes);
-        new NotesStore(_dir).Save("from the other PC");
+        Assert.Equal(new[] { "old" }, popup.RowTexts);
+
+        new NotesStore(_dir).Save(new[] { new NoteItem("x1", "from the other PC", false) });
         notes.Reload();
-        Assert.Equal("from the other PC", popup.EditorText); // the open editor shows it
-        popup.SaveIfEdited();                                // what closing does
-        Assert.Equal("from the other PC", notes.Text);
+        Assert.Equal(new[] { "from the other PC" }, popup.RowTexts); // the open editor follows the sync
     });
 
     [Fact]

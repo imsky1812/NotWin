@@ -25,11 +25,20 @@ public sealed class SyncServiceTests : IDisposable
 
     private SyncService Service(string? folder = "default") => new(Local, () => folder == "default" ? Folder : folder);
 
+    // Sync moves notes.txt opaquely (file-level), so these tests use the raw file, not the notes format.
+    private static void WriteNote(string dir, string text)
+    {
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "notes.txt"), text);
+    }
+
+    private static string ReadNote(string dir) => File.ReadAllText(Path.Combine(dir, "notes.txt"));
+
     [Fact]
     public void FirstRun_PushesLocalFiles()
     {
         new SettingsStore(Local).Save(new ShellSettings { KeepDockVisible = true, SyncFolder = Folder });
-        new NotesStore(Local).Save("milk");
+        WriteNote(Local, "milk");
         var outcome = Service().RunOnce();
         Assert.True(outcome.Reached);
         Assert.Equal(["notes.txt", "settings.json"], outcome.Pushed.Order());
@@ -60,10 +69,10 @@ public sealed class SyncServiceTests : IDisposable
     [Fact]
     public void FolderMissing_NotReached_LocalUntouched()
     {
-        new NotesStore(Local).Save("keep me");
+        WriteNote(Local, "keep me");
         var outcome = Service(Path.Combine(_root, "gone")).RunOnce();
         Assert.False(outcome.Reached);
-        Assert.Equal("keep me", new NotesStore(Local).Load());
+        Assert.Equal("keep me", ReadNote(Local));
         Assert.False(Directory.Exists(Path.Combine(_root, "gone")));
     }
 
@@ -73,7 +82,7 @@ public sealed class SyncServiceTests : IDisposable
     [Fact]
     public void NoChange_NothingCopied()
     {
-        new NotesStore(Local).Save("a");
+        WriteNote(Local, "a");
         Service().RunOnce();
         var second = Service().RunOnce();
         Assert.Empty(second.Pulled);
@@ -83,9 +92,9 @@ public sealed class SyncServiceTests : IDisposable
     [Fact]
     public void LocalEdit_AfterSync_IsPushed()
     {
-        new NotesStore(Local).Save("a");
+        WriteNote(Local, "a");
         Service().RunOnce();
-        new NotesStore(Local).Save("b");
+        WriteNote(Local, "b");
         Assert.Equal(["notes.txt"], Service().RunOnce().Pushed);
         Assert.Equal("b", File.ReadAllText(Path.Combine(Remote, "notes.txt")));
     }
@@ -122,11 +131,11 @@ public sealed class SyncServiceTests : IDisposable
         var remote = Path.Combine(Remote, "notes.txt");
         File.WriteAllText(remote, "from the other PC");
         File.SetAttributes(remote, FileAttributes.Offline);
-        new NotesStore(Local).Save("mine");
+        WriteNote(Local, "mine");
         var outcome = Service().RunOnce();
         Assert.DoesNotContain("notes.txt", outcome.Pulled);
         Assert.DoesNotContain("notes.txt", outcome.Pushed);
-        Assert.Equal("mine", new NotesStore(Local).Load());
+        Assert.Equal("mine", ReadNote(Local));
         File.SetAttributes(remote, FileAttributes.Normal);
     }
 

@@ -1,16 +1,16 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Media;
 using NotWin.Core;
 using NotWin.Core.Notch;
 using NotWin.Notch.Dashboard;
 using NotWin.Notch.Dashboard.Tiles;
+using NotWin.Widgets;
 
 namespace NotWin.Tests;
 
-// Plan 10: the notch's Notes box, already open, shows a note that changed elsewhere (the widget, a sync) unless
-// something is being typed in it.
+// Quick Notes checklist (2026-12-05): the notch tile's face and the shared editor both show the items and follow a
+// change made elsewhere (the desktop widget, a sync) when nothing is being typed.
 public sealed class NotesTileSyncTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "ns-notestile-" + Guid.NewGuid().ToString("N"));
@@ -30,30 +30,51 @@ public sealed class NotesTileSyncTests : IDisposable
         if (error is not null) throw new Xunit.Sdk.XunitException("on STA: " + error);
     }
 
-    private static TextBox Box(DependencyObject root)
+    private static List<string> Texts(DependencyObject root)
     {
-        if (root is TextBox t) return t;
-        foreach (var child in LogicalTreeHelper.GetChildren(root).OfType<DependencyObject>())
-            if (FindOrNull(child) is { } found) return found;
-        throw new InvalidOperationException("no text box");
-    }
-
-    private static TextBox? FindOrNull(DependencyObject d)
-    {
-        try { return Box(d); } catch (InvalidOperationException) { return null; }
+        var acc = new List<string>();
+        void Walk(DependencyObject d)
+        {
+            if (d is TextBlock tb) acc.Add(tb.Text);
+            foreach (var c in LogicalTreeHelper.GetChildren(d).OfType<DependencyObject>()) Walk(c);
+        }
+        Walk(root);
+        return acc;
     }
 
     [Fact]
-    public void OpenBox_FollowsAChangeMadeElsewhere() => OnSta(() =>
+    public void TileFace_ShowsItems_AndFollowsAChangeMadeElsewhere() => OnSta(() =>
     {
         var notes = new SharedNotes(new NotesStore(_dir));
-        notes.Set("old", null);
+        notes.Add("old", null);
         var tile = new NotesTile(notes, () => null!);
-        var box = Box(tile.Build(TileSize.Big));
-        Assert.Equal("old", box.Text);
-        notes.Set("from the widget", new object());
-        Assert.Equal("from the widget", box.Text);
+        var face = tile.Build(TileSize.Big);
+        Assert.Contains("old", Texts(face));
+
+        notes.Add("from the widget", new object());
+        Assert.Contains("from the widget", Texts(face)); // the face redrew
+
         tile.Dispose();
-        Assert.Equal("from the widget", notes.Text); // showing it did not count as typing
+        Assert.Equal(2, notes.Items.Count); // redrawing did not add or drop items
     });
+
+    [Fact]
+    public void Checklist_FollowsAChangeMadeElsewhere_WhenNothingIsFocused() => OnSta(() =>
+    {
+        var notes = new SharedNotes(new NotesStore(_dir));
+        notes.Add("old", null);
+        var list = new NotesChecklist(notes, Theme());
+        list.Build();
+        Assert.Equal(new[] { "old" }, list.RowTexts);
+
+        notes.Add("from the other PC", new object());
+        Assert.Equal(new[] { "old", "from the other PC" }, list.RowTexts);
+        list.Detach();
+    });
+
+    private static NotesChecklistTheme Theme() => new()
+    {
+        Text = WidgetTheme.Text, Dim = WidgetTheme.Dim, Red = TileChrome.Red,
+        Caret = WidgetTheme.Text, Selection = TileChrome.Frozen(0x88, 0x88, 0x88), Font = TileChrome.Font,
+    };
 }

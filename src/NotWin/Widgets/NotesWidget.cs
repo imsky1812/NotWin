@@ -2,17 +2,18 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Threading;
 using NotWin.Core;
 using NotWin.Core.Widgets;
 using NotWin.Notch.Dashboard;
+using WpfDock = System.Windows.Controls.Dock;
 
 namespace NotWin.Widgets;
 
 /// <summary>
-/// Notes (Plan 9): the notch's note on the desktop. "NOTES" and the text (2×1: three lines; 2×2 / 4×2: as much as
-/// fits); "TAP TO WRITE" when empty. A click opens <see cref="NotesEditorPopup"/> next to the widget (widgets cannot
-/// take the keyboard). Updates whenever the note changes anywhere.
+/// Quick Notes (2026-12-05): the shared checklist on the desktop. "NOTES" and a line per item — a status dot (red
+/// open, unlit done) and the text, done rows dimmed; "TAP TO ADD A NOTE" when empty. A click opens
+/// <see cref="NotesEditorPopup"/> next to the widget, where items are added, toggled, edited and deleted (desktop
+/// widgets cannot take the keyboard). Redraws whenever the list changes anywhere. The item text is never logged.
 /// </summary>
 public sealed class NotesWidget : IDesktopWidget
 {
@@ -47,6 +48,7 @@ public sealed class NotesWidget : IDesktopWidget
     {
         if (_host is null) return;
         var panel = new DockPanel();
+
         var head = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) };
         var pencil = TileChrome.Icon("pencil", 13, WidgetTheme.Dim);
         pencil.Margin = new Thickness(0, 0, 7, 0);
@@ -55,17 +57,42 @@ public sealed class NotesWidget : IDesktopWidget
         var headLabel = WidgetTheme.Label("NOTES");
         headLabel.VerticalAlignment = VerticalAlignment.Center;
         head.Children.Add(headLabel);
-        DockPanel.SetDock(head, System.Windows.Controls.Dock.Top);
+        DockPanel.SetDock(head, WpfDock.Top);
         panel.Children.Add(head);
-        var text = _notes.Text.Trim();
-        var body = WidgetTheme.Body(text.Length == 0 ? "TAP TO WRITE" : text, 13, FontWeights.Normal, text.Length == 0 ? WidgetTheme.Dim : null);
-        body.TextWrapping = TextWrapping.Wrap;
-        body.TextTrimming = TextTrimming.CharacterEllipsis;
-        body.LineHeight = 18;
-        body.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
-        if (_size.H == 1) body.MaxHeight = 3 * 18;
-        panel.Children.Add(body);
+
+        if (_notes.Items.Count == 0)
+        {
+            panel.Children.Add(WidgetTheme.Body("TAP TO ADD A NOTE", 13, FontWeights.Normal, WidgetTheme.Dim));
+        }
+        else
+        {
+            var rows = new StackPanel();
+            var max = _size.H == 1 ? 3 : 8; // how many lines fit before the card clips
+            foreach (var item in _notes.Items.Take(max)) rows.Children.Add(RowView(item));
+            if (_notes.Items.Count > max)
+                rows.Children.Add(WidgetTheme.Body($"+{_notes.Items.Count - max} more", 12, FontWeights.Normal, WidgetTheme.Dim));
+            panel.Children.Add(rows);
+        }
+
         _host.Child = new Border { ClipToBounds = true, Child = panel };
+    }
+
+    private static FrameworkElement RowView(NoteItem item)
+    {
+        var row = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
+        var dot = new Border
+        {
+            Width = 11, Height = 11, CornerRadius = new CornerRadius(6),
+            Background = item.Done ? WidgetTheme.Unlit : TileChrome.Red,
+            VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 9, 0),
+        };
+        DockPanel.SetDock(dot, WpfDock.Left);
+        row.Children.Add(dot);
+        var text = WidgetTheme.Body(item.Text, 13, FontWeights.Normal, item.Done ? WidgetTheme.Dim : WidgetTheme.Text);
+        text.TextTrimming = TextTrimming.CharacterEllipsis;
+        text.VerticalAlignment = VerticalAlignment.Center;
+        row.Children.Add(text);
+        return row;
     }
 
     private void OpenEditor()
@@ -82,74 +109,38 @@ public sealed class NotesWidget : IDesktopWidget
     }
 }
 
-/// <summary>The Notes widget's editor: a multi-line box that saves 500 ms after typing stops and on closing.</summary>
+/// <summary>The Notes widget's editor: the shared <see cref="NotesChecklist"/> in the widgets' theme, in a popup.</summary>
 public sealed class NotesEditorPopup : EditorPopupWindow
 {
-    private readonly SharedNotes _notes;
-    private readonly TextBox _box;
-    private readonly DispatcherTimer _save = new() { Interval = TimeSpan.FromMilliseconds(500) };
-    private bool _dirty, _quiet;
+    private readonly NotesChecklist _checklist;
 
-    public NotesEditorPopup(SharedNotes notes) : this(notes, MakeBox(notes.Text)) { }
+    public NotesEditorPopup(SharedNotes notes) : this(Build(notes)) { }
 
-    private NotesEditorPopup(SharedNotes notes, TextBox box) : base(Layout(box), 320, themed: true)
+    private NotesEditorPopup((NotesChecklist list, FrameworkElement content) built) : base(built.content, 320, themed: true)
     {
-        _notes = notes;
-        _box = box;
-        _save.Tick += (_, _) => SaveIfEdited();
-        _box.TextChanged += (_, _) =>
+        _checklist = built.list;
+        Closed += (_, _) => _checklist.Detach();
+    }
+
+    /// <summary>The texts shown in the rows now (tests).</summary>
+    public IReadOnlyList<string> RowTexts => _checklist.RowTexts;
+
+    private static (NotesChecklist, FrameworkElement) Build(SharedNotes notes)
+    {
+        var list = new NotesChecklist(notes, new NotesChecklistTheme
         {
-            if (_quiet) return;
-            _dirty = true;
-            _save.Stop();
-            _save.Start();
-        };
-        _notes.Changed += OnShared;
-        Closing += (_, _) => SaveIfEdited();
-        Closed += (_, _) => _notes.Changed -= OnShared;
-        Loaded += (_, _) => { _box.Focus(); _box.CaretIndex = _box.Text.Length; };
-    }
-
-    /// <summary>The text in the box (tests).</summary>
-    public string EditorText => _box.Text;
-
-    /// <summary>
-    /// Saves what was typed. Nothing is written when nothing was typed (review: closing must never put back an old
-    /// copy over a note that changed elsewhere, e.g. a sync).
-    /// </summary>
-    public void SaveIfEdited()
-    {
-        _save.Stop();
-        if (!_dirty) return;
-        _dirty = false;
-        _notes.Set(_box.Text, this);
-    }
-
-    // The note changed elsewhere (the notch tile, a sync): shown here unless something is being typed.
-    private void OnShared(object? from)
-    {
-        if (ReferenceEquals(from, this) || _dirty) return;
-        _quiet = true;
-        try { _box.Text = _notes.Text; }
-        finally { _quiet = false; }
-    }
-
-    private static TextBox MakeBox(string text) => new()
-    {
-        Text = text, Height = 220, Background = Brushes.Transparent, BorderThickness = new Thickness(0),
-        Foreground = WidgetTheme.Text, CaretBrush = WidgetTheme.Text, SelectionBrush = TileChrome.Frozen(0x88, 0x88, 0x88),
-        FontFamily = TileChrome.Font, FontSize = 13, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap,
-        VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-    };
-
-    private static FrameworkElement Layout(TextBox box)
-    {
+            Text = WidgetTheme.Text, Dim = WidgetTheme.Dim, Red = TileChrome.Red,
+            Caret = WidgetTheme.Text, Selection = TileChrome.Frozen(0x88, 0x88, 0x88), Font = TileChrome.Font,
+        });
         var panel = new DockPanel();
         var head = WidgetTheme.Label("NOTES · ESC TO CLOSE");
-        head.Margin = new Thickness(0, 0, 0, 8);
-        DockPanel.SetDock(head, System.Windows.Controls.Dock.Top);
+        head.Margin = new Thickness(0, 0, 0, 10);
+        DockPanel.SetDock(head, WpfDock.Top);
         panel.Children.Add(head);
-        panel.Children.Add(box);
-        return panel;
+        var body = list.Build();
+        body.MinHeight = 120;
+        body.MaxHeight = 320;
+        panel.Children.Add(body);
+        return (list, panel);
     }
 }
