@@ -147,7 +147,8 @@ public sealed class CalendarWidget : IDesktopWidget
             var month = WidgetTheme.Body(now.ToString("MMMM", CultureInfo.InvariantCulture), 18, FontWeights.SemiBold);
             month.Margin = new Thickness(0, 6, 0, 0);
             right.Children.Add(month);
-            var year = WidgetTheme.Label(now.Year.ToString(CultureInfo.InvariantCulture));
+            var year = WidgetTheme.Label(now.Year.ToString(CultureInfo.InvariantCulture), WidgetTheme.Soft);
+            year.FontSize = 13; // the dim 11 px label was too faint to read (user 2026-12-05)
             year.Margin = new Thickness(0, 4, 0, 0);
             right.Children.Add(year);
         }
