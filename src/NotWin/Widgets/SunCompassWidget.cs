@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Shapes;
 using System.Windows.Threading;
 using NotWin.Core.Forecast;
 using NotWin.Core.Widgets;
@@ -118,13 +119,7 @@ public sealed class SunCompassWidget : IDesktopWidget
             Count = 36, DimFill = WidgetTheme.Unlit, Radius = diameter / 2 - 4, Dot = diameter > 150 ? 3.5 : 2.4, Lit = 0,
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
         };
-        var dot = diameter > 150 ? 4.2 : 2.6;
-        var arrow = new DotArtView
-        {
-            Rows = DotArt.Rows("arrow"), Dot = dot, Gap = dot * 0.35, Fill = WidgetTheme.Text, Opacity = down ? 0.3 : 1,
-            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-            RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = new RotateTransform(azimuth),
-        };
+        var needle = Needle(diameter, azimuth, down);
         var size = diameter > 150 ? 13.0 : 9.0;
         var inset = diameter > 150 ? 18.0 : 11.0;
         TextBlock Letter(string s, Brush b, HorizontalAlignment h, VerticalAlignment v, Thickness m) => new()
@@ -142,9 +137,47 @@ public sealed class SunCompassWidget : IDesktopWidget
                 Letter("E", dim, HorizontalAlignment.Right, VerticalAlignment.Center, new Thickness(0, 0, inset, 0)),
                 Letter("S", dim, HorizontalAlignment.Center, VerticalAlignment.Bottom, new Thickness(0, 0, 0, inset)),
                 Letter("W", dim, HorizontalAlignment.Left, VerticalAlignment.Center, new Thickness(inset, 0, 0, 0)),
-                arrow,
+                needle,
             },
         };
+    }
+
+    // A real compass needle pointing at the sun's azimuth: a red north half and a dim south half meeting at a small hub,
+    // the whole thing rotated by the azimuth. Far more legible than a field of dots. Dim when the sun is below the horizon.
+    private static FrameworkElement Needle(double diameter, double azimuth, bool down)
+    {
+        var c = diameter / 2;
+        var north = diameter * 0.30;        // tip reaches ~60 % of the radius, inside the N/E/S/W letters
+        var south = north * 0.82;           // the tail is a touch shorter, like a magnetic needle
+        var w = Math.Max(3, diameter * 0.035); // half-width at the hub
+        var hub = diameter > 150 ? 7.0 : 5.0;
+
+        Polygon Half(double len, Brush fill) => new()
+        {
+            Fill = fill,
+            Points = [new Point(c, c - len), new Point(c - w, c), new Point(c + w, c)],
+        };
+
+        var needle = new Grid
+        {
+            Width = diameter, Height = diameter, Opacity = down ? 0.35 : 1,
+            RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = new RotateTransform(azimuth),
+            Children =
+            {
+                Half(north, TileChrome.Red),
+                new Grid // the south half: same shape, flipped down
+                {
+                    RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = new ScaleTransform(1, -1),
+                    Children = { Half(south, WidgetCard.Dim(Surface.Dark)) },
+                },
+                new Ellipse
+                {
+                    Width = hub, Height = hub, Fill = WidgetTheme.Text,
+                    HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+                },
+            },
+        };
+        return needle;
     }
 
     private static TextBlock Center(TextBlock t)

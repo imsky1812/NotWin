@@ -21,6 +21,7 @@ public sealed class StopwatchWidget : IDesktopWidget
     private DotRingView? _ring;
     private DotMatrix? _time;
     private TextBlock? _state;
+    private Grid? _glyph; // the play / pause mark in the centre of the 2×1 ring
     private bool _paused, _wasRunning;
 
     public StopwatchWidget(Func<TimeSpan> clock)
@@ -43,20 +44,23 @@ public sealed class StopwatchWidget : IDesktopWidget
             _ring = new DotRingView { Count = 60, Radius = 54, Dot = 3, DimFill = WidgetTheme.Unlit, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
             _time = new DotMatrix { Dot = 2.4, Gap = 1, Fill = WidgetTheme.Text, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
             _state = null;
+            _glyph = null;
             content = new Grid { Children = { _ring, _time } };
         }
         else
         {
             _ring = new DotRingView { Count = 60, Radius = 50, Dot = 3, DimFill = WidgetTheme.Unlit, VerticalAlignment = VerticalAlignment.Center };
-            _time = new DotMatrix { Dot = 3.4, Gap = 1.2, Fill = WidgetTheme.Text, Margin = new Thickness(0, 8, 0, 8) };
+            _glyph = new Grid { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            var dial = new Grid { VerticalAlignment = VerticalAlignment.Center, Children = { _ring, _glyph } };
+            _time = new DotMatrix { Dot = 3.4, Gap = 1.2, Fill = WidgetTheme.Text, Margin = new Thickness(0, 6, 0, 6) };
             _state = WidgetTheme.Label("");
             content = new StackPanel
             {
                 Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center,
                 Children =
                 {
-                    _ring,
-                    new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16, 0, 0, 0), Children = { WidgetTheme.Label("Stopwatch"), _time, _state } },
+                    dial,
+                    new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(18, 0, 0, 0), Children = { WidgetTheme.Label("Stopwatch"), _time, _state } },
                 },
             };
         }
@@ -121,6 +125,25 @@ public sealed class StopwatchWidget : IDesktopWidget
         if (_time is not null) _time.Text = StopwatchModel.Format(e);
         if (_state is not null)
             _state.Text = _model.Running ? "RUNNING" : e == TimeSpan.Zero ? "TAP TO START" : "PAUSED · DOUBLE-CLICK TO RESET";
+        if (_glyph is not null)
+        {
+            _glyph.Children.Clear();
+            _glyph.Children.Add(_model.Running ? PauseGlyph() : PlayGlyph());
+        }
+    }
+
+    // A faint play triangle (stopped) or pause bars (running) in the ring's centre, so the dial never reads as empty.
+    private static FrameworkElement PlayGlyph() => new System.Windows.Shapes.Polygon
+    {
+        Points = [new Point(0, 0), new Point(0, 20), new Point(17, 10)],
+        Fill = WidgetTheme.Soft, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+        Margin = new Thickness(3, 0, 0, 0), // nudge right so the triangle looks optically centred
+    };
+
+    private static FrameworkElement PauseGlyph()
+    {
+        FrameworkElement Bar() => new Border { Width = 5, Height = 18, CornerRadius = new CornerRadius(1.5), Background = WidgetTheme.Soft, Margin = new Thickness(3, 0, 3, 0) };
+        return new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Children = { Bar(), Bar() } };
     }
 
     public void Dispose() => _timer.Stop();

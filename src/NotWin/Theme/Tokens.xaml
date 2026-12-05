@@ -80,6 +80,8 @@
     <FontFamily x:Key="Font.Geist">pack://application:,,,/NotWin;component/Theme/Fonts/#Geist</FontFamily>
     <FontFamily x:Key="Font.GeistMono">pack://application:,,,/NotWin;component/Theme/Fonts/#Geist Mono</FontFamily>
     <FontFamily x:Key="Font.Serif">pack://application:,,,/NotWin;component/Theme/Fonts/#DM Serif Display</FontFamily>
+    <!-- DotGothic16 (SIL OFL 1.1): a dot-matrix face for the Nothing lock-strip look (Glance widget, user 2026-12-05). -->
+    <FontFamily x:Key="Font.Dot">pack://application:,,,/NotWin;component/Theme/Fonts/#DotGothic16</FontFamily>
 
     <!-- Motion: cubic-bezier(.2,.8,.2,1). -->
     <KeySpline x:Key="Ease.Standard" ControlPoint1="0.2,0.8" ControlPoint2="0.2,1" po:Freeze="True" />

@@ -11,6 +11,10 @@ public enum WidgetKind
     Clock, Snake, Timer, Calendar, Weather, Media, Battery, Photo, Folder, Agenda, TicTacToe, Notes, Alarm,
     // Plan 13: the Nothing widget sheet.
     Toggle, AnalogClock, WorldClock, StackedClock, Stopwatch, ScreenTime, SystemMeters, SunCompass,
+    // User 2026-12-05: the Nothing lock-strip glance (date / time / weather / next event).
+    Glance,
+    // User 2026-12-05: a folder of URL bookmarks (opens in the browser).
+    Bookmarks,
 }
 
 /// <summary>A widget's size in grid cells (136 px cells with 12 px gaps, unscaled; spec §5).</summary>
@@ -27,7 +31,7 @@ public readonly record struct WidgetSize(int W, int H)
 /// Plan 13, see <see cref="WidgetChoices"/>); an app folder's name (<see cref="Title"/>, Plan 13). Null fields = defaults.
 /// </summary>
 public sealed record WidgetConfig(string? Shape = null, IReadOnlyList<string>? Photos = null, string? Picture = null, IReadOnlyList<string>? Apps = null,
-    string? Choice = null, string? Title = null);
+    string? Choice = null, string? Title = null, IReadOnlyList<string>? Links = null);
 
 /// <summary>
 /// A widget instance at (X, Y): unscaled pixels from the layout origin, on the 74 px snap grid. <see cref="Id"/> tells
@@ -54,16 +58,17 @@ public static class WidgetRules
         WidgetKind.Weather => [S21, S11, S22],
         WidgetKind.Media => [S21, S11, S22],
         WidgetKind.Photo => [S22, S11, S33],
-        WidgetKind.Folder => [S11, S22],
+        WidgetKind.Folder or WidgetKind.Bookmarks => [S11, S22],
         WidgetKind.Toggle or WidgetKind.WorldClock or WidgetKind.Stopwatch => [S11, S21],
         WidgetKind.AnalogClock or WidgetKind.SunCompass => [S11, S22],
         WidgetKind.StackedClock => [S12, S11],
         WidgetKind.ScreenTime or WidgetKind.SystemMeters => [S21, S22],
+        WidgetKind.Glance => [S42, S21],
         _ => [S11, S21, S22],
     };
 
     /// <summary>Photo frames, app folders, toggles and world clocks may be added any number of times; every other kind at most once.</summary>
-    public static bool IsRepeatable(WidgetKind kind) => kind is WidgetKind.Photo or WidgetKind.Folder or WidgetKind.Toggle or WidgetKind.WorldClock;
+    public static bool IsRepeatable(WidgetKind kind) => kind is WidgetKind.Photo or WidgetKind.Folder or WidgetKind.Toggle or WidgetKind.WorldClock or WidgetKind.Bookmarks;
 
     /// <summary>
     /// Round cards (Plan 13): corner radius half the shorter side, so 1×1 / 2×2 are circles and 2×1 / 1×2 pills. A photo
@@ -83,7 +88,7 @@ public static class WidgetRules
         WidgetKind.Photo, WidgetKind.Folder, WidgetKind.Toggle, WidgetKind.Clock, WidgetKind.AnalogClock, WidgetKind.StackedClock,
         WidgetKind.WorldClock, WidgetKind.Snake, WidgetKind.TicTacToe, WidgetKind.Timer, WidgetKind.Stopwatch, WidgetKind.Calendar,
         WidgetKind.Agenda, WidgetKind.Notes, WidgetKind.Alarm, WidgetKind.Weather, WidgetKind.Media, WidgetKind.Battery,
-        WidgetKind.ScreenTime, WidgetKind.SystemMeters, WidgetKind.SunCompass,
+        WidgetKind.ScreenTime, WidgetKind.SystemMeters, WidgetKind.SunCompass, WidgetKind.Glance, WidgetKind.Bookmarks,
     ];
 }
 
