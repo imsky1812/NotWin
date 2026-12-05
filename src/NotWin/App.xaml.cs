@@ -526,6 +526,9 @@ public partial class App : Application
             case Core.Widgets.WidgetKind.Bookmarks:
                 _favicons ??= new Widgets.FaviconCache(DataDir);
                 return new Widgets.BookmarksWidget(p.Config, _favicons, save, uri => Native.ShellLinkNative.Open(uri));
+            case Core.Widgets.WidgetKind.Files:
+                _folderIcons ??= new Dock.AppIconCache();
+                return new Widgets.FilesWidget(p.Config, _folderIcons, save, path => Native.ShellLinkNative.Open(path), PickFile, PickFolder);
             default: return null;
         }
     }
@@ -896,6 +899,39 @@ public partial class App : Application
         catch (Exception e) { Log.Error("add program: the file picker failed", e); return null; }
         finally { try { owner.Close(); } catch (Exception) { } }
     }
+
+    // A transparent topmost owner so a native picker fronts above NotWin's always-on-top windows (same reason as
+    // PickProgramFile). Used by the Files folder's "Add file…" / "Add folder…".
+    private static string? PickWithOwner(Func<Window, string?> show)
+    {
+        var area = SystemParameters.WorkArea;
+        var owner = new Window
+        {
+            Width = 1, Height = 1, WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize,
+            ShowInTaskbar = false, AllowsTransparency = true, Background = System.Windows.Media.Brushes.Transparent,
+            Topmost = true, ShowActivated = true,
+            Left = area.Left + area.Width / 2, Top = area.Top + area.Height / 2,
+        };
+        try { owner.Show(); owner.Activate(); return show(owner); }
+        catch (Exception e) { Log.Error("files: picker failed", e); return null; }
+        finally { try { owner.Close(); } catch (Exception) { } }
+    }
+
+    private static string? PickFile() => PickWithOwner(owner =>
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog { Title = "Add a file", CheckFileExists = true };
+        var chosen = dialog.ShowDialog(owner) == true ? dialog.FileName : null;
+        Log.Info($"files: file picker {(chosen is null ? "cancelled" : "chose a file")}"); // never the path
+        return chosen;
+    });
+
+    private static string? PickFolder() => PickWithOwner(owner =>
+    {
+        var dialog = new Microsoft.Win32.OpenFolderDialog { Title = "Add a folder" };
+        var chosen = dialog.ShowDialog(owner) == true ? dialog.FolderName : null;
+        Log.Info($"files: folder picker {(chosen is null ? "cancelled" : "chose a folder")}"); // never the path
+        return chosen;
+    });
 
     private (ShellSettings Settings, bool LoadedOk) StartDock()
     {

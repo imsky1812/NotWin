@@ -38,7 +38,7 @@ public sealed class SheetRulesTests
     [Fact]
     public void Rules_PickerOrder() => Assert.Equal(
         [Photo, Folder, Toggle, Clock, AnalogClock, StackedClock, WorldClock, Snake, WidgetKind.TicTacToe, WidgetKind.Timer, Stopwatch, Calendar, Agenda,
-         Notes, Alarm, Weather, Media, Battery, ScreenTime, SystemMeters, SunCompass, Glance, WidgetKind.Bookmarks],
+         Notes, Alarm, Weather, Media, Battery, ScreenTime, SystemMeters, SunCompass, Glance, WidgetKind.Bookmarks, WidgetKind.Files],
         WidgetRules.PickerOrder);
 
     [Fact]
