@@ -25,11 +25,20 @@ public sealed class ClipboardService : IDisposable
     private readonly Dispatcher _ui = Dispatcher.CurrentDispatcher;
     private bool _disposed;
 
-    public ClipboardService(string dataDir, bool watch = true)
+    /// <param name="bootTimeUtc">When the PC last booted (default: now minus uptime). History saved before then is
+    /// dropped, so the clipboard starts empty after a reboot (user 2026-12-05) but survives a shell restart.</param>
+    public ClipboardService(string dataDir, bool watch = true, Func<DateTime>? bootTimeUtc = null)
     {
         _store = new ClipboardStore(dataDir);
         _clipsDir = Path.Combine(dataDir, "clips");
-        History = ClipboardHistory.From(_store.Load());
+        var savedAt = _store.SavedAtUtc();
+        var fromBeforeThisBoot = savedAt is { } t && t < (bootTimeUtc ?? DefaultBootTimeUtc)();
+        History = ClipboardHistory.From(fromBeforeThisBoot ? [] : _store.Load());
+        if (fromBeforeThisBoot)
+        {
+            _store.Save([]); // forget everything copied before this boot (its image files go in CleanStrayFiles below)
+            Log.Info("clipboard history cleared for a new boot");
+        }
         CleanStrayFiles();
         _save = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         _save.Tick += (_, _) => { _save.Stop(); Save(); };
@@ -44,6 +53,9 @@ public sealed class ClipboardService : IDisposable
     }
 
     public ClipboardHistory History { get; }
+
+    // The PC's boot time: now minus uptime (GetTickCount64). A shell restart within the same boot keeps the history.
+    private static DateTime DefaultBootTimeUtc() => DateTime.UtcNow - TimeSpan.FromMilliseconds(Environment.TickCount64);
 
     public event Action? Changed;
 

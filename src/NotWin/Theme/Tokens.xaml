@@ -51,10 +51,10 @@
     <SolidColorBrush x:Key="Shell.Tile" Color="#FF262626" po:Freeze="True" />
     <SolidColorBrush x:Key="Shell.Card" Color="#0FFFFFFF" po:Freeze="True" />
     <SolidColorBrush x:Key="Shell.Hover" Color="#0FFFFFFF" po:Freeze="True" />
-    <SolidColorBrush x:Key="Shell.OnBg" Color="#FFE8E8E8" po:Freeze="True" />
-    <SolidColorBrush x:Key="Shell.OnText" Color="#FF111111" po:Freeze="True" />
-    <SolidColorBrush x:Key="Shell.OnDim" Color="#FF555555" po:Freeze="True" />
-    <SolidColorBrush x:Key="Shell.Fill" Color="#FFE8E8E8" po:Freeze="True" />
+    <SolidColorBrush x:Key="Shell.OnBg" Color="#FFD71921" po:Freeze="True" />
+    <SolidColorBrush x:Key="Shell.OnText" Color="#FFF2F2F2" po:Freeze="True" />
+    <SolidColorBrush x:Key="Shell.OnDim" Color="#C2FFFFFF" po:Freeze="True" />
+    <SolidColorBrush x:Key="Shell.Fill" Color="#FFD71921" po:Freeze="True" />
     <SolidColorBrush x:Key="Shell.Ink" Color="#FF000000" po:Freeze="True" />
     <SolidColorBrush x:Key="Shell.Field" Color="#0FFFFFFF" po:Freeze="True" />
     <SolidColorBrush x:Key="Shell.Circle" Color="#FF262626" po:Freeze="True" />

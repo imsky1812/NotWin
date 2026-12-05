@@ -2,16 +2,20 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Effects;
 
 namespace NotWin.Panel;
 
 /// <summary>
-/// The panel's rounded slider (mockup .track): a 28 px #262626 track with a #F2F2F2 fill. Drag or click to set 0-100.
+/// The panel's rounded slider (mockup .track): a 28 px #262626 track with a #F2F2F2 fill and a white knob (user
+/// 2026-12-05) that rides the end of the fill at the current value. Drag or click to set 0-100.
 /// <see cref="ValueChanged"/> fires while dragging (live) only for user input, not for <see cref="SetValueSilently"/>.
 /// </summary>
 public sealed class PanelSlider : Border
 {
+    private const double KnobSize = 22; // white handle inside the 28 px track (3 px inset), lifted by a soft shadow
     private readonly Border _fill;
+    private readonly Border _knob;
     private int _value;
     private bool _dragging;
 
@@ -22,7 +26,7 @@ public sealed class PanelSlider : Border
         Height = 28;
         CornerRadius = new CornerRadius(14);
         SetResourceReference(BackgroundProperty, "Shell.Tile"); // follows light / dark (user 2026-11-26)
-        ClipToBounds = true;
+        ClipToBounds = false; // let the knob (and its shadow) read cleanly at the track ends
         Cursor = Cursors.Hand;
         _fill = new Border
         {
@@ -31,13 +35,23 @@ public sealed class PanelSlider : Border
             IsHitTestVisible = false,
         };
         _fill.SetResourceReference(BackgroundProperty, "Shell.Fill");
-        Child = _fill;
+        _knob = new Border
+        {
+            Width = KnobSize, Height = KnobSize, CornerRadius = new CornerRadius(KnobSize / 2),
+            Background = Brushes.White, HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false,
+            Effect = new DropShadowEffect { BlurRadius = 6, ShadowDepth = 0, Opacity = 0.35, Color = Colors.Black },
+        };
+        Child = new Grid { Children = { _fill, _knob } };
         SizeChanged += (_, _) => Redraw();
         MouseLeftButtonDown += (_, e) => { _dragging = CaptureMouse(); FromMouse(e); e.Handled = true; };
         MouseMove += (_, e) => { if (_dragging) FromMouse(e); };
         MouseLeftButtonUp += (_, _) => { _dragging = false; ReleaseMouseCapture(); };
         LostMouseCapture += (_, _) => _dragging = false;
     }
+
+    /// <summary>The knob's left offset (the white handle centred on the fill's end, kept fully inside the track).</summary>
+    public double KnobOffset => _knob.Margin.Left;
 
     public int Value => _value;
 
@@ -59,5 +73,10 @@ public sealed class PanelSlider : Border
         ValueChanged?.Invoke(v);
     }
 
-    private void Redraw() => _fill.Width = ActualWidth * _value / 100.0;
+    private void Redraw()
+    {
+        _fill.Width = ActualWidth * _value / 100.0;
+        // Centre the knob on the fill's end, clamped so the whole circle stays inside the rounded track.
+        _knob.Margin = new Thickness(Math.Clamp(_fill.Width - KnobSize / 2, 0, Math.Max(0, ActualWidth - KnobSize)), 0, 0, 0);
+    }
 }

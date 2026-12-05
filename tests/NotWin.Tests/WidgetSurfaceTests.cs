@@ -78,7 +78,7 @@ public sealed class WidgetSurfaceTests
 
     [Fact]
     public void ChoiceLabels_Toggle() => Assert.Equal(
-        ["Wi-Fi", "Bluetooth", "Dark mode", "Keep awake", "Mic access", "Camera access"],
+        ["Wi-Fi", "Bluetooth", "Dark mode", "Night light", "Keep awake", "Mic access", "Camera access"],
         ChoicePicker.Labels(WidgetKind.Toggle).Select(o => o.Label));
 
     [Fact]

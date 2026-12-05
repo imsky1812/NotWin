@@ -33,8 +33,122 @@ public static class ToggleBackends
         "awake" => new KeepAwakeToggle(awake),
         "mic" => new PrivacyToggle("microphone"),
         "camera" => new PrivacyToggle("webcam"),
+        "nightlight" => new NightLightToggle(),
         _ => new RadioToggle(RadioKind.WiFi, "ms-settings:network-wifi"),
     };
+}
+
+/// <summary>
+/// Night light via Windows' undocumented CloudStore blob (2026-12-05). There is no public API, so this reproduces the
+/// exact byte change Windows itself makes: flip the state byte (0x13 off / 0x15 on) and insert/remove the 2-byte
+/// <c>10 00</c> marker after the blob's second header, then rewrite the "state changed at" Unix-seconds timestamp
+/// (<see cref="Stamp"/>) to now. The timestamp is the part that matters: the bluelightreduction service compares it with
+/// the state it has already applied and ignores a write that is not newer, so without a fresh stamp the toggle never
+/// re-tints the screen (user 2026-12-05). The write is always a valid, reversible blob — worst case it simply doesn't
+/// take effect on an unusual build (benign), never corrupting the setting. Any unexpected shape, or no blob yet (night
+/// light never set up), reads as Unavailable and the tile opens Settings. A <see cref="RegistryWatch"/> keeps the tile
+/// current when Settings changes it.
+/// </summary>
+public sealed class NightLightToggle : IToggleBackend
+{
+    private const string Key = @"Software\Microsoft\Windows\CurrentVersion\CloudStore\Store\DefaultAccount\Current\default$windows.data.bluelightreduction.bluelightreductionstate\windows.data.bluelightreduction.bluelightreductionstate";
+    private readonly RegistryWatch _watch;
+
+    public NightLightToggle()
+    {
+        _watch = new RegistryWatch(Key);
+        _watch.Changed += () => Changed?.Invoke();
+    }
+
+    public string SettingsUri => "ms-settings:nightlight";
+    public event Action? Changed;
+
+    public Task<ToggleState> ReadAsync() => Task.FromResult(StateOf(Read()));
+
+    public Task FlipAsync()
+    {
+        var data = Read();
+        var state = StateOf(data);
+        if (state == ToggleState.Unavailable) return Task.CompletedTask;
+        var next = state == ToggleState.On ? Transform(data!, on: false) : Transform(data!, on: true);
+        if (next is null) return Task.CompletedTask;
+        Write(Stamp(next, DateTimeOffset.UtcNow.ToUnixTimeSeconds()) ?? next); // fresh timestamp so Windows applies it
+        return Task.CompletedTask;
+    }
+
+    private static ToggleState StateOf(byte[]? d) =>
+        !Valid(d) ? ToggleState.Unavailable : d![18] == 0x15 ? ToggleState.On : ToggleState.Off;
+
+    // The blob Windows writes: "CB" magic at 0, a second "CB" header at 19, and the state byte at 18 (0x13 off / 0x15 on).
+    private static bool Valid(byte[]? d) =>
+        d is { Length: >= 24 } && d[0] == 0x43 && d[1] == 0x42
+        && d[19] == 0x43 && d[20] == 0x42 && d[21] == 0x01 && d[22] == 0x00
+        && d[18] is 0x13 or 0x15;
+
+    /// <summary>Produces the ON or OFF blob from the other, or null when it is already in that state.</summary>
+    internal static byte[]? Transform(byte[] d, bool on)
+    {
+        if (!Valid(d)) return null;
+        var list = new List<byte>(d);
+        if (on)
+        {
+            if (list[18] == 0x15) return null; // already on
+            list[18] = 0x15;
+            list.InsertRange(23, [0x10, 0x00]);
+        }
+        else
+        {
+            if (list[18] == 0x13) return null; // already off
+            list[18] = 0x13;
+            if (list.Count >= 25 && list[23] == 0x10 && list[24] == 0x00) list.RemoveRange(23, 2);
+        }
+        return [.. list];
+    }
+
+    /// <summary>
+    /// Rewrites the "state changed at" timestamp (Unix seconds, the 5-byte little-endian varint at bytes 10-14, right
+    /// after the <c>2A 06</c> marker) to <paramref name="unixSeconds"/>, leaving every other byte and the length
+    /// untouched. Returns null for an unexpected shape, or when the time no longer fits 5 bytes (year > ~3058), so the
+    /// caller falls back to writing the un-stamped (still valid) blob. 5 bytes hold any current date, so offsets never move.
+    /// </summary>
+    internal static byte[]? Stamp(byte[] d, long unixSeconds)
+    {
+        if (!Valid(d) || d[8] != 0x2A || d[9] != 0x06) return null;
+        var v = Varint5(unixSeconds);
+        if (v is null) return null;
+        var copy = (byte[])d.Clone();
+        Array.Copy(v, 0, copy, 10, 5);
+        return copy;
+    }
+
+    // A value as a 5-byte little-endian base-128 varint, or null if it does not occupy exactly 5 bytes (so the blob's
+    // fixed layout is preserved). 5 bytes cover 0 .. 2^35-1 seconds, i.e. every date up to the year ~3058.
+    private static byte[]? Varint5(long value)
+    {
+        if (value < 0 || value >= 1L << 35) return null;
+        var b = new byte[5];
+        for (var i = 0; i < 5; i++)
+        {
+            b[i] = (byte)(value & 0x7F);
+            value >>= 7;
+            if (i < 4) b[i] |= 0x80; // continuation bit on all but the last byte
+        }
+        return b;
+    }
+
+    private static byte[]? Read()
+    {
+        try { using var k = Registry.CurrentUser.OpenSubKey(Key); return k?.GetValue("Data") as byte[]; }
+        catch (Exception) { return null; }
+    }
+
+    private static void Write(byte[] data)
+    {
+        try { using var k = Registry.CurrentUser.OpenSubKey(Key, writable: true); k?.SetValue("Data", data, RegistryValueKind.Binary); }
+        catch (Exception e) { Log.Error("night light write failed", e); }
+    }
+
+    public void Dispose() => _watch.Dispose();
 }
 
 /// <summary>Wi-Fi / Bluetooth radio, the same calls as quick settings.</summary>

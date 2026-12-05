@@ -18,8 +18,8 @@ public sealed class ChoicePicker : Window
 {
     private static readonly Dictionary<string, string> ToggleNames = new()
     {
-        ["wifi"] = "Wi-Fi", ["bluetooth"] = "Bluetooth", ["dark"] = "Dark mode", ["awake"] = "Keep awake", ["mic"] = "Mic access",
-        ["camera"] = "Camera access",
+        ["wifi"] = "Wi-Fi", ["bluetooth"] = "Bluetooth", ["dark"] = "Dark mode", ["nightlight"] = "Night light", ["awake"] = "Keep awake",
+        ["mic"] = "Mic access", ["camera"] = "Camera access",
     };
 
     private bool _closing;
