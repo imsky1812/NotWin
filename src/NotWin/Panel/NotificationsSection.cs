@@ -103,7 +103,7 @@ public sealed class NotificationsSection
         // A grouped app (2+) can expand to show each notification; collapsed, it shows just the newest (the summary).
         if (g.Count > 1)
         {
-            var items = new StackPanel { Visibility = Visibility.Collapsed, Margin = new Thickness(0, 6, 0, 0) };
+            var items = new StackPanel { Visibility = Visibility.Collapsed, Margin = new Thickness(0, 4, 0, 0) };
             foreach (var it in g.Items) items.Children.Add(ItemRow(it));
 
             var toggleLabel = Label($"SHOW ALL · {g.Count}");
@@ -148,7 +148,8 @@ public sealed class NotificationsSection
         return card;
     }
 
-    // One notification inside an expanded group: its text with the time it arrived. Clicks bubble to the card (opens the app).
+    // One notification inside an expanded group: its text with the time it arrived, set off from its neighbours by a
+    // hairline rule above so two notifications never read as one block. Clicks bubble to the card (opens the app).
     private static Border ItemRow(NotificationItem it)
     {
         var time = Label(RelativeTime(it.Time));
@@ -159,7 +160,15 @@ public sealed class NotificationsSection
         {
             Text = it.Text, FontSize = 12, TextWrapping = TextWrapping.Wrap, MaxHeight = 48, TextTrimming = TextTrimming.CharacterEllipsis,
         }.Themed(TextBlock.ForegroundProperty, "Shell.Soft");
-        return new Border { Padding = new Thickness(0, 6, 0, 0), Background = Brushes.Transparent, Child = new DockPanel { Children = { time, body } } };
+        var row = new Border
+        {
+            Padding = new Thickness(0, 9, 0, 9),
+            BorderThickness = new Thickness(0, 1, 0, 0),
+            Background = Brushes.Transparent,
+            Child = new DockPanel { Children = { time, body } },
+        };
+        row.SetResourceReference(Border.BorderBrushProperty, "Shell.Line");
+        return row;
     }
 
     // Compact "time ago" for a notification row (mono caps to match the labels): NOW / 4M / 2H / 3D.
