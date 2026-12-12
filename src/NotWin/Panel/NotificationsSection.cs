@@ -93,12 +93,33 @@ public sealed class NotificationsSection
             Text = g.Count > 1 ? $"{g.AppName}  ·  {g.Count}" : g.AppName, FontSize = 13, FontWeight = FontWeights.SemiBold,
             TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 0, 20, 0),
         };
-        var body = new TextBlock
+        var summary = new TextBlock
         {
             Text = g.LatestText, FontSize = 12,
             TextWrapping = TextWrapping.Wrap, MaxHeight = 34, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 2, 0, 0),
         }.Themed(TextBlock.ForegroundProperty, "Shell.Soft");
-        var text = new StackPanel { Children = { title, body } };
+        var text = new StackPanel { Children = { title, summary } };
+
+        // A grouped app (2+) can expand to show each notification; collapsed, it shows just the newest (the summary).
+        if (g.Count > 1)
+        {
+            var items = new StackPanel { Visibility = Visibility.Collapsed, Margin = new Thickness(0, 6, 0, 0) };
+            foreach (var it in g.Items) items.Children.Add(ItemRow(it));
+
+            var toggleLabel = Label($"SHOW ALL · {g.Count}");
+            var toggle = new Border { Padding = new Thickness(0, 7, 0, 1), Background = Brushes.Transparent, Cursor = Cursors.Hand, Child = toggleLabel };
+            toggle.MouseLeftButtonUp += (_, e) =>
+            {
+                e.Handled = true; // don't open the app or close the panel
+                var expand = items.Visibility != Visibility.Visible;
+                items.Visibility = expand ? Visibility.Visible : Visibility.Collapsed;
+                summary.Visibility = expand ? Visibility.Collapsed : Visibility.Visible;
+                toggleLabel.Text = expand ? "SHOW LESS" : $"SHOW ALL · {g.Count}";
+            };
+            text.Children.Add(items);
+            text.Children.Add(toggle);
+        }
+
         var row = new DockPanel();
         row.Children.Add(icon);
         row.Children.Add(text);
@@ -106,7 +127,7 @@ public sealed class NotificationsSection
         var close = new TextBlock
         {
             Text = "✕", FontSize = 12, Cursor = Cursors.Hand,
-            HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, ToolTip = "Dismiss",
+            HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, ToolTip = "Dismiss all",
         }.Themed(TextBlock.ForegroundProperty, "Shell.Faint");
         close.MouseLeftButtonUp += (_, e) => { e.Handled = true; _service.Remove(g.Ids); };
 
@@ -125,6 +146,30 @@ public sealed class NotificationsSection
             _closePanel();
         };
         return card;
+    }
+
+    // One notification inside an expanded group: its text with the time it arrived. Clicks bubble to the card (opens the app).
+    private static Border ItemRow(NotificationItem it)
+    {
+        var time = Label(RelativeTime(it.Time));
+        time.VerticalAlignment = VerticalAlignment.Top;
+        time.Margin = new Thickness(8, 1, 0, 0);
+        DockPanel.SetDock(time, System.Windows.Controls.Dock.Right);
+        var body = new TextBlock
+        {
+            Text = it.Text, FontSize = 12, TextWrapping = TextWrapping.Wrap, MaxHeight = 48, TextTrimming = TextTrimming.CharacterEllipsis,
+        }.Themed(TextBlock.ForegroundProperty, "Shell.Soft");
+        return new Border { Padding = new Thickness(0, 6, 0, 0), Background = Brushes.Transparent, Child = new DockPanel { Children = { time, body } } };
+    }
+
+    // Compact "time ago" for a notification row (mono caps to match the labels): NOW / 4M / 2H / 3D.
+    private static string RelativeTime(DateTimeOffset t)
+    {
+        var d = DateTimeOffset.Now - t;
+        if (d < TimeSpan.FromMinutes(1)) return "NOW";
+        if (d < TimeSpan.FromHours(1)) return $"{(int)d.TotalMinutes}M";
+        if (d < TimeSpan.FromDays(1)) return $"{(int)d.TotalHours}H";
+        return $"{(int)d.TotalDays}D";
     }
 
     private Border BannerTip()

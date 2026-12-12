@@ -33,6 +33,15 @@ public sealed class NotificationGroupsTests
     }
 
     [Fact]
+    public void Build_ItemsCarryWholeGroupNewestFirst()
+    {
+        var g = NotificationGroups.Build([N(1, "chat", "older", 1), N(2, "chat", "newer", 2), N(3, "chat", "oldest", 0)]);
+        var chat = Assert.Single(g);
+        Assert.Equal(["newer", "older", "oldest"], chat.Items.Select(i => i.Text));
+        Assert.Equal(3, chat.Items.Count);
+    }
+
+    [Fact]
     public void Build_Empty_ReturnsEmpty() => Assert.Empty(NotificationGroups.Build([]));
 
     [Fact]
