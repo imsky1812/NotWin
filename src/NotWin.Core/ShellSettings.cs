@@ -35,6 +35,9 @@ public sealed record ShellSettings
     /// <summary>Plan 7: live window previews when hovering a running app in the dock.</summary>
     public bool WindowPreviews { get; init; } = true;
 
+    /// <summary>The "notifs" toggle: when on, the notch hides notification bodies and shows only which app notified.</summary>
+    public bool NotificationPrivacy { get; init; }
+
     /// <summary>The snake widget's best score.</summary>
     public int SnakeBest { get; init; }
 

@@ -3,7 +3,14 @@ namespace NotWin.Core.Notch;
 public enum NotchState { Hidden, Resting, Music, Timer, Notification, Opening, Power, Open }
 
 /// <summary>A notification as the notch shows it (app id for the icon, app name, one line of text).</summary>
-public readonly record struct NotchNotification(string AppId, string AppName, string Text);
+public readonly record struct NotchNotification(string AppId, string AppName, string Text)
+{
+    /// <summary>
+    /// For notification privacy (the <c>notifs</c> toggle): keep the app id and name — so the notch still shows
+    /// <em>which</em> app notified — but replace the body with a fixed placeholder so the content stays private.
+    /// </summary>
+    public NotchNotification Redacted() => this with { Text = "Content hidden" };
+}
 
 /// <summary>
 /// Which notch state is showing (spec §6.4): priority notification &gt; timer &gt; music &gt; resting, plus the brief

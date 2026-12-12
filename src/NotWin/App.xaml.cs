@@ -333,9 +333,14 @@ public partial class App : Application
             // Notifications: shown in the notch for 3.6 s (and listed in the panel, Task 12).
             _notifications = new Notifications.NotificationService();
             var notchIcons = new Dock.AppIconCache();
-            _notifications.Added += item => _notch?.Notify(
-                new Core.Notch.NotchNotification(item.AppId, item.AppName, item.Text),
-                string.IsNullOrEmpty(item.AppId) ? null : notchIcons.Get(item.AppId, 40));
+            _notifications.Added += item =>
+            {
+                // The "notifs" toggle: when on, redact the body in the notch (the app name / icon still shows). The panel
+                // list is unaffected — privacy is only about the glanceable notch peek.
+                var n = new Core.Notch.NotchNotification(item.AppId, item.AppName, item.Text);
+                if (_controller?.Settings.NotificationPrivacy == true) n = n.Redacted();
+                _notch?.Notify(n, string.IsNullOrEmpty(item.AppId) ? null : notchIcons.Get(item.AppId, 40));
+            };
             _ = _notifications.StartAsync();
             var notifications = _notifications;
             _timer.Finished += () =>
@@ -486,7 +491,9 @@ public partial class App : Application
             case Core.Widgets.WidgetKind.Clock: return new Widgets.ClockWidget();
             case Core.Widgets.WidgetKind.Toggle:
             {
-                return new Widgets.ToggleWidget(id => Widgets.ToggleBackends.For(id, _awake, BuildDarkWallpaper()), uri => Native.ShellLinkNative.Open(uri));
+                return new Widgets.ToggleWidget(id => Widgets.ToggleBackends.For(id, _awake, BuildDarkWallpaper(),
+                    (() => dock.Settings.NotificationPrivacy, on => dock.UpdateSettings(s => s with { NotificationPrivacy = on }))),
+                    uri => Native.ShellLinkNative.Open(uri));
             }
             case Core.Widgets.WidgetKind.AnalogClock: return new Widgets.AnalogClockWidget(() => DateTime.Now);
             case Core.Widgets.WidgetKind.WorldClock: return new Widgets.WorldClockWidget(() => DateTime.UtcNow);

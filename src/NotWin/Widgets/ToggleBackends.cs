@@ -26,7 +26,9 @@ public interface IToggleBackend : IDisposable
 public static class ToggleBackends
 {
     /// <summary>The backend for a toggle id (<see cref="WidgetChoices.Toggles"/>).</summary>
-    public static IToggleBackend For(string id, KeepAwakeService awake, DarkModeWallpaperHost? wallpaper = null) => id switch
+    /// <param name="notifPrivacy">Reads / writes the notification-privacy shell setting (for the "notifs" toggle).</param>
+    public static IToggleBackend For(string id, KeepAwakeService awake, DarkModeWallpaperHost? wallpaper = null,
+        (Func<bool> Get, Action<bool> Set)? notifPrivacy = null) => id switch
     {
         "bluetooth" => new RadioToggle(RadioKind.Bluetooth, "ms-settings:bluetooth"),
         "dark" => new DarkModeToggle(wallpaper),
@@ -34,6 +36,7 @@ public static class ToggleBackends
         "mic" => new PrivacyToggle("microphone"),
         "camera" => new PrivacyToggle("webcam"),
         "nightlight" => new NightLightToggle(),
+        "notifs" => new NotificationPrivacyToggle(notifPrivacy?.Get ?? (() => false), notifPrivacy?.Set ?? (_ => { })),
         _ => new RadioToggle(RadioKind.WiFi, "ms-settings:network-wifi"),
     };
 }
@@ -149,6 +152,28 @@ public sealed class NightLightToggle : IToggleBackend
     }
 
     public void Dispose() => _watch.Dispose();
+}
+
+/// <summary>
+/// Notification privacy — a NotWin setting, not a Windows one. On hides notification bodies in the notch (only the app
+/// name / icon shows); off shows the full content. On = private (a red tile). Reads and writes the shell setting through
+/// the delegates it is given, so the state survives restarts. It is never Unavailable or Blocked, so the tile always flips.
+/// </summary>
+public sealed class NotificationPrivacyToggle(Func<bool> get, Action<bool> set) : IToggleBackend
+{
+    public string SettingsUri => "ms-settings:notifications";
+    public event Action? Changed;
+
+    public Task<ToggleState> ReadAsync() => Task.FromResult(get() ? ToggleState.On : ToggleState.Off);
+
+    public Task FlipAsync()
+    {
+        set(!get());
+        Changed?.Invoke();
+        return Task.CompletedTask;
+    }
+
+    public void Dispose() { }
 }
 
 /// <summary>Wi-Fi / Bluetooth radio, the same calls as quick settings.</summary>
