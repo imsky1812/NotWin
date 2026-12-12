@@ -25,11 +25,22 @@ public static class EditBackdrop
     /// <param name="scale">Widget scale (S/M/L).</param>
     /// <param name="done">Called when Done is clicked.</param>
     /// <param name="add">Called with the ＋ Add button when it is clicked (the picker opens under it).</param>
-    public static FrameworkElement Build(double widthDip, double heightDip, Point originDip, double scale, Action done, Action<FrameworkElement>? add = null)
+    public static FrameworkElement Build(double widthDip, double heightDip, Point originDip, double scale)
     {
         var grid = new DotGrid(originDip, DesktopLayout.Snap * scale, Math.Max(1, 1.5 * scale));
-        var root = new Grid { Width = widthDip, Height = heightDip, Background = Tint, Children = { grid, Pill(done, add) } };
+        var root = new Grid { Width = widthDip, Height = heightDip, Background = Tint, Children = { grid } };
         return root;
+    }
+
+    /// <summary>
+    /// The edit pill (hint + Done + ＋ Add) on a transparent full-monitor layer. This lives in its own window raised
+    /// <em>above</em> the widgets, so a widget near the top centre never covers it; the empty (fully transparent) area
+    /// passes clicks through to the widgets below, exactly like a bare clock's transparent corners.
+    /// </summary>
+    public static FrameworkElement Overlay(double widthDip, double heightDip, Action done, Action<FrameworkElement>? add)
+    {
+        // Background left null: a fully transparent per-pixel-alpha pixel passes clicks through to the widget windows below.
+        return new Grid { Width = widthDip, Height = heightDip, Children = { Pill(done, add) } };
     }
 
     private static FrameworkElement Pill(Action done, Action<FrameworkElement>? add)
