@@ -84,8 +84,13 @@
 
                 <!-- Views stack (fills between the search field and footer in Start; above the field in Search) -->
                 <StackPanel x:Name="Views" DockPanel.Dock="Top">
-                <!-- Home: Pinned (user favourites) + Most used -->
+                <!-- Home: greeting header, Pinned (user favourites), Most used -->
                 <StackPanel x:Name="HomeView">
+                    <StackPanel Margin="2,2,0,18">
+                        <TextBlock x:Name="Greeting" FontSize="25" FontWeight="SemiBold" Foreground="{DynamicResource Shell.Text}" />
+                        <TextBlock x:Name="GreetDate" FontFamily="{StaticResource Font.Mono}" FontSize="12" FontWeight="Medium"
+                                   Foreground="{DynamicResource Shell.Dim}" Margin="0,4,0,0" />
+                    </StackPanel>
                     <StackPanel x:Name="PinnedView" Visibility="Collapsed" Margin="0,0,0,6">
                         <TextBlock Text="PINNED" Style="{StaticResource Section}" />
                         <UniformGrid x:Name="PinGrid" Columns="6" />

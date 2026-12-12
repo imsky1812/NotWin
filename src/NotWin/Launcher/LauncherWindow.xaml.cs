@@ -261,6 +261,9 @@ public partial class LauncherWindow : Window
 
         if (home && _surface == LauncherSurface.Start)
         {
+            var now = DateTime.Now;
+            Greeting.Text = now.Hour < 12 ? "Good morning" : now.Hour < 17 ? "Good afternoon" : now.Hour < 21 ? "Good evening" : "Good night";
+            GreetDate.Text = now.ToString("dddd, d MMMM").ToUpperInvariant();
             PinnedView.Visibility = _vm.Pinned.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             PinGrid.Children.Clear();
             for (var i = 0; i < _vm.Pinned.Count; i++) PinGrid.Children.Add(MostTile(_vm.Pinned[i]));
