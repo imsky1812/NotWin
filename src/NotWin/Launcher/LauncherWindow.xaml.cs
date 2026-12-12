@@ -84,7 +84,53 @@ public partial class LauncherWindow : Window
 
     private int _generation; // a re-open during the fade-out cancels its hide
 
-    public void ShowAndFocus()
+    private LauncherSurface _surface = LauncherSurface.Start;
+
+    // Start grows from near the top (it springs out of the Start button); Search is a bar that rises from the bottom,
+    // with the input beneath its results — two distinct surfaces over one shared launcher core.
+    private void ApplySurface(LauncherSurface surface)
+    {
+        _surface = surface;
+        if (surface == LauncherSurface.Search)
+        {
+            Panel.VerticalAlignment = VerticalAlignment.Bottom;
+            Panel.Margin = new Thickness(0, 0, 0, 78); // clear the dock
+            System.Windows.Controls.DockPanel.SetDock(SearchField, System.Windows.Controls.Dock.Bottom);
+            SearchField.Margin = new Thickness(0, 16, 0, 0); // gap above the field (results sit on top)
+            SearchField.Padding = new Thickness(20, 17, 20, 17); // the input is the hero on Search
+            SearchBox.FontSize = 20;
+            Placeholder.FontSize = 20;
+            FooterBar.Visibility = Visibility.Collapsed;
+        }
+        else
+        {
+            Panel.VerticalAlignment = VerticalAlignment.Top;
+            Panel.Margin = new Thickness(0, 150, 0, 0);
+            System.Windows.Controls.DockPanel.SetDock(SearchField, System.Windows.Controls.Dock.Top);
+            SearchField.Margin = new Thickness(0, 0, 0, 16);
+            SearchField.Padding = new Thickness(16, 14, 16, 14);
+            SearchBox.FontSize = 18;
+            Placeholder.FontSize = 18;
+            FooterBar.Visibility = Visibility.Visible;
+        }
+    }
+
+    /// <summary>Switches the open launcher between Start and Search in place (clicking the other dock button).</summary>
+    public void SetSurface(LauncherSurface surface)
+    {
+        if (surface == _surface) { SearchBox.Focus(); return; }
+        ApplySurface(surface);
+        var offset = surface == LauncherSurface.Search ? 28.0 : 8.0;
+        PanelShift.Y = offset;
+        var ease = new KeySpline(0.2, 0.8, 0.2, 1);
+        PanelShift.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimationUsingKeyFrames
+        {
+            KeyFrames = { new SplineDoubleKeyFrame(0, KeyTime.FromTimeSpan(OpenDuration.TimeSpan), ease) },
+        });
+        SearchBox.Focus();
+    }
+
+    public void ShowAndFocus(LauncherSurface surface = LauncherSurface.Start)
     {
         _hiding = false;
         _generation++;
@@ -93,6 +139,7 @@ public partial class LauncherWindow : Window
         _vm.Reset();
         PowerMenu.IsOpen = false;
         SearchBox.Text = "";
+        ApplySurface(surface);
         // Cover the primary monitor (DIPs).
         Left = 0;
         Top = 0;
@@ -101,7 +148,7 @@ public partial class LauncherWindow : Window
         RenderAll();
 
         Root.Opacity = 0;
-        PanelShift.Y = 8;
+        PanelShift.Y = surface == LauncherSurface.Search ? 28 : 8; // Search rises a little further
         Show();
         var ok = ForegroundNative.Activate(new WindowInteropHelper(this).Handle);
         Activate();
@@ -153,6 +200,7 @@ public partial class LauncherWindow : Window
         _vm.Reset();
         PinGrid.Children.Clear();
         MostGrid.Children.Clear();
+        SuggestRows.Children.Clear();
         ResultRows.Children.Clear();
         AllAppsList.ItemsSource = null;
         _allAppsShown = null;
@@ -201,18 +249,28 @@ public partial class LauncherWindow : Window
 
     private void RenderAll()
     {
-        HomeView.Visibility = _vm.View == LauncherView.Home ? Visibility.Visible : Visibility.Collapsed;
+        // Search's empty state is a list of suggestions (Spotlight/Windows style), never the Start grid — that's what
+        // keeps the two surfaces distinct. Start keeps its pinned + most-used tile grid.
+        var home = _vm.View == LauncherView.Home;
+        var searchHome = home && _surface == LauncherSurface.Search;
+        HomeView.Visibility = home && _surface == LauncherSurface.Start ? Visibility.Visible : Visibility.Collapsed;
+        SuggestView.Visibility = searchHome ? Visibility.Visible : Visibility.Collapsed;
         ResultsView.Visibility = _vm.View == LauncherView.Results ? Visibility.Visible : Visibility.Collapsed;
         AllAppsView.Visibility = _vm.View == LauncherView.AllApps ? Visibility.Visible : Visibility.Collapsed;
         AllAppsLink.Visibility = _vm.View == LauncherView.AllApps ? Visibility.Collapsed : Visibility.Visible;
 
-        if (_vm.View == LauncherView.Home)
+        if (home && _surface == LauncherSurface.Start)
         {
             PinnedView.Visibility = _vm.Pinned.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             PinGrid.Children.Clear();
             for (var i = 0; i < _vm.Pinned.Count; i++) PinGrid.Children.Add(MostTile(_vm.Pinned[i]));
             MostGrid.Children.Clear();
             for (var i = 0; i < _vm.MostUsed.Count; i++) MostGrid.Children.Add(MostTile(_vm.MostUsed[i]));
+        }
+        else if (searchHome)
+        {
+            SuggestRows.Children.Clear();
+            for (var i = 0; i < _vm.MostUsed.Count; i++) SuggestRows.Children.Add(Row(_vm.MostUsed[i]));
         }
         else if (_vm.View == LauncherView.Results)
         {
@@ -238,7 +296,9 @@ public partial class LauncherWindow : Window
             if (sel is not null) AllAppsList.ScrollIntoView(sel);
             return;
         }
-        var panel = _vm.View == LauncherView.Home ? (System.Windows.Controls.Panel)MostGrid : ResultRows;
+        var panel = _vm.View == LauncherView.Home
+            ? (System.Windows.Controls.Panel)(_surface == LauncherSurface.Search ? SuggestRows : MostGrid)
+            : ResultRows;
         foreach (var child in panel.Children.OfType<Border>())
         {
             var isSel = sel is not null && child.Tag is LaunchItem it && it.Id == sel.Id;

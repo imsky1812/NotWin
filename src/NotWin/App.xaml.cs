@@ -383,8 +383,8 @@ public partial class App : Application
 
         if (_dock is not null)
         {
-            _dock.StartClicked += _launcher.Toggle;
-            _dock.SearchClicked += _launcher.Toggle;
+            _dock.StartClicked += () => _launcher.Toggle(Launcher.LauncherSurface.Start);
+            _dock.SearchClicked += () => _launcher.Toggle(Launcher.LauncherSurface.Search);
         }
         _fullscreen!.Changed += fs => { if (fs) { _launcher?.Close(); _panel?.Close(); } };
         _launcher.VisibleChanged += _ => UpdateNotchCover();

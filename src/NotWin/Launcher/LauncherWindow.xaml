@@ -55,9 +55,11 @@
             <Border.RenderTransform>
                 <TranslateTransform x:Name="PanelShift" Y="0" />
             </Border.RenderTransform>
-            <StackPanel>
+            <!-- DockPanel so the search field can dock Top (Start) or Bottom (Search); LastChildFill=False keeps
+                 content-height sizing. The surface layout is applied in code (ApplySurface). -->
+            <DockPanel LastChildFill="False">
                 <!-- Search field -->
-                <Border Background="{DynamicResource Shell.Field}" CornerRadius="18" Padding="16,14" Margin="0,0,0,16">
+                <Border x:Name="SearchField" DockPanel.Dock="Top" Background="{DynamicResource Shell.Field}" CornerRadius="18" Padding="16,14" Margin="0,0,0,16">
                     <DockPanel>
                         <Viewbox Width="18" Height="18" DockPanel.Dock="Left" Margin="0,0,12,0">
                             <Canvas Width="24" Height="24">
@@ -77,6 +79,8 @@
                     </DockPanel>
                 </Border>
 
+                <!-- Views stack (fills between the search field and footer in Start; above the field in Search) -->
+                <StackPanel x:Name="Views" DockPanel.Dock="Top">
                 <!-- Home: Pinned (user favourites) + Most used -->
                 <StackPanel x:Name="HomeView">
                     <StackPanel x:Name="PinnedView" Visibility="Collapsed" Margin="0,0,0,6">
@@ -85,6 +89,12 @@
                     </StackPanel>
                     <TextBlock Text="MOST USED" Style="{StaticResource Section}" />
                     <UniformGrid x:Name="MostGrid" Columns="6" />
+                </StackPanel>
+
+                <!-- Search empty state: a Spotlight-style list of top apps & files (no pinned grid, no tile grid) -->
+                <StackPanel x:Name="SuggestView" Visibility="Collapsed">
+                    <TextBlock Text="SUGGESTED" Style="{StaticResource Section}" />
+                    <StackPanel x:Name="SuggestRows" />
                 </StackPanel>
 
                 <!-- Results: best match card + rows -->
@@ -156,8 +166,10 @@
                     </ListBox>
                 </StackPanel>
 
-                <!-- Footer -->
-                <Border BorderBrush="{DynamicResource Shell.Line}" BorderThickness="0,1,0,0" Padding="0,12,0,0" Margin="0,12,0,0">
+                </StackPanel>
+
+                <!-- Footer (hidden in Search mode) -->
+                <Border x:Name="FooterBar" DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Shell.Line}" BorderThickness="0,1,0,0" Padding="0,12,0,0" Margin="0,12,0,0">
                     <DockPanel>
                         <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
                             <!-- Power menu: a small glass box above the power button, like the dock's menus. -->
@@ -187,7 +199,7 @@
                         <TextBlock Text="↑↓ MOVE · ENTER OPEN · NO WEB RESULTS" Style="{StaticResource Label}" />
                     </DockPanel>
                 </Border>
-            </StackPanel>
+            </DockPanel>
         </Border>
     </Grid>
 </Window>

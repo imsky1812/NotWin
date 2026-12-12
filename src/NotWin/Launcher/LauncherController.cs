@@ -4,6 +4,9 @@ using NotWin.Native;
 
 namespace NotWin.Launcher;
 
+/// <summary>Which face of the launcher is shown: Start (top, apps/pins) or Search (rises from the bottom).</summary>
+public enum LauncherSurface { Start, Search }
+
 /// <summary>
 /// Opens, closes and toggles the launcher (Win key, dock start/search buttons), launches the chosen item and
 /// runs the power actions. The window is created on first use and only hidden afterwards; a one-shot timer
@@ -22,6 +25,8 @@ public sealed class LauncherController : IDisposable
     private bool _windowClosed;
     private bool _disposed;
     private DateTime _hiddenAt; // when the launcher last hid, so a start-button click that dismissed it doesn't reopen it
+    private LauncherSurface _openSurface = LauncherSurface.Start; // which surface is currently shown
+    private LauncherSurface _hiddenSurface = LauncherSurface.Start; // the surface of the just-dismissed launcher
 
     // Clicking the dock start button while the launcher is open deactivates it (Dismissed -> Close) before the click's
     // MouseUp reaches Toggle; without this, Toggle would see it already closed and open it straight back. Treat a toggle
@@ -48,21 +53,34 @@ public sealed class LauncherController : IDisposable
 
     public bool IsOpen => _window?.IsVisible == true && !_window.Hiding; // fading out counts as closed
 
-    public void Toggle()
+    // Parameterless Toggle/Open keep opening Start (used by code paths that don't care about the surface).
+    public void Toggle() => Toggle(LauncherSurface.Start);
+    public void Open() => Open(LauncherSurface.Start);
+
+    public void Toggle(LauncherSurface surface)
     {
-        if (IsOpen) { Close(); return; }
-        if (DateTime.UtcNow - _hiddenAt < JustHidden) return; // this click is what just dismissed it; stay closed
-        Open();
+        if (IsOpen)
+        {
+            if (surface == _openSurface) { Close(); return; } // same dock button -> close
+            _openSurface = surface;
+            _window!.SetSurface(surface); // the other dock button -> switch surface in place
+            return;
+        }
+        // The dock button that dismissed it (focus-loss Close) fires its click a beat later; swallow only a repeat of the
+        // SAME surface, so clicking the OTHER dock button right after still switches/opens.
+        if (DateTime.UtcNow - _hiddenAt < JustHidden && surface == _hiddenSurface) return;
+        Open(surface);
     }
 
-    public void Open()
+    public void Open(LauncherSurface surface)
     {
         if (_disposed || IsOpen) return;
         try
         {
             _trim.Stop();
+            _openSurface = surface;
             _ = _index.RefreshIfStaleAsync(IndexMaxAge);
-            EnsureWindow().ShowAndFocus();
+            EnsureWindow().ShowAndFocus(surface);
         }
         catch (Exception e)
         {
@@ -76,6 +94,7 @@ public sealed class LauncherController : IDisposable
         if (_window is null || !IsOpen) return;
         _window.HideNow();
         _hiddenAt = DateTime.UtcNow;
+        _hiddenSurface = _openSurface;
         _trim.Stop();
         _trim.Start();
     }
