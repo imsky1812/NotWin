@@ -95,7 +95,7 @@
                         <TextBlock Text="PINNED" Style="{StaticResource Section}" />
                         <UniformGrid x:Name="PinGrid" Columns="6" />
                     </StackPanel>
-                    <TextBlock Text="MOST USED" Style="{StaticResource Section}" />
+                    <!-- MostGrid kept (empty) so selection/clear code stays valid; MOST USED removed per design. -->
                     <UniformGrid x:Name="MostGrid" Columns="6" />
                 </StackPanel>
 
@@ -131,8 +131,12 @@
                             <GroupStyle>
                                 <GroupStyle.HeaderTemplate>
                                     <DataTemplate>
-                                        <TextBlock Text="{Binding Name}" FontFamily="{StaticResource Font.Mono}" FontWeight="Medium"
-                                                   FontSize="11" Foreground="{DynamicResource Shell.Dim}" Margin="12,12,0,4" />
+                                        <!-- Editorial letter header: mono letter + a hairline rule across the row -->
+                                        <DockPanel Margin="10,16,8,6">
+                                            <TextBlock Text="{Binding Name}" FontFamily="{StaticResource Font.Mono}" FontWeight="SemiBold"
+                                                       FontSize="12" Foreground="{DynamicResource Shell.Soft}" DockPanel.Dock="Left" Margin="0,0,12,0" />
+                                            <Border Height="1" Background="{DynamicResource Shell.Line}" VerticalAlignment="Center" />
+                                        </DockPanel>
                                     </DataTemplate>
                                 </GroupStyle.HeaderTemplate>
                             </GroupStyle>
@@ -145,7 +149,7 @@
                                 <Setter Property="Template">
                                     <Setter.Value>
                                         <ControlTemplate TargetType="ListBoxItem">
-                                            <Border x:Name="Bg" CornerRadius="12" Padding="10,6" Margin="0,1,6,1" Background="Transparent">
+                                            <Border x:Name="Bg" CornerRadius="12" Padding="10,8" Margin="0,1,6,1" Background="Transparent">
                                                 <ContentPresenter />
                                             </Border>
                                             <ControlTemplate.Triggers>
@@ -164,10 +168,10 @@
                         <ListBox.ItemTemplate>
                             <DataTemplate>
                                 <DockPanel Background="Transparent" Tag="{Binding}" MouseLeftButtonUp="OnAllAppsItemUp">
-                                    <Border Width="32" Height="32" CornerRadius="16" Background="{DynamicResource Shell.Circle}" Margin="0,0,12,0">
-                                        <Image Width="20" Height="20" Source="{Binding Converter={x:Static local:LauncherIcons.Converter}}" />
+                                    <Border Width="36" Height="36" CornerRadius="18" Background="{DynamicResource Shell.Circle}" Margin="0,0,14,0">
+                                        <Image Width="22" Height="22" Source="{Binding Converter={x:Static local:LauncherIcons.Converter}}" />
                                     </Border>
-                                    <TextBlock Text="{Binding Name}" FontSize="14" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="Medium" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                                 </DockPanel>
                             </DataTemplate>
                         </ListBox.ItemTemplate>

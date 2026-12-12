@@ -267,8 +267,7 @@ public partial class LauncherWindow : Window
             PinnedView.Visibility = _vm.Pinned.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             PinGrid.Children.Clear();
             for (var i = 0; i < _vm.Pinned.Count; i++) PinGrid.Children.Add(MostTile(_vm.Pinned[i]));
-            MostGrid.Children.Clear();
-            for (var i = 0; i < _vm.MostUsed.Count; i++) MostGrid.Children.Add(MostTile(_vm.MostUsed[i]));
+            MostGrid.Children.Clear(); // MOST USED removed from Start; grid stays empty (still feeds Search's SUGGESTED list)
         }
         else if (searchHome)
         {
