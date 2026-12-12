@@ -109,6 +109,22 @@ public static unsafe class ShellLinkNative
         return false;
     }
 
+    /// <summary>
+    /// Opens the file's containing folder in Explorer with the file selected (the real "Open file location"), unelevated
+    /// through Explorer like every other launch so the window runs at the user's normal integrity, not this uiAccess
+    /// process's token. Returns false on failure; never throws. Paths are never logged.
+    /// </summary>
+    public static bool Reveal(string filePath)
+    {
+        LastError = 0;
+        string? dir;
+        try { dir = System.IO.Path.GetDirectoryName(filePath); }
+        catch (ArgumentException) { dir = null; }
+        ForegroundNative.AllowAnyForeground();
+        // A Windows file path cannot contain a double quote, so quoting the /select argument is injection-safe.
+        return UnelevatedShell.Open("explorer.exe", $"/select,\"{filePath}\"", dir, OnError);
+    }
+
     /// <summary>How a launch reaches Explorer (tests replace it).</summary>
     public static Func<string, string?, bool> UnelevatedOpener { get; set; } = (path, dir) => UnelevatedShell.Open(path, dir, OnError);
 

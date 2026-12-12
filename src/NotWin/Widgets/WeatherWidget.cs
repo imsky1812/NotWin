@@ -74,7 +74,7 @@ public sealed class WeatherWidget : IDesktopWidget
         var glyph = WeatherRules.Glyph(r.Kind, r.IsDay).ToString();
         FrameworkElement content = _size switch
         {
-            { W: 1 } => One(r, glyph),
+            { W: 1 } => One(r, glyph, stale),
             { H: 2 } => Big(place, r, glyph, stale),
             _ => Wide(place, r, glyph, stale),
         };
@@ -87,13 +87,17 @@ public sealed class WeatherWidget : IDesktopWidget
     // 1×1: just the condition glyph and the temperature, centred with room to breathe (user 2026-12-12 — the hi/lo and city
     // made it feel cramped). The high/low and place still show on the larger 2×1 and 2×2 faces. Two 7-row dot blocks at Dot 4
     // plus the 12 px gap are ~85 px, which sits comfortably inside the tile's 104 px of usable height (136 − 2×16 padding).
-    private static FrameworkElement One(WeatherReport r, string glyph)
+    // Stale data renders in the secondary tone (Soft) so an old reading is visibly "not fresh" without adding clutter.
+    private static FrameworkElement One(WeatherReport r, string glyph, bool stale)
     {
         var stack = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        var fill = stale ? WidgetTheme.Soft : WidgetTheme.Text;
         var g = Dots(glyph, 4, 1.4);
+        g.Fill = fill;
         g.HorizontalAlignment = HorizontalAlignment.Center;
         stack.Children.Add(g);
         var t = Dots(Deg(r.Temp), 4, 1.4);
+        t.Fill = fill;
         t.HorizontalAlignment = HorizontalAlignment.Center;
         t.Margin = new Thickness(0, 12, 0, 0);
         stack.Children.Add(t);

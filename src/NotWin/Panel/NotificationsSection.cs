@@ -26,6 +26,7 @@ public sealed class NotificationsSection
     private readonly Action _closePanel;
     private readonly Func<bool> _panelOpen;
     private readonly AppIconCache _icons = new();
+    private readonly HashSet<string> _dismissing = new(StringComparer.OrdinalIgnoreCase); // groups mid dismiss-animation
     private int _version;
 
     public NotificationsSection(StackPanel host, NotificationService service, Func<ShellSettings> settings,
@@ -77,7 +78,9 @@ public sealed class NotificationsSection
             return;
         }
         if (groups.Count == 0) { _host.Children.Add(Dim("No notifications")); return; }
-        foreach (var g in groups) _host.Children.Add(Card(g));
+        // Skip a group whose card is mid dismiss-animation: a refresh racing the animation must not re-add it at full
+        // opacity (it would flash back before Remove lands). It reappears if it still has items once the animation ends.
+        foreach (var g in groups) if (!_dismissing.Contains(g.AppId)) _host.Children.Add(Card(g));
     }
 
     // Mockup .nc: Shell.Card, radius 18, padding 12/14; 32 px icon circle; app + count SemiBold 13; text 12 Shell.Soft; ✕ top right.
@@ -145,13 +148,15 @@ public sealed class NotificationsSection
             else _service.OpenApp(g.AppId);
             _closePanel();
         };
-        close.MouseLeftButtonUp += (_, e) => { e.Handled = true; DismissCard(card, () => _service.Remove(g.Ids)); };
+        close.MouseLeftButtonUp += (_, e) => { e.Handled = true; DismissCard(card, g.AppId, () => _service.Remove(g.Ids)); };
         return card;
     }
 
-    // Dismissing a group: recede and fade the card, then collapse the gap so the list closes up before it leaves.
-    private void DismissCard(Border card, Action onDone)
+    // Dismissing a group: recede and fade the card, then collapse the gap so the list closes up before it leaves. The
+    // group is suppressed in Render while this runs, so a notification arriving mid-animation can't flash the card back.
+    private void DismissCard(Border card, string appId, Action onDone)
     {
+        _dismissing.Add(appId);
         card.IsHitTestVisible = false;
         card.RenderTransformOrigin = new Point(0.5, 0.5);
         var scale = new ScaleTransform(1, 1);
@@ -166,7 +171,7 @@ public sealed class NotificationsSection
             BeginTime = TimeSpan.FromMilliseconds(110),
             EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut },
         };
-        collapse.Completed += (_, _) => onDone();
+        collapse.Completed += (_, _) => { _dismissing.Remove(appId); onDone(); };
         card.BeginAnimation(FrameworkElement.HeightProperty, collapse);
     }
 

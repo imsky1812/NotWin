@@ -155,10 +155,16 @@ public sealed class LauncherController : IDisposable
     private void OnReveal(LaunchItem item)
     {
         Close();
+        // The menu only offers this for a rooted, existing file, so select it in Explorer (the real "Open file
+        // location"); if selection fails, fall back to just opening the containing folder.
         try
         {
-            var dir = System.IO.Path.IsPathRooted(item.Target) ? System.IO.Path.GetDirectoryName(item.Target) : null;
-            if (!string.IsNullOrEmpty(dir) && System.IO.Directory.Exists(dir)) ShellLinkNative.Open(dir);
+            if (System.IO.Path.IsPathRooted(item.Target) && System.IO.File.Exists(item.Target))
+            {
+                if (ShellLinkNative.Reveal(item.Target)) return;
+                var dir = System.IO.Path.GetDirectoryName(item.Target);
+                if (!string.IsNullOrEmpty(dir) && System.IO.Directory.Exists(dir)) ShellLinkNative.Open(dir);
+            }
         }
         catch (Exception e) { Log.Error("open file location failed", e); } // never the path (privacy)
     }
