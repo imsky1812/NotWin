@@ -39,6 +39,9 @@ public partial class QuickPanelWindow : Window
     {
         _hiding = false;
         _generation++;
+        var now = DateTime.Now;
+        PanelClock.Text = now.ToString("HH:mm");
+        PanelDate.Text = now.ToString("ddd, d MMM").ToUpperInvariant();
         Opacity = 0;
         PanelShift.Y = 8;
         Show();

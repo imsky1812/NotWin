@@ -35,12 +35,20 @@
         </Border.RenderTransform>
         <ScrollViewer MaxHeight="564" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <StackPanel>
+                <!-- Control-centre header: time + date, framing the panel (ties to Start's greeting). -->
+                <DockPanel Margin="2,0,2,16">
+                    <TextBlock x:Name="PanelDate" Style="{StaticResource Label}" DockPanel.Dock="Right"
+                               VerticalAlignment="Bottom" Margin="0,0,2,5" />
+                    <TextBlock x:Name="PanelClock" FontSize="30" FontWeight="SemiBold" Foreground="{DynamicResource Shell.Text}" />
+                </DockPanel>
                 <!-- Wi-Fi / Bluetooth tiles (2 columns, 8 gap) and their expandable lists (Tasks 10, 11). -->
+                <TextBlock Text="CONNECTIVITY" Style="{StaticResource Label}" Margin="2,0,0,10" />
                 <StackPanel x:Name="TilesHost" />
                 <!-- Volume + output chip, brightness (Tasks 8, 9). -->
-                <StackPanel x:Name="SlidersHost" Margin="0,2,0,0" />
+                <TextBlock Text="SOUND &amp; DISPLAY" Style="{StaticResource Label}" Margin="2,6,0,8" />
+                <StackPanel x:Name="SlidersHost" />
                 <!-- Notifications (Task 12). -->
-                <StackPanel x:Name="NotificationsHost" Margin="0,16,0,0" />
+                <StackPanel x:Name="NotificationsHost" Margin="0,18,0,0" />
             </StackPanel>
         </ScrollViewer>
     </Border>

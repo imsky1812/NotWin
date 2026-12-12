@@ -43,9 +43,10 @@ public sealed class Tile : Border
         var more = new Border
         {
             Width = 34, Background = Brushes.Transparent, Cursor = Cursors.Hand, ToolTip = "Show list",
-            BorderBrush = new SolidColorBrush(Color.FromArgb(0x26, 0, 0, 0)), BorderThickness = new Thickness(1, 0, 0, 0),
+            BorderThickness = new Thickness(1, 0, 0, 0),
             Child = new Viewbox { Width = 14, Height = 14, Child = new Canvas { Width = 24, Height = 24, Children = { _chevron } } },
         };
+        more.SetResourceReference(BorderBrushProperty, "Shell.Line"); // themed hairline, visible on both off and on tiles
         more.MouseLeftButtonUp += (_, _) => Expanded?.Invoke();
 
         var grid = new Grid();

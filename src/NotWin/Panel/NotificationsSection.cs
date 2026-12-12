@@ -116,6 +116,8 @@ public sealed class NotificationsSection
             Padding = new Thickness(14, 12, 14, 12), Margin = new Thickness(0, 0, 0, 8), Cursor = Cursors.Hand,
             Child = new Grid { Children = { row, close } },
         }.Themed(Border.BackgroundProperty, "Shell.Card");
+        card.MouseEnter += (_, _) => card.SetResourceReference(Border.BackgroundProperty, "Shell.Hover");
+        card.MouseLeave += (_, _) => card.SetResourceReference(Border.BackgroundProperty, "Shell.Card");
         card.MouseLeftButtonUp += (_, _) =>
         {
             if (g.AppId == NotificationService.UpdateAppId) _service.RaiseUpdateClicked();
