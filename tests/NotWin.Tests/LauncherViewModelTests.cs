@@ -12,15 +12,17 @@ public sealed class LauncherViewModelTests
     private static readonly LaunchItem[] Apps = [App("Notepad"), App("Notion"), App("Calculator"), App("Chrome")];
     private static readonly LaunchItem[] Settings = [Setting("Notifications")];
 
-    private static LauncherViewModel Vm(Func<string, CancellationToken, Task<IReadOnlyList<LaunchItem>>>? files = null) => new(
+    private static LauncherViewModel Vm(
+        Func<string, CancellationToken, Task<IReadOnlyList<LaunchItem>>>? files = null,
+        IReadOnlyList<LaunchItem>? pinned = null) => new(
         new LauncherSources(
             Searchable: () => [.. Apps, .. Settings],
             MostUsed: () => [Apps[2], Apps[0]],
             AllApps: () => Apps,
             Usage: () => new Dictionary<string, LaunchUsage>(),
             FileSearch: files ?? ((_, _) => Task.FromResult<IReadOnlyList<LaunchItem>>([])),
-            Pinned: () => [],
-            IsPinned: _ => false),
+            Pinned: () => pinned ?? [],
+            IsPinned: id => (pinned ?? []).Any(p => string.Equals(p.Id, id, StringComparison.OrdinalIgnoreCase))),
         TimeSpan.Zero);
 
     [Fact]
@@ -137,12 +139,30 @@ public sealed class LauncherViewModelTests
     public void Hover_AfterPointerMoves_Selects()
     {
         var vm = Vm();
+        vm.SetHomeSurface(isSearch: true); // Search home selects within MostUsed (Start home selects within Pinned)
         vm.PointerMoved();
         vm.HoverSelect(vm.MostUsed[1]);
         Assert.Equal(1, vm.Selected);
         vm.Reset();
         vm.HoverSelect(vm.MostUsed[0]);
         Assert.Equal(-1, vm.Selected); // a fresh open needs a fresh move
+    }
+
+    [Fact]
+    public void Home_SelectionFollowsSurface_PinnedOnStart_MostUsedOnSearch()
+    {
+        // Start shows the pinned apps, Search shows MostUsed — keyboard/hover selection must target whichever
+        // the surface actually displays, or Enter launches an app the user can't see (review finding).
+        var vm = Vm(pinned: [Apps[3], Apps[1]]); // Chrome, Notion
+        vm.MoveSelection(1);
+        Assert.Equal("Chrome", vm.SelectedItem?.Name);  // Pinned[0] on Start
+        vm.MoveSelection(1);
+        Assert.Equal("Notion", vm.SelectedItem?.Name);  // Pinned[1]
+
+        vm.SetHomeSurface(isSearch: true);
+        Assert.Equal(-1, vm.Selected);                  // switching surface clears the stale selection
+        vm.MoveSelection(1);
+        Assert.Equal("Calculator", vm.SelectedItem?.Name); // MostUsed[0] on Search
     }
 
     [Fact]

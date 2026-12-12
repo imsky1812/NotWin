@@ -66,11 +66,11 @@ public sealed class TilesSection
 
     private async Task ExpandBtAsync()
     {
-        if (_btList.Visibility == Visibility.Visible) { _btList.Visibility = Visibility.Collapsed; return; }
-        _wifiList.Visibility = Visibility.Collapsed; // one list at a time
+        if (_btList.Visibility == Visibility.Visible) { ShowBtList(false); return; }
+        ShowWifiList(false); // one list at a time
         _btList.Clear();
         _btList.AddRow("Loading…", null, null, dim: true);
-        _btList.Visibility = Visibility.Visible;
+        ShowBtList(true);
         var devices = _btOn == true ? await BluetoothService.PairedAsync() : [];
         _btList.Clear();
         if (_btOn != true) _btList.AddRow("Bluetooth is off", null, null, dim: true);
@@ -84,7 +84,7 @@ public sealed class TilesSection
         await BluetoothService.ToggleConnectionAsync(d);
         await Task.Delay(2000); // the stack needs a moment to (dis)connect
         await RefreshBtAsync();
-        _btList.Visibility = Visibility.Collapsed;
+        ShowBtList(false);
     }
 
     /// <summary>The 2-column tile row (Bluetooth adds itself into column 2, Task 11).</summary>
@@ -95,14 +95,27 @@ public sealed class TilesSection
     /// <summary>Panel opening: refresh the tile states (cheap: radio state + connected SSID).</summary>
     public void Refresh()
     {
-        _wifiList.Visibility = Visibility.Collapsed;
-        _btList.Visibility = Visibility.Collapsed;
+        ShowWifiList(false);
+        ShowBtList(false);
         _ = RefreshWifiAsync();
         _ = RefreshBtAsync();
     }
 
     /// <summary>Collapses the Wi-Fi list (another tile's list opened).</summary>
-    public void CollapseWifi() => _wifiList.Visibility = Visibility.Collapsed;
+    public void CollapseWifi() => ShowWifiList(false);
+
+    // Show/hide a tile's list and spin its chevron to match, in one place so the arrow can never disagree with the list.
+    private void ShowWifiList(bool show)
+    {
+        _wifiList.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        _wifi.SetExpanded(show);
+    }
+
+    private void ShowBtList(bool show)
+    {
+        _btList.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        _bt.SetExpanded(show);
+    }
 
     public event Action? WifiListOpened;
 
@@ -136,12 +149,12 @@ public sealed class TilesSection
 
     private async Task ExpandWifiAsync()
     {
-        if (_wifiList.Visibility == Visibility.Visible) { _wifiList.Visibility = Visibility.Collapsed; return; }
-        _btList.Visibility = Visibility.Collapsed; // one list at a time
+        if (_wifiList.Visibility == Visibility.Visible) { ShowWifiList(false); return; }
+        ShowBtList(false); // one list at a time
         WifiListOpened?.Invoke();
         _wifiList.Clear();
         _wifiList.AddRow("Searching…", null, null, dim: true);
-        _wifiList.Visibility = Visibility.Visible;
+        ShowWifiList(true);
 
         var (status, nets) = await Task.Run(WlanNative.GetNetworks);
         _wifiList.Clear();
@@ -181,7 +194,7 @@ public sealed class TilesSection
         Log.Info($"wifi join ({action}) ok={ok}");
         await Task.Delay(1500);
         await RefreshWifiAsync();
-        _wifiList.Visibility = Visibility.Collapsed;
+        ShowWifiList(false);
     }
 
     internal static void OpenSettings(string uri) => ShellLinkNative.Open(uri);

@@ -13,7 +13,7 @@ namespace NotWin.Panel;
 /// </summary>
 public sealed class PanelSlider : Border
 {
-    private const double KnobSize = 18; // white handle inside the 24 px track (3 px inset all round), lifted by a soft shadow
+    private const double KnobSize = 20; // white handle inside the 24 px track (2 px inset all round), lifted by a soft shadow
     private readonly Border _fill;
     private readonly Border _knob;
     private int _value;

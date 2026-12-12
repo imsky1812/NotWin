@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Shapes;
 
 namespace NotWin.Panel;
@@ -39,7 +40,12 @@ public sealed class Tile : Border
         main.Margin = new Thickness(14, 0, 6, 0);
         main.MouseLeftButtonUp += (_, _) => Toggled?.Invoke();
 
-        _chevron = new Path { Data = Geometry.Parse("M9,6 L15,12 L9,18"), StrokeThickness = 1.8, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round };
+        _chevron = new Path
+        {
+            Data = Geometry.Parse("M9,6 L15,12 L9,18"), StrokeThickness = 1.8,
+            StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round,
+            RenderTransform = new RotateTransform(0, 12, 12), // spun to point down when the list is open
+        };
         var more = new Border
         {
             Width = 34, Background = Brushes.Transparent, Cursor = Cursors.Hand, ToolTip = "Show list",
@@ -69,6 +75,17 @@ public sealed class Tile : Border
         _sub.Text = subline.ToUpperInvariant();
         _glyph.SetResourceReference(Shape.StrokeProperty, fg);
         _chevron.SetResourceReference(Shape.StrokeProperty, fg);
+    }
+
+    /// <summary>Turns the ▸ chevron to point down (▾) while the tile's list is open, and back when it closes.</summary>
+    public void SetExpanded(bool expanded)
+    {
+        var rotate = (RotateTransform)_chevron.RenderTransform;
+        var anim = new DoubleAnimation(expanded ? 90 : 0, TimeSpan.FromMilliseconds(180))
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+        };
+        rotate.BeginAnimation(RotateTransform.AngleProperty, anim);
     }
 }
 

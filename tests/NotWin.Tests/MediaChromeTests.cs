@@ -26,15 +26,15 @@ public sealed class MediaChromeTests
     [Fact]
     public void SliderKnob_SitsAtTheFillEnd() => OnSta(() =>
     {
-        // At 50% the knob is centred on the fill's end: fill = 100, knob (22) centred there → left ≈ 89.
-        Assert.Equal(89, Laid(50).KnobOffset, 1);
+        // At 50% the knob is centred on the fill's end: fill = 100, knob (20) centred there → left ≈ 90.
+        Assert.Equal(90, Laid(50).KnobOffset, 1);
     });
 
     [Fact]
     public void SliderKnob_StaysInsideTheTrackAtTheEnds() => OnSta(() =>
     {
         Assert.Equal(0, Laid(0).KnobOffset, 1);            // fully left, not clipped off the left edge
-        Assert.Equal(178, Laid(100).KnobOffset, 1);        // fully right, whole 22 px circle still inside the 200 px track
+        Assert.Equal(180, Laid(100).KnobOffset, 1);        // fully right, whole 20 px circle still inside the 200 px track
     });
 
     [Fact]

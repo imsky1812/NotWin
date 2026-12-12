@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using NotWin.Core;
 using NotWin.Core.Panel;
 using NotWin.Dock;
@@ -129,7 +130,6 @@ public sealed class NotificationsSection
             Text = "✕", FontSize = 12, Cursor = Cursors.Hand,
             HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, ToolTip = "Dismiss all",
         }.Themed(TextBlock.ForegroundProperty, "Shell.Faint");
-        close.MouseLeftButtonUp += (_, e) => { e.Handled = true; _service.Remove(g.Ids); };
 
         var card = new Border
         {
@@ -145,7 +145,29 @@ public sealed class NotificationsSection
             else _service.OpenApp(g.AppId);
             _closePanel();
         };
+        close.MouseLeftButtonUp += (_, e) => { e.Handled = true; DismissCard(card, () => _service.Remove(g.Ids)); };
         return card;
+    }
+
+    // Dismissing a group: recede and fade the card, then collapse the gap so the list closes up before it leaves.
+    private void DismissCard(Border card, Action onDone)
+    {
+        card.IsHitTestVisible = false;
+        card.RenderTransformOrigin = new Point(0.5, 0.5);
+        var scale = new ScaleTransform(1, 1);
+        card.RenderTransform = scale;
+        var ease = new CubicEase { EasingMode = EasingMode.EaseIn };
+        var fade = TimeSpan.FromMilliseconds(170);
+        card.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(1, 0, fade) { EasingFunction = ease });
+        scale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(1, 0.94, fade) { EasingFunction = ease });
+        scale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(1, 0.94, fade) { EasingFunction = ease });
+        var collapse = new DoubleAnimation(card.ActualHeight, 0, TimeSpan.FromMilliseconds(170))
+        {
+            BeginTime = TimeSpan.FromMilliseconds(110),
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut },
+        };
+        collapse.Completed += (_, _) => onDone();
+        card.BeginAnimation(FrameworkElement.HeightProperty, collapse);
     }
 
     // One notification inside an expanded group: its text with the time it arrived, set off from its neighbours by a

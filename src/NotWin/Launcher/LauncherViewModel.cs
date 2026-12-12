@@ -32,6 +32,7 @@ public sealed class LauncherViewModel : INotifyPropertyChanged
     private IReadOnlyList<LaunchItem> _pinned = [];
     private IReadOnlyList<LaunchItem> _allApps = [];
     private IReadOnlyList<LaunchItem> _files = [];
+    private bool _homeIsSearch; // Start home shows (and selects within) Pinned; Search home shows MostUsed
     private int _selected = -1;
     private int _version;
     private bool _pointerMoved;
@@ -96,12 +97,23 @@ public sealed class LauncherViewModel : INotifyPropertyChanged
         }
     }
 
+    // On Home, selection must target whatever the surface actually displays: Pinned on Start, MostUsed on Search.
+    // Otherwise ↑↓ and Enter act on an off-screen list (review finding).
     private IReadOnlyList<LaunchItem> CurrentList => _view switch
     {
         LauncherView.Results => _results,
         LauncherView.AllApps => _allApps,
-        _ => _mostUsed,
+        _ => _homeIsSearch ? _mostUsed : _pinned,
     };
+
+    /// <summary>Tells the model which Home surface is showing, so keyboard/hover selection targets the list the user
+    /// sees (Pinned on Start, MostUsed on Search). The window calls this whenever it applies a surface.</summary>
+    public void SetHomeSurface(bool isSearch)
+    {
+        if (_homeIsSearch == isSearch) return;
+        _homeIsSearch = isSearch;
+        Selected = -1; // the two surfaces have different lists; drop the stale index
+    }
 
     public void MoveSelection(int delta)
     {

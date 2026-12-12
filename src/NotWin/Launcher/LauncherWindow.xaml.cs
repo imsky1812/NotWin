@@ -91,6 +91,7 @@ public partial class LauncherWindow : Window
     private void ApplySurface(LauncherSurface surface)
     {
         _surface = surface;
+        _vm.SetHomeSurface(surface == LauncherSurface.Search); // Home selection follows the shown list (Pinned vs MostUsed)
         if (surface == LauncherSurface.Search)
         {
             Panel.VerticalAlignment = VerticalAlignment.Bottom;
@@ -120,6 +121,7 @@ public partial class LauncherWindow : Window
     {
         if (surface == _surface) { SearchBox.Focus(); return; }
         ApplySurface(surface);
+        RenderAll(); // the surfaces show different home content (Start grid vs Spotlight suggestions) — re-render it
         var offset = surface == LauncherSurface.Search ? 28.0 : 8.0;
         PanelShift.Y = offset;
         var ease = new KeySpline(0.2, 0.8, 0.2, 1);
@@ -299,7 +301,7 @@ public partial class LauncherWindow : Window
             return;
         }
         var panel = _vm.View == LauncherView.Home
-            ? (System.Windows.Controls.Panel)(_surface == LauncherSurface.Search ? SuggestRows : MostGrid)
+            ? (System.Windows.Controls.Panel)(_surface == LauncherSurface.Search ? SuggestRows : PinGrid)
             : ResultRows;
         foreach (var child in panel.Children.OfType<Border>())
         {
