@@ -86,28 +86,31 @@ public sealed class BatteryWidget : IDesktopWidget
         var ringSize = big ? 220.0 : 100.0;
         var iconSize = big ? 60.0 : 32.0;
         var low = d.Percent is < 20;
+        // Plugged in wins the colour (user 2026-12-12): the ring, icon, number and bolt all turn electric green while the
+        // charger is in, even under 20 % — charging is the "recovering" state, so green reads over the low-battery red.
+        var accent = d.Charging ? TileChrome.Green : low ? TileChrome.Red : WidgetTheme.Text;
         var ring = new Grid { Width = ringSize, Height = ringSize, ToolTip = d.Percent is { } p ? $"{d.Name} · {p}%" : d.Name };
-        if (d.Percent is { } pct) ring.Children.Add(Ring(ringSize, pct, low));
+        if (d.Percent is { } pct) ring.Children.Add(Ring(ringSize, pct, accent));
         // Icon above the battery % (a mono numeral) — the number is the information the ring only hints at. A charging
         // bolt sits just before the %. A device that reports no level shows its icon alone.
         var center = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        var icon = TileChrome.Icon(d.Icon, iconSize, low ? TileChrome.Red : WidgetTheme.Text);
+        var icon = TileChrome.Icon(d.Icon, iconSize, accent);
         icon.HorizontalAlignment = HorizontalAlignment.Center;
         center.Children.Add(icon);
         if (d.Percent is { } level)
         {
             var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, big ? 8 : 3, 0, 0) };
             if (d.Charging)
-                row.Children.Add(new TextBlock { Text = "⚡", FontSize = big ? 18 : 10, Foreground = WidgetTheme.Text, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 2, 0) });
+                row.Children.Add(new TextBlock { Text = "⚡", FontSize = big ? 18 : 10, Foreground = accent, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 2, 0) });
             row.Children.Add(new TextBlock
             {
                 Text = $"{level}%", FontFamily = TileChrome.Mono, FontSize = big ? 28 : 15, FontWeight = FontWeights.Medium,
-                Foreground = low ? TileChrome.Red : WidgetTheme.Text, VerticalAlignment = VerticalAlignment.Center,
+                Foreground = accent, VerticalAlignment = VerticalAlignment.Center,
             });
             center.Children.Add(row);
         }
         else if (d.Charging)
-            center.Children.Add(new TextBlock { Text = "⚡", FontSize = big ? 22 : 13, Foreground = WidgetTheme.Text, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, big ? 6 : 2, 0, 0) });
+            center.Children.Add(new TextBlock { Text = "⚡", FontSize = big ? 22 : 13, Foreground = accent, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, big ? 6 : 2, 0, 0) });
         ring.Children.Add(center);
         if (_size != new WidgetSize(2, 1))
             return new Grid { Children = { ring }, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
@@ -117,7 +120,7 @@ public sealed class BatteryWidget : IDesktopWidget
         var name = WidgetTheme.Body(d.Name, 17, FontWeights.SemiBold);
         name.TextTrimming = TextTrimming.CharacterEllipsis;
         text.Children.Add(name);
-        var state = WidgetTheme.Label(low ? "Low · charge soon" : d.Percent is null ? "Connected" : d.Charging ? "Charging" : "OK", low ? TileChrome.Red : null);
+        var state = WidgetTheme.Label(low && !d.Charging ? "Low · charge soon" : d.Charging ? "Charging" : d.Percent is null ? "Connected" : "OK", d.Charging ? TileChrome.Green : low ? TileChrome.Red : null);
         state.Margin = new Thickness(0, 6, 0, 0);
         text.Children.Add(state);
         ring.HorizontalAlignment = HorizontalAlignment.Center;
@@ -129,8 +132,8 @@ public sealed class BatteryWidget : IDesktopWidget
         return grid;
     }
 
-    // mockup bRing: stroke = size × 0.09, track #2C2C2C, level #F2F2F2 (red under 20 %), round cap, from 12 o'clock.
-    private static FrameworkElement Ring(double size, int percent, bool low)
+    // mockup bRing: stroke = size × 0.09, track #2C2C2C, level #F2F2F2 (red under 20 %, green while charging), round cap, from 12 o'clock.
+    private static FrameworkElement Ring(double size, int percent, Brush color)
     {
         var stroke = size * 0.09;
         var r = (size - stroke) / 2 - 1;
@@ -145,7 +148,7 @@ public sealed class BatteryWidget : IDesktopWidget
         figure.Segments.Add(new ArcSegment(end, new Size(r, r), 0, pct > 50, SweepDirection.Clockwise, true));
         grid.Children.Add(new Path
         {
-            Data = new PathGeometry([figure]), Stroke = low ? TileChrome.Red : WidgetTheme.Text, StrokeThickness = stroke,
+            Data = new PathGeometry([figure]), Stroke = color, StrokeThickness = stroke,
             StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round,
         });
         return grid;

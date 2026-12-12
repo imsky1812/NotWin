@@ -15,6 +15,8 @@ public static class TileChrome
     public static readonly Brush TileBrush = Frozen(0x16, 0x16, 0x16), HoverBrush = Frozen(0x20, 0x20, 0x20);
     // Nothing design pass (user, 2026-11-21): text #E8E8E8, secondary #999999, Nothing red #D71921.
     public static readonly Brush Text = Frozen(0xE8, 0xE8, 0xE8), Dim = Frozen(0x99, 0x99, 0x99), Red = Frozen(0xD7, 0x19, 0x21);
+    // Electric green for the charging state (user, 2026-12-12): battery goes green + bolt when the charger is in.
+    public static readonly Brush Green = Frozen(0x35, 0xD9, 0x6B);
     public static readonly Brush Edge = FrozenArgb(0x0F, 0xFF, 0xFF, 0xFF), Dark = Frozen(0x11, 0x11, 0x11);
 
     private static ResourceDictionary? s_icons;

@@ -32,7 +32,9 @@ public partial class NotchWindow : Window
     private static readonly TimeSpan FillDelay = TimeSpan.FromMilliseconds(300), FillStep = TimeSpan.FromMilliseconds(70);
     private static readonly Brush Lit = Frozen(0xE8, 0xE8, 0xE8), Red = Frozen(0xD7, 0x19, 0x21), Off = Frozen(0x22, 0x22, 0x22);
     private static readonly Brush LitLight = Frozen(0x10, 0x10, 0x10), OffLight = Frozen(0xDD, 0xDD, 0xDD);
+    private static readonly Brush Green = Frozen(0x35, 0xD9, 0x6B); // charging: electric-green fill + bolt (user 2026-12-12)
     private bool _batteryLow;
+    private bool _batteryCharging;
     private readonly DispatcherTimer _eq;
     private readonly DispatcherTimer _fill;
     private readonly SolidColorBrush _accent = new(Color.FromRgb(0xD7, 0x19, 0x21)); // animated: pulses while charging
@@ -221,8 +223,12 @@ public partial class NotchWindow : Window
         BatteryFill.Width = 12 * Math.Clamp(percent, 0, 100) / 100.0;
         var low = percent < 20 && !charging;
         _batteryLow = low;
-        if (low) BatteryFill.Background = Red;
+        _batteryCharging = charging;
+        // Charging wins the colour: the fill (and the ⚡) go electric green. Else red when low, the theme's soft tone otherwise.
+        if (charging) BatteryFill.Background = Green;
+        else if (low) BatteryFill.Background = Red;
         else BatteryFill.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, "Shell.Soft");
+        if (charging) Bolt.Foreground = Green; // only shown while charging, so green is its only visible colour
         Bolt.Visibility = charging ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -490,7 +496,8 @@ public partial class NotchWindow : Window
         PowerBar.Off = light ? OffLight : Frozen(0x2A, 0x2A, 0x2A);
         Equalizer.InvalidateVisual();
         PowerBar.InvalidateVisual();
-        if (!_batteryLow) BatteryFill.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, "Shell.Soft");
+        if (_batteryCharging) BatteryFill.Background = Green;
+        else if (!_batteryLow) BatteryFill.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, "Shell.Soft");
     }
 
     private static SolidColorBrush Frozen(byte r, byte g, byte b)

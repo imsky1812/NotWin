@@ -71,12 +71,12 @@
     <CornerRadius x:Key="Radius.Tile">22</CornerRadius>
 
     <!-- Bundled OFL fonts (Theme/Fonts, embedded as resources). The name after # is the font's family name.
-         Nothing design pass (user, 2026-11-21): Space Grotesk for text, Space Mono for labels and numbers. Both are
-         static files (Space Grotesk Regular / Medium / Bold from floriankarsten/space-grotesk, Space Mono Regular /
-         Bold), so FontWeight picks a real weight: WPF only renders a variable font's default instance, which looked
-         too light (user feedback 2026-11-18). Geist stays bundled but unused. -->
-    <FontFamily x:Key="Font.Grotesk">pack://application:,,,/NotWin;component/Theme/Fonts/#Space Grotesk</FontFamily>
-    <FontFamily x:Key="Font.Mono">pack://application:,,,/NotWin;component/Theme/Fonts/#Space Mono</FontFamily>
+         Font switch (user, 2026-12-12): Geist for text, Geist Mono for labels and numbers. Both are bundled as static
+         weighted files (Geist Regular / Medium / SemiBold / Bold, Geist Mono Regular / Medium), so FontWeight picks a
+         real weight — the earlier "too light" issue was WPF rendering a variable font's default instance, which the
+         static files avoid. Space Grotesk / Space Mono stay bundled but unused. -->
+    <FontFamily x:Key="Font.Grotesk">pack://application:,,,/NotWin;component/Theme/Fonts/#Geist</FontFamily>
+    <FontFamily x:Key="Font.Mono">pack://application:,,,/NotWin;component/Theme/Fonts/#Geist Mono</FontFamily>
     <FontFamily x:Key="Font.Geist">pack://application:,,,/NotWin;component/Theme/Fonts/#Geist</FontFamily>
     <FontFamily x:Key="Font.GeistMono">pack://application:,,,/NotWin;component/Theme/Fonts/#Geist Mono</FontFamily>
     <FontFamily x:Key="Font.Serif">pack://application:,,,/NotWin;component/Theme/Fonts/#DM Serif Display</FontFamily>

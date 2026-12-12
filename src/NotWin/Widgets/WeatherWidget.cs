@@ -74,7 +74,7 @@ public sealed class WeatherWidget : IDesktopWidget
         var glyph = WeatherRules.Glyph(r.Kind, r.IsDay).ToString();
         FrameworkElement content = _size switch
         {
-            { W: 1 } => One(place, r, glyph, stale),
+            { W: 1 } => One(r, glyph),
             { H: 2 } => Big(place, r, glyph, stale),
             _ => Wide(place, r, glyph, stale),
         };
@@ -84,26 +84,19 @@ public sealed class WeatherWidget : IDesktopWidget
 
     private static string Updated(WeatherReport r) => "Updated " + r.FetchedAt.ToLocalTime().ToString("HH:mm", CultureInfo.InvariantCulture);
 
-    private static FrameworkElement One(WeatherPlace p, WeatherReport r, string glyph, bool stale)
+    // 1×1: just the condition glyph and the temperature, centred with room to breathe (user 2026-12-12 — the hi/lo and city
+    // made it feel cramped). The high/low and place still show on the larger 2×1 and 2×2 faces. Two 7-row dot blocks at Dot 4
+    // plus the 12 px gap are ~85 px, which sits comfortably inside the tile's 104 px of usable height (136 − 2×16 padding).
+    private static FrameworkElement One(WeatherReport r, string glyph)
     {
         var stack = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         var g = Dots(glyph, 4, 1.4);
         g.HorizontalAlignment = HorizontalAlignment.Center;
         stack.Children.Add(g);
-        var t = Dots(Deg(r.Temp), 3.4, 1.2);
+        var t = Dots(Deg(r.Temp), 4, 1.4);
         t.HorizontalAlignment = HorizontalAlignment.Center;
-        t.Margin = new Thickness(0, 8, 0, 6);
+        t.Margin = new Thickness(0, 12, 0, 0);
         stack.Children.Add(t);
-        if (!stale)
-        {
-            var hl = WidgetTheme.Body($"↑{Deg(r.High)}  ↓{Deg(r.Low)}", 11, FontWeights.Normal, WidgetTheme.Soft);
-            hl.HorizontalAlignment = HorizontalAlignment.Center;
-            hl.Margin = new Thickness(0, 0, 0, 6);
-            stack.Children.Add(hl);
-        }
-        var city = WidgetTheme.Label(stale ? Updated(r) : p.Name);
-        city.HorizontalAlignment = HorizontalAlignment.Center;
-        stack.Children.Add(city);
         return stack;
     }
 
@@ -114,7 +107,7 @@ public sealed class WeatherWidget : IDesktopWidget
         DockPanel.SetDock(days, System.Windows.Controls.Dock.Bottom);
         panel.Children.Add(days);
         var top = new DockPanel { VerticalAlignment = VerticalAlignment.Top };
-        var city = WidgetTheme.Label(stale ? Updated(r) : p.Name);
+        var city = WidgetTheme.Label(stale ? Updated(r) : p.Name, WidgetTheme.Soft);
         city.VerticalAlignment = VerticalAlignment.Top;
         DockPanel.SetDock(city, System.Windows.Controls.Dock.Right);
         top.Children.Add(city);
@@ -139,10 +132,10 @@ public sealed class WeatherWidget : IDesktopWidget
     {
         var panel = new DockPanel();
         var head = new DockPanel();
-        var cond = WidgetTheme.Label(stale ? Updated(r) : Condition(r.Kind));
+        var cond = WidgetTheme.Label(stale ? Updated(r) : Condition(r.Kind), WidgetTheme.Soft);
         DockPanel.SetDock(cond, System.Windows.Controls.Dock.Right);
         head.Children.Add(cond);
-        head.Children.Add(WidgetTheme.Label(p.Name));
+        head.Children.Add(WidgetTheme.Label(p.Name, WidgetTheme.Soft));
         DockPanel.SetDock(head, System.Windows.Controls.Dock.Top);
         panel.Children.Add(head);
         var days = Days(r);
