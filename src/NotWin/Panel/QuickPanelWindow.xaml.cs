@@ -28,6 +28,34 @@ public partial class QuickPanelWindow : Window
         Deactivated += (_, _) => { if (IsVisible && !_hiding) Dismissed?.Invoke(); };
         Closing += (_, e) => { if (_allowClose) return; e.Cancel = true; Dismissed?.Invoke(); }; // Alt+F4 = dismiss
         SizeChanged += (_, _) => PlaceBottomCentre();
+        SourceInitialized += (_, _) => ApplyAcrylicBackdrop();
+    }
+
+    // DWM window attributes (dwmapi.dll). The system-backdrop API landed in Windows 11 22H2, which is this app's TFM
+    // floor (net10.0-windows10.0.22621.0), so it is always present — no OS-version guard needed.
+    private const int DwmwaSystemBackdropType = 38;
+    private const int DwmwaWindowCornerPreference = 33;
+    private const int DwmsbtTransientWindow = 3; // acrylic, for transient surfaces like flyouts
+    private const int DwmwcpRound = 2;
+
+    [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(nint hwnd, int attr, ref int value, int size);
+
+    /// <summary>
+    /// Gives the panel a DWM acrylic backdrop. A system backdrop needs a non-layered window
+    /// (<c>AllowsTransparency=False</c>), so we clear the WPF composition background to let the blur show through the
+    /// translucent <c>Shell.GlassAcrylic</c> fill, then round the window to match the panel's 8px corner. A DWM backdrop
+    /// can't be clipped to a region, which is why the border radius tracks the window rounding rather than the mockup's 28px.
+    /// </summary>
+    private void ApplyAcrylicBackdrop()
+    {
+        var src = (HwndSource?)PresentationSource.FromVisual(this);
+        if (src?.CompositionTarget is not null) src.CompositionTarget.BackgroundColor = Colors.Transparent;
+        var hwnd = new WindowInteropHelper(this).Handle;
+        int backdrop = DwmsbtTransientWindow;
+        DwmSetWindowAttribute(hwnd, DwmwaSystemBackdropType, ref backdrop, sizeof(int));
+        int round = DwmwcpRound;
+        DwmSetWindowAttribute(hwnd, DwmwaWindowCornerPreference, ref round, sizeof(int));
     }
 
     /// <summary>True while the quick fade-out runs: the panel counts as closed.</summary>
@@ -42,7 +70,7 @@ public partial class QuickPanelWindow : Window
         var now = DateTime.Now;
         PanelClock.Text = now.ToString("HH:mm");
         PanelDate.Text = now.ToString("ddd, d MMM").ToUpperInvariant();
-        Opacity = 0;
+        Panel.Opacity = 0; // fade the Panel content, not the (non-layered, backdrop-bearing) Window
         PanelShift.Y = 8;
         Show();
         PlaceBottomCentre();
@@ -50,7 +78,7 @@ public partial class QuickPanelWindow : Window
         Activate();
         var ease = new KeySpline(0.2, 0.8, 0.2, 1);
         var dur = KeyTime.FromTimeSpan(NotWin.Theme.Motion.In);
-        BeginAnimation(OpacityProperty, new DoubleAnimationUsingKeyFrames { KeyFrames = { new SplineDoubleKeyFrame(1, dur, ease) } });
+        Panel.BeginAnimation(OpacityProperty, new DoubleAnimationUsingKeyFrames { KeyFrames = { new SplineDoubleKeyFrame(1, dur, ease) } });
         PanelShift.BeginAnimation(TranslateTransform.YProperty,
             new DoubleAnimationUsingKeyFrames { KeyFrames = { new SplineDoubleKeyFrame(0, dur, ease) } });
     }
@@ -69,13 +97,13 @@ public partial class QuickPanelWindow : Window
         var dur = KeyTime.FromTimeSpan(NotWin.Theme.Motion.Out);
         var fade = new DoubleAnimationUsingKeyFrames { KeyFrames = { new SplineDoubleKeyFrame(0, dur, ease) } };
         fade.Completed += (_, _) => { if (generation == _generation && _hiding) FinishHide(); };
-        BeginAnimation(OpacityProperty, fade);
+        Panel.BeginAnimation(OpacityProperty, fade);
         PanelShift.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimationUsingKeyFrames { KeyFrames = { new SplineDoubleKeyFrame(6, dur, ease) } });
     }
 
     private void FinishHide()
     {
-        BeginAnimation(OpacityProperty, null);
+        Panel.BeginAnimation(OpacityProperty, null);
         PanelShift.BeginAnimation(TranslateTransform.YProperty, null);
         Hide();
     }

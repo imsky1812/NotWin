@@ -14,7 +14,7 @@ public static class ShellTheme
     public static IReadOnlyList<string> Keys { get; } =
     [
         "Dock.Bg", "Dock.Line", "Dock.Text", "Dock.Dim", "Dock.Hover", "Dock.Active", "Dock.RunDot", "Dock.Ink",
-        "Shell.Glass", "Shell.Pill", "Shell.PillEdge", "Shell.Text", "Shell.Dim", "Shell.Soft", "Shell.Faint", "Shell.Line",
+        "Shell.Glass", "Shell.GlassAcrylic", "Shell.Pill", "Shell.PillEdge", "Shell.Text", "Shell.Dim", "Shell.Soft", "Shell.Faint", "Shell.Line",
         "Shell.Tile", "Shell.Card", "Shell.Hover", "Shell.OnBg", "Shell.OnText", "Shell.OnDim", "Shell.Fill", "Shell.Ink",
         "Shell.Field", "Shell.Circle", "Shell.Icon", "Shell.Placeholder", "Shell.RowSel", "Shell.Scrim", "Shell.BestCard",
     ];
@@ -29,6 +29,10 @@ public static class ShellTheme
     {
         // Notch pill, quick settings, window previews (user 2026-11-26). Dark values are the old fixed colours.
         ["Shell.Glass"] = (Color.FromRgb(0x14, 0x14, 0x14), Color.FromArgb(0xF2, 0xF7, 0xF7, 0xF7)),   // panel / preview card
+        // Quick panel fill over its DWM acrylic backdrop (non-layered window): translucent so the system blur reads
+        // through, tinted to the Nothing near-black. Light value tuned by analogy to Shell.Glass (more opaque than dark
+        // so text stays legible over an arbitrary wallpaper's blur).
+        ["Shell.GlassAcrylic"] = (Color.FromArgb(0x73, 0x12, 0x12, 0x12), Color.FromArgb(0xCC, 0xF2, 0xF2, 0xF2)),
         ["Shell.Pill"] = (Color.FromRgb(0x00, 0x00, 0x00), Color.FromArgb(0xF2, 0xFF, 0xFF, 0xFF)),    // the notch
         ["Shell.PillEdge"] = (Color.FromArgb(0x14, 0xFF, 0xFF, 0xFF), Color.FromArgb(0x14, 0x00, 0x00, 0x00)),
         ["Shell.Text"] = (Color.FromRgb(0xE8, 0xE8, 0xE8), Color.FromRgb(0x10, 0x10, 0x10)),

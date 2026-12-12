@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="NotWin Quick Settings"
         WindowStyle="None"
-        AllowsTransparency="True"
+        AllowsTransparency="False"
         Background="Transparent"
         ResizeMode="NoResize"
         ShowInTaskbar="False"
@@ -27,8 +27,10 @@
         </Style>
     </Window.Resources>
 
-    <!-- Mockup .qsp: 400 wide, padding 18, radius 28, glass (solid per user feedback), max height 600. -->
-    <Border x:Name="Panel" CornerRadius="{StaticResource Radius.Panel}" Background="{DynamicResource Shell.Glass}"
+    <!-- Mockup .qsp: 400 wide, padding 18, max height 600. The panel sits on a DWM acrylic backdrop (see code-behind):
+         a translucent fill lets the system blur read through, and CornerRadius matches the window's DWM rounding (~8px)
+         so the border hugs the rounded edge with no dark corner crescent (a DWM backdrop can't be clipped to a region). -->
+    <Border x:Name="Panel" CornerRadius="8" Background="{DynamicResource Shell.GlassAcrylic}"
             BorderBrush="{DynamicResource Shell.Line}" BorderThickness="1" Padding="18">
         <Border.RenderTransform>
             <TranslateTransform x:Name="PanelShift" />
