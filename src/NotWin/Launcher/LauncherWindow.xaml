@@ -67,7 +67,10 @@
                                 <Line X1="20" Y1="20" X2="16" Y2="16" Stroke="{DynamicResource Shell.Icon}" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
                             </Canvas>
                         </Viewbox>
-                        <TextBlock Text="ESC" Style="{StaticResource Label}" DockPanel.Dock="Right" Margin="12,0,0,0" />
+                        <Border DockPanel.Dock="Right" Margin="12,0,0,0" VerticalAlignment="Center" CornerRadius="6"
+                                Padding="8,4" Background="{DynamicResource Shell.Circle}">
+                            <TextBlock Text="ESC" Style="{StaticResource Label}" />
+                        </Border>
                         <Grid>
                             <TextBlock x:Name="Placeholder" Text="Search apps, settings, files" FontSize="18"
                                        Foreground="{DynamicResource Shell.Placeholder}" IsHitTestVisible="False" VerticalAlignment="Center" />

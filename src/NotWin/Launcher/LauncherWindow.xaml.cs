@@ -355,17 +355,33 @@ public partial class LauncherWindow : Window
         return Interactive(card, item);
     }
 
+    // Spotlight-style two-line row: icon, then name over a dim subtitle (the kind, or a file's containing folder).
     private Border Row(LaunchItem item)
     {
+        var circle = Circle(item, 38, 22, 40);
+        circle.Margin = new Thickness(0, 0, 14, 0);
+        System.Windows.Controls.DockPanel.SetDock(circle, System.Windows.Controls.Dock.Left);
+
+        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        text.Children.Add(new TextBlock { Text = item.Name, FontSize = 15, FontWeight = FontWeights.Medium, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = (Brush)FindResource("Shell.Text") });
+        text.Children.Add(new TextBlock { Text = RowSubtitle(item), FontSize = 11.5, Foreground = (Brush)FindResource("Shell.Dim"), TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 1, 0, 0) });
+
         var dock = new DockPanel();
-        var kind = new TextBlock { Text = KindLabel(item.Kind), Style = (Style)FindResource("Label") };
-        DockPanel.SetDock(kind, System.Windows.Controls.Dock.Right);
-        dock.Children.Add(kind);
-        var circle = Circle(item, 32, 20, 32);
-        circle.Margin = new Thickness(0, 0, 12, 0);
         dock.Children.Add(circle);
-        dock.Children.Add(new TextBlock { Text = item.Name, FontSize = 14, FontWeight = FontWeights.Medium, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
-        return Interactive(new Border { CornerRadius = new CornerRadius(12), Padding = new Thickness(10, 9, 10, 9), Margin = new Thickness(0, 1, 0, 1), Child = dock }, item);
+        dock.Children.Add(text);
+        return Interactive(new Border { CornerRadius = new CornerRadius(12), Padding = new Thickness(10, 8, 12, 8), Margin = new Thickness(0, 1, 0, 1), Child = dock }, item);
+    }
+
+    // The second line under a result: a file shows its folder, everything else shows its kind.
+    private static string RowSubtitle(LaunchItem item)
+    {
+        try
+        {
+            if (item.Kind == LaunchKind.File && System.IO.Path.IsPathRooted(item.Target))
+                return System.IO.Path.GetDirectoryName(item.Target) is { Length: > 0 } dir ? dir : KindLabel(item.Kind);
+        }
+        catch { /* fall through to the kind */ }
+        return KindLabel(item.Kind);
     }
 
     private Border Interactive(Border b, LaunchItem item)
