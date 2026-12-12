@@ -18,7 +18,9 @@ public sealed class LauncherViewModelTests
             MostUsed: () => [Apps[2], Apps[0]],
             AllApps: () => Apps,
             Usage: () => new Dictionary<string, LaunchUsage>(),
-            FileSearch: files ?? ((_, _) => Task.FromResult<IReadOnlyList<LaunchItem>>([]))),
+            FileSearch: files ?? ((_, _) => Task.FromResult<IReadOnlyList<LaunchItem>>([])),
+            Pinned: () => [],
+            IsPinned: _ => false),
         TimeSpan.Zero);
 
     [Fact]

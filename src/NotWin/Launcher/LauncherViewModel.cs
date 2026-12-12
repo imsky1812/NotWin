@@ -12,7 +12,9 @@ public sealed record LauncherSources(
     Func<IReadOnlyList<LaunchItem>> MostUsed,
     Func<IReadOnlyList<LaunchItem>> AllApps,
     Func<IReadOnlyDictionary<string, LaunchUsage>> Usage,
-    Func<string, CancellationToken, Task<IReadOnlyList<LaunchItem>>> FileSearch);
+    Func<string, CancellationToken, Task<IReadOnlyList<LaunchItem>>> FileSearch,
+    Func<IReadOnlyList<LaunchItem>> Pinned,
+    Func<string, bool> IsPinned);
 
 /// <summary>
 /// The launcher's state. Apps and settings rank synchronously on every keystroke; file rows arrive later
@@ -27,6 +29,7 @@ public sealed class LauncherViewModel : INotifyPropertyChanged
     private LauncherView _view = LauncherView.Home;
     private IReadOnlyList<LaunchItem> _results = [];
     private IReadOnlyList<LaunchItem> _mostUsed = [];
+    private IReadOnlyList<LaunchItem> _pinned = [];
     private IReadOnlyList<LaunchItem> _allApps = [];
     private IReadOnlyList<LaunchItem> _files = [];
     private int _selected = -1;
@@ -39,6 +42,7 @@ public sealed class LauncherViewModel : INotifyPropertyChanged
         _src = sources;
         _fileDebounce = fileDebounce;
         _mostUsed = sources.MostUsed();
+        _pinned = sources.Pinned();
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -65,7 +69,14 @@ public sealed class LauncherViewModel : INotifyPropertyChanged
     public LauncherView View { get => _view; private set => Set(ref _view, value); }
     public IReadOnlyList<LaunchItem> Results { get => _results; private set => Set(ref _results, value); }
     public IReadOnlyList<LaunchItem> MostUsed { get => _mostUsed; private set => Set(ref _mostUsed, value); }
+    public IReadOnlyList<LaunchItem> Pinned { get => _pinned; private set => Set(ref _pinned, value); }
     public IReadOnlyList<LaunchItem> AllApps { get => _allApps; private set => Set(ref _allApps, value); }
+
+    /// <summary>True when the item is pinned to Start (drives the right-click menu's Pin/Unpin label).</summary>
+    public bool IsPinned(LaunchItem item) => _src.IsPinned(item.Id);
+
+    /// <summary>Re-reads the pinned apps after a pin/unpin so the Start grid updates without reopening the launcher.</summary>
+    public void RefreshPinned() => Pinned = _src.Pinned();
 
     public int Selected
     {
@@ -155,6 +166,7 @@ public sealed class LauncherViewModel : INotifyPropertyChanged
         Results = [];
         AllApps = [];
         MostUsed = _src.MostUsed();
+        Pinned = _src.Pinned();
         View = LauncherView.Home;
         Selected = -1;
     }

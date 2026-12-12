@@ -34,6 +34,18 @@ public partial class LauncherWindow : Window
     /// <summary>A result's "Run as administrator" was chosen (right-click menu; apps and files only).</summary>
     public event Action<LaunchItem>? RunAsAdminRequested;
 
+    /// <summary>"Open file location" was chosen (apps/files with a real file path).</summary>
+    public event Action<LaunchItem>? RevealRequested;
+
+    /// <summary>"Pin to Start" was chosen for an app.</summary>
+    public event Action<LaunchItem>? PinRequested;
+
+    /// <summary>"Unpin from Start" was chosen for an app.</summary>
+    public event Action<LaunchItem>? UnpinRequested;
+
+    /// <summary>"Uninstall" was chosen for an app (opens Windows' Apps settings).</summary>
+    public event Action<LaunchItem>? UninstallRequested;
+
     private bool _menuOpen; // a result's context menu is up: don't dismiss the launcher while it steals focus
 
     public LauncherWindow(LauncherViewModel vm)
@@ -138,6 +150,7 @@ public partial class LauncherWindow : Window
         PanelShift.BeginAnimation(TranslateTransform.YProperty, null);
         Hide();
         _vm.Reset();
+        PinGrid.Children.Clear();
         MostGrid.Children.Clear();
         ResultRows.Children.Clear();
         AllAppsList.ItemsSource = null;
@@ -174,6 +187,7 @@ public partial class LauncherWindow : Window
             case nameof(LauncherViewModel.View):
             case nameof(LauncherViewModel.Results):
             case nameof(LauncherViewModel.MostUsed):
+            case nameof(LauncherViewModel.Pinned):
             case nameof(LauncherViewModel.AllApps):
                 RenderAll();
                 break;
@@ -192,6 +206,9 @@ public partial class LauncherWindow : Window
 
         if (_vm.View == LauncherView.Home)
         {
+            PinnedView.Visibility = _vm.Pinned.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            PinGrid.Children.Clear();
+            for (var i = 0; i < _vm.Pinned.Count; i++) PinGrid.Children.Add(MostTile(_vm.Pinned[i]));
             MostGrid.Children.Clear();
             for (var i = 0; i < _vm.MostUsed.Count; i++) MostGrid.Children.Add(MostTile(_vm.MostUsed[i]));
         }
@@ -307,21 +324,47 @@ public partial class LauncherWindow : Window
     private void OpenItemMenu(LaunchItem item, FrameworkElement anchor)
     {
         _menuOpen = true;
-        var run = new System.Windows.Controls.MenuItem
-        {
-            Header = "Run as administrator",
-            Foreground = (Brush)FindResource("Shell.Text"),
-            FontSize = 13,
-        };
-        run.Click += (_, _) => { RunAsAdminRequested?.Invoke(item); Dismissed?.Invoke(); };
         var menu = new System.Windows.Controls.ContextMenu
         {
             PlacementTarget = anchor,
             Background = (Brush)FindResource("Shell.BestCard"),
-            Items = { run },
         };
         menu.Closed += (_, _) => _menuOpen = false;
+
+        // dismiss: close the launcher after the action (the default); pin/unpin keep it open so the user can keep going.
+        void Add(string header, Action act, bool dismiss = true)
+        {
+            var mi = new System.Windows.Controls.MenuItem { Header = header, Foreground = (Brush)FindResource("Shell.Text"), FontSize = 13 };
+            mi.Click += (_, _) => { act(); if (dismiss) Dismissed?.Invoke(); };
+            menu.Items.Add(mi);
+        }
+
+        Add("Open", () => _vm.Activate(item));
+        if (item.Kind is LaunchKind.App or LaunchKind.File)
+            Add("Run as administrator", () => RunAsAdminRequested?.Invoke(item));
+        if (HasFileLocation(item))
+            Add("Open file location", () => RevealRequested?.Invoke(item));
+
+        if (item.Kind == LaunchKind.App)
+        {
+            menu.Items.Add(new System.Windows.Controls.Separator());
+            if (_vm.IsPinned(item))
+                Add("Unpin from Start", () => UnpinRequested?.Invoke(item), dismiss: false);
+            else
+                Add("Pin to Start", () => PinRequested?.Invoke(item), dismiss: false);
+            menu.Items.Add(new System.Windows.Controls.Separator());
+            Add("Uninstall", () => UninstallRequested?.Invoke(item));
+        }
+
         menu.IsOpen = true;
+    }
+
+    // "Open file location" only makes sense for an item backed by a real file on disk (a user-added program or a file
+    // result); an indexed Store/AppsFolder app's target is a shell: moniker with no folder.
+    private static bool HasFileLocation(LaunchItem item)
+    {
+        try { return System.IO.Path.IsPathRooted(item.Target) && System.IO.File.Exists(item.Target); }
+        catch { return false; }
     }
 
     private static string KindLabel(LaunchKind k) => k switch

@@ -77,8 +77,12 @@
                     </DockPanel>
                 </Border>
 
-                <!-- Home: Most used -->
+                <!-- Home: Pinned (user favourites) + Most used -->
                 <StackPanel x:Name="HomeView">
+                    <StackPanel x:Name="PinnedView" Visibility="Collapsed" Margin="0,0,0,6">
+                        <TextBlock Text="PINNED" Style="{StaticResource Section}" />
+                        <UniformGrid x:Name="PinGrid" Columns="6" />
+                    </StackPanel>
                     <TextBlock Text="MOST USED" Style="{StaticResource Section}" />
                     <UniformGrid x:Name="MostGrid" Columns="6" />
                 </StackPanel>

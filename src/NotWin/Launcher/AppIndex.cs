@@ -21,16 +21,46 @@ public sealed class AppIndex
 
     private readonly LaunchUsageStore _usage;
     private readonly CustomAppsStore _custom;
+    private readonly StartPinsStore _pins;
     private readonly object _gate = new();
     private volatile Snapshot _snap = new([], SettingsPages.All, [], DateTime.MinValue);
     private volatile IReadOnlyList<LaunchItem> _customApps = [];
+    private volatile IReadOnlyList<string> _pinnedIds = [];
     private Task? _refreshing;
 
     public AppIndex(string dataDir)
     {
         _usage = new LaunchUsageStore(dataDir);
         _custom = new CustomAppsStore(dataDir);
+        _pins = new StartPinsStore(dataDir);
         _customApps = [.. _custom.Load().Select(CustomApps.ToItem)];
+        _pinnedIds = StartPins.Parse(_pins.Load());
+    }
+
+    /// <summary>The apps the user pinned to Start, in pin order, resolved to launchable items (ids that no longer
+    /// match an installed app are skipped — an app may have been uninstalled since it was pinned).</summary>
+    public IReadOnlyList<LaunchItem> Pinned =>
+        [.. _pinnedIds.Select(FindApp).Where(a => a is not null).Cast<LaunchItem>()];
+
+    /// <summary>True when <paramref name="id"/> is pinned to Start.</summary>
+    public bool IsPinned(string id) => StartPins.Contains(_pinnedIds, id);
+
+    /// <summary>Pins the app to Start (idempotent) and persists the new order.</summary>
+    public void Pin(string id)
+    {
+        var list = StartPins.Add(_pinnedIds, id);
+        _pins.Save(list);
+        _pinnedIds = list;
+        Log.Info($"pinned to Start (now {list.Count})"); // never the id (privacy)
+    }
+
+    /// <summary>Unpins the app from Start (idempotent) and persists.</summary>
+    public void Unpin(string id)
+    {
+        var list = StartPins.Remove(_pinnedIds, id);
+        _pins.Save(list);
+        _pinnedIds = list;
+        Log.Info($"unpinned from Start (now {list.Count})"); // never the id (privacy)
     }
 
     /// <summary>Enumerated apps and the user's own added programs, deduped by id.</summary>

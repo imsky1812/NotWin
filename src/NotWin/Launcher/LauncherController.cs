@@ -90,7 +90,9 @@ public sealed class LauncherController : IDisposable
             MostUsed: _index.MostUsed,
             AllApps: () => _index.Apps,
             Usage: _index.Usage,
-            FileSearch: _files.SearchAsync), TimeSpan.FromMilliseconds(150));
+            FileSearch: _files.SearchAsync,
+            Pinned: () => _index.Pinned,
+            IsPinned: _index.IsPinned), TimeSpan.FromMilliseconds(150));
         _vm.LaunchRequested += OnLaunchRequested;
         _window = new LauncherWindow(_vm);
         _window.Closed += (_, _) => _windowClosed = true;
@@ -98,6 +100,10 @@ public sealed class LauncherController : IDisposable
         _window.Dismissed += Close;
         _window.PowerRequested += OnPower;
         _window.RunAsAdminRequested += OnRunAsAdmin;
+        _window.RevealRequested += OnReveal;
+        _window.PinRequested += OnPin;
+        _window.UnpinRequested += OnUnpin;
+        _window.UninstallRequested += OnUninstall;
         return _window;
     }
 
@@ -119,6 +125,30 @@ public sealed class LauncherController : IDisposable
             try { Launched?.Invoke(item.Name); }
             catch (Exception e) { Log.Error("Launched handler failed", e); }
         }
+    }
+
+    // Pin/Unpin keep the launcher open so the user can keep organising; the Start grid refreshes in place.
+    private void OnPin(LaunchItem item) { _index.Pin(item.Id); _vm?.RefreshPinned(); }
+
+    private void OnUnpin(LaunchItem item) { _index.Unpin(item.Id); _vm?.RefreshPinned(); }
+
+    // "Open file location": open the app/file's containing folder through Explorer (unelevated, like every other launch).
+    private void OnReveal(LaunchItem item)
+    {
+        Close();
+        try
+        {
+            var dir = System.IO.Path.IsPathRooted(item.Target) ? System.IO.Path.GetDirectoryName(item.Target) : null;
+            if (!string.IsNullOrEmpty(dir) && System.IO.Directory.Exists(dir)) ShellLinkNative.Open(dir);
+        }
+        catch (Exception e) { Log.Error("open file location failed", e); } // never the path (privacy)
+    }
+
+    // "Uninstall": there is no per-app uninstall we can run safely, so open Windows' Apps settings (the real Start does the same).
+    private void OnUninstall(LaunchItem item)
+    {
+        Close();
+        ShellLinkNative.Open("ms-settings:appsfeatures");
     }
 
     private void OnPower(string what)
