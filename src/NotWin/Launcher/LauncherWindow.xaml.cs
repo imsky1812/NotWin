@@ -47,6 +47,7 @@ public partial class LauncherWindow : Window
     public event Action<LaunchItem>? UninstallRequested;
 
     private bool _menuOpen; // a result's context menu is up: don't dismiss the launcher while it steals focus
+    private Popup? _itemMenu; // the current right-click menu popup (styled to match the launcher)
 
     public LauncherWindow(LauncherViewModel vm)
     {
@@ -167,7 +168,8 @@ public partial class LauncherWindow : Window
             case Key.Enter: _vm.ActivateSelected(); e.Handled = true; break;
             case Key.Tab: e.Handled = true; break;
             case Key.Escape:
-                if (PowerMenu.IsOpen) PowerMenu.IsOpen = false;
+                if (_itemMenu?.IsOpen == true) _itemMenu.IsOpen = false;
+                else if (PowerMenu.IsOpen) PowerMenu.IsOpen = false;
                 else if (!_vm.Back()) Dismissed?.Invoke();
                 e.Handled = true;
                 break;
@@ -321,42 +323,69 @@ public partial class LauncherWindow : Window
 
     // A tiny context menu on a result. The launcher dismisses on focus loss, and opening the menu's popup takes focus,
     // so _menuOpen is raised first (before IsOpen) to hold the launcher open, and dropped when the menu closes.
+    // A right-click menu styled like the launcher's own popups (glass panel, rounded rows, Nothing red for Uninstall) —
+    // not WPF's system ContextMenu, which ignores the shell theme. A Popup child of this window keeps the launcher
+    // activated, so _menuOpen only needs to hold the dismiss-on-deactivate guard while the menu is up.
+    private static readonly Brush DangerBrush = new SolidColorBrush(Color.FromRgb(0xFF, 0x6B, 0x72)); // readable red on glass
+
     private void OpenItemMenu(LaunchItem item, FrameworkElement anchor)
     {
         _menuOpen = true;
-        var menu = new System.Windows.Controls.ContextMenu
+        var stack = new StackPanel();
+        var panel = new Border
+        {
+            CornerRadius = new CornerRadius(14),
+            Background = (Brush)FindResource("Shell.Glass"),
+            BorderBrush = (Brush)FindResource("Shell.Line"),
+            BorderThickness = new Thickness(1),
+            Padding = new Thickness(6),
+            MinWidth = 196,
+            Child = stack,
+        };
+        var popup = new Popup
         {
             PlacementTarget = anchor,
-            Background = (Brush)FindResource("Shell.BestCard"),
+            Placement = PlacementMode.Mouse,
+            AllowsTransparency = true,
+            StaysOpen = false,
+            PopupAnimation = PopupAnimation.Fade,
+            Child = panel,
         };
-        menu.Closed += (_, _) => _menuOpen = false;
+        _itemMenu = popup;
+        popup.Closed += (_, _) => { _menuOpen = false; if (ReferenceEquals(_itemMenu, popup)) _itemMenu = null; };
 
         // dismiss: close the launcher after the action (the default); pin/unpin keep it open so the user can keep going.
-        void Add(string header, Action act, bool dismiss = true)
+        void Row(string header, Action act, bool dismiss = true, bool danger = false)
         {
-            var mi = new System.Windows.Controls.MenuItem { Header = header, Foreground = (Brush)FindResource("Shell.Text"), FontSize = 13 };
-            mi.Click += (_, _) => { act(); if (dismiss) Dismissed?.Invoke(); };
-            menu.Items.Add(mi);
+            var text = new TextBlock
+            {
+                Text = header, FontSize = 13, FontWeight = FontWeights.Medium,
+                Foreground = danger ? DangerBrush : (Brush)FindResource("Shell.Text"),
+            };
+            var row = new Border { Style = (Style)FindResource("PowerRow"), Child = text };
+            row.MouseLeftButtonUp += (_, e) => { e.Handled = true; popup.IsOpen = false; act(); if (dismiss) Dismissed?.Invoke(); };
+            stack.Children.Add(row);
         }
+        void Separator() => stack.Children.Add(new Border { Height = 1, Background = (Brush)FindResource("Shell.Line"), Margin = new Thickness(10, 5, 10, 5) });
 
-        Add("Open", () => _vm.Activate(item));
+        Row("Open", () => _vm.Activate(item));
         if (item.Kind is LaunchKind.App or LaunchKind.File)
-            Add("Run as administrator", () => RunAsAdminRequested?.Invoke(item));
+            Row("Run as administrator", () => RunAsAdminRequested?.Invoke(item));
         if (HasFileLocation(item))
-            Add("Open file location", () => RevealRequested?.Invoke(item));
+            Row("Open file location", () => RevealRequested?.Invoke(item));
 
         if (item.Kind == LaunchKind.App)
         {
-            menu.Items.Add(new System.Windows.Controls.Separator());
+            Separator();
             if (_vm.IsPinned(item))
-                Add("Unpin from Start", () => UnpinRequested?.Invoke(item), dismiss: false);
+                Row("Unpin from Start", () => UnpinRequested?.Invoke(item), dismiss: false);
             else
-                Add("Pin to Start", () => PinRequested?.Invoke(item), dismiss: false);
-            menu.Items.Add(new System.Windows.Controls.Separator());
-            Add("Uninstall", () => UninstallRequested?.Invoke(item));
+                Row("Pin to Start", () => PinRequested?.Invoke(item), dismiss: false);
+            Separator();
+            Row("Uninstall", () => UninstallRequested?.Invoke(item), danger: true);
         }
 
-        menu.IsOpen = true;
+        popup.IsOpen = true;
     }
 
     // "Open file location" only makes sense for an item backed by a real file on disk (a user-added program or a file
