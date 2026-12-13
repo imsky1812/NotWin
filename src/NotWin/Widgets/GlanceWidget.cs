@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Shapes;
 using NotWin.Core.Forecast;
 using NotWin.Core.GoogleCalendar;
 using NotWin.Core.Widgets;
@@ -75,17 +76,55 @@ public sealed class GlanceWidget : IDesktopWidget
         catch (Exception e) { Log.Error("glance widget draw failed", e); }
     }
 
-    // 4×2: date row, weather row, event row, spaced down the card.
+    // 4×2 (Hero time, user 2026-12-13): the time as a large dot hero, the date beneath, then a dotted rule and the
+    // weather + next event as quieter rows — a Nothing lock-screen read.
     private FrameworkElement Big()
     {
+        var now = _now();
         var stack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        stack.Children.Add(DateRow(26, 36));
-        var weather = WeatherRow(6, 28, 11);
-        if (weather is not null) { weather.Margin = new Thickness(0, 16, 0, 0); stack.Children.Add(weather); }
+        stack.Children.Add(HeroTime(now, 54));
+        stack.Children.Add(DateLine(now, 17));
+        var rule = DottedRule(3);
+        rule.Margin = new Thickness(0, 14, 0, 0);
+        stack.Children.Add(rule);
+        var weather = WeatherRow(6, 26, 11);
+        if (weather is not null) { weather.Margin = new Thickness(0, 14, 0, 0); stack.Children.Add(weather); }
         var ev = EventRow(20);
-        ev.Margin = new Thickness(0, 16, 0, 0);
+        ev.Margin = new Thickness(0, weather is null ? 14 : 12, 0, 0);
         stack.Children.Add(ev);
         return stack;
+    }
+
+    // Big dot HH : mm, the colon in Nothing red — the hero of the strip.
+    private FrameworkElement HeroTime(DateTime now, double size)
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        row.Children.Add(Dot(now.ToString("HH", CultureInfo.InvariantCulture), size, WidgetTheme.Text, default, FontWeights.SemiBold));
+        row.Children.Add(Dot(":", size, TileChrome.Red, new Thickness(2, 0, 2, 0), FontWeights.SemiBold));
+        row.Children.Add(Dot(now.ToString("mm", CultureInfo.InvariantCulture), size, WidgetTheme.Text, default, FontWeights.SemiBold));
+        return row;
+    }
+
+    // SUN · 9 · AUG under the time, the day number in red.
+    private FrameworkElement DateLine(DateTime now, double size)
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 0) };
+        row.Children.Add(Dot(now.ToString("ddd", CultureInfo.InvariantCulture).ToUpperInvariant(), size, WidgetTheme.Soft));
+        row.Children.Add(Dot(now.Day.ToString(CultureInfo.InvariantCulture), size, TileChrome.Red, new Thickness(7, 0, 7, 0), FontWeights.SemiBold));
+        row.Children.Add(Dot(now.ToString("MMM", CultureInfo.InvariantCulture).ToUpperInvariant(), size, WidgetTheme.Soft));
+        return row;
+    }
+
+    // A faint dotted rule across the strip's inner width (card width minus the strip's own padding).
+    private FrameworkElement DottedRule(double dot)
+    {
+        var inner = _size.PxW - 2 * (_size.H == 2 ? 18 : 12);
+        var pitch = dot * 3;
+        var count = Math.Max(3, (int)(inner / pitch));
+        var row = new StackPanel { Orientation = Orientation.Horizontal };
+        for (var i = 0; i < count; i++)
+            row.Children.Add(new Ellipse { Width = dot, Height = dot, Fill = WidgetTheme.Unlit, Margin = new Thickness(0, 0, pitch - dot, 0) });
+        return row;
     }
 
     // 2×1: date + time on top, then weather and the next-event countdown on one compact line.
