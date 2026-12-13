@@ -31,6 +31,7 @@ public static class WidgetIcons
         WidgetKind.Glance => "calendar",
         WidgetKind.Bookmarks => "globe",
         WidgetKind.Files => "folder",
+        WidgetKind.Life => "dots",
         _ => "star",
     };
 }

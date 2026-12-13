@@ -509,6 +509,7 @@ public partial class App : Application
             case Core.Widgets.WidgetKind.Calendar: return new Widgets.CalendarWidget(_calendar, () => _widgets?.Editing == true);
             case Core.Widgets.WidgetKind.Agenda: return new Widgets.AgendaWidget(_calendar);
             case Core.Widgets.WidgetKind.Glance: return new Widgets.GlanceWidget(() => DateTime.Now, _weather, _calendar);
+            case Core.Widgets.WidgetKind.Life: return new Widgets.LifeInDotsWidget(() => DateTime.Now);
             case Core.Widgets.WidgetKind.Notes: return new Widgets.NotesWidget(_notes ??= new Notch.Dashboard.SharedNotes(new NotesStore(DataDir)));
             case Core.Widgets.WidgetKind.Alarm: return _alarms is null ? null : new Alarms.AlarmWidget(_alarms);
             case Core.Widgets.WidgetKind.TicTacToe:
