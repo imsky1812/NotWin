@@ -17,6 +17,7 @@ public static class ShellTheme
         "Shell.Glass", "Shell.GlassAcrylic", "Shell.Pill", "Shell.PillEdge", "Shell.Text", "Shell.Dim", "Shell.Soft", "Shell.Faint", "Shell.Line",
         "Shell.Tile", "Shell.Card", "Shell.Hover", "Shell.OnBg", "Shell.OnText", "Shell.OnDim", "Shell.Fill", "Shell.Ink",
         "Shell.Field", "Shell.Circle", "Shell.Icon", "Shell.Placeholder", "Shell.RowSel", "Shell.Scrim", "Shell.BestCard",
+        "Shell.Danger", "Shell.ScrollThumb", "Shell.ScrollThumbHover",
     ];
 
     /// <summary>True after <see cref="Apply"/> with light (for code that picks colours when it builds).</summary>
@@ -58,6 +59,11 @@ public static class ShellTheme
         ["Shell.RowSel"] = (Color.FromArgb(0x17, 0xFF, 0xFF, 0xFF), Color.FromArgb(0x0F, 0x00, 0x00, 0x00)),
         ["Shell.Scrim"] = (Color.FromArgb(0x73, 0x00, 0x00, 0x00), Color.FromArgb(0x33, 0x00, 0x00, 0x00)),
         ["Shell.BestCard"] = (Color.FromArgb(0x12, 0xFF, 0xFF, 0xFF), Color.FromArgb(0x0A, 0x00, 0x00, 0x00)),
+        // Destructive-text red: the soft #FF6B72 reads on dark glass; light mode needs a deeper red for contrast on near-white.
+        ["Shell.Danger"] = (Color.FromRgb(0xFF, 0x6B, 0x72), Color.FromRgb(0xC8, 0x10, 0x2E)),
+        // Thin scrollbar thumb: dark greys on dark panels, mid-greys on light panels (so it stays visible in both).
+        ["Shell.ScrollThumb"] = (Color.FromRgb(0x3A, 0x3A, 0x3A), Color.FromRgb(0xC8, 0xC8, 0xC8)),
+        ["Shell.ScrollThumbHover"] = (Color.FromRgb(0x5A, 0x5A, 0x5A), Color.FromRgb(0xAE, 0xAE, 0xAE)),
         ["Dock.Bg"] = (Color.FromArgb(0xE6, 0x00, 0x00, 0x00), Color.FromArgb(0xE6, 0xFF, 0xFF, 0xFF)), // frosted (Lucent)
         ["Dock.Line"] = (Color.FromArgb(0x1A, 0xFF, 0xFF, 0xFF), Color.FromArgb(0x14, 0x00, 0x00, 0x00)),
         ["Dock.Text"] = (Color.FromRgb(0xE8, 0xE8, 0xE8), Color.FromRgb(0x10, 0x10, 0x10)),

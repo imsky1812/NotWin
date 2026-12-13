@@ -2,7 +2,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Media.Effects;
 
 namespace NotWin.Panel;
 
@@ -40,7 +39,6 @@ public sealed class PanelSlider : Border
             Width = KnobSize, Height = KnobSize, CornerRadius = new CornerRadius(KnobSize / 2),
             Background = Brushes.White, HorizontalAlignment = HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false,
-            Effect = new DropShadowEffect { BlurRadius = 6, ShadowDepth = 0, Opacity = 0.35, Color = Colors.Black },
         };
         Child = new Grid { Children = { _fill, _knob } };
         SizeChanged += (_, _) => Redraw();

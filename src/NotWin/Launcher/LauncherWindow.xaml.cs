@@ -406,7 +406,9 @@ public partial class LauncherWindow : Window
     // A right-click menu styled like the launcher's own popups (glass panel, rounded rows, Nothing red for Uninstall) —
     // not WPF's system ContextMenu, which ignores the shell theme. A Popup child of this window keeps the launcher
     // activated, so _menuOpen only needs to hold the dismiss-on-deactivate guard while the menu is up.
-    private static readonly Brush DangerBrush = new SolidColorBrush(Color.FromRgb(0xFF, 0x6B, 0x72)); // readable red on glass
+    // Themed destructive red (re-read per menu so it recolours): soft on dark glass, deeper on light so it stays readable.
+    private static Brush DangerBrush =>
+        Application.Current?.TryFindResource("Shell.Danger") as Brush ?? new SolidColorBrush(Color.FromRgb(0xC8, 0x10, 0x2E));
 
     private void OpenItemMenu(LaunchItem item, FrameworkElement anchor)
     {

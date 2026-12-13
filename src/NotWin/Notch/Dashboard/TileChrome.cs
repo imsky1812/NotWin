@@ -8,7 +8,7 @@ namespace NotWin.Notch.Dashboard;
 /// <summary>
 /// Shared look of the notch dashboard tiles (mockup <c>.t</c>, <c>.hd</c>, <c>.lbl2</c>, <c>.play</c>, <c>.tg</c>):
 /// tile #161616 (hover #202020), radius 22, padding 12, inner 1 px #0FFFFFFF edge; Geist SemiBold 13 headers;
-/// Geist Mono 9 dim uppercase labels.
+/// Geist Mono 11 dim uppercase labels. This chrome is the dark-only base for the Settings window and edit popups.
 /// </summary>
 public static class TileChrome
 {
@@ -109,7 +109,7 @@ public static class TileChrome
         return row;
     }
 
-    /// <summary>Small uppercase label (Space Mono 11, dim; Nothing design: labels are 11 px at the smallest).</summary>
+    /// <summary>Small uppercase label (Geist Mono 11, dim; Nothing design: labels are 11 px at the smallest).</summary>
     public static TextBlock Label(string text, Brush? brush = null) => new()
     {
         Text = text.ToUpperInvariant(),

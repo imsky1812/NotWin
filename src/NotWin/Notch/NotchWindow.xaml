@@ -37,8 +37,8 @@
                         <TextBlock x:Name="BatteryText" FontFamily="{StaticResource Font.Mono}" FontWeight="Medium" FontSize="11"
                                    Foreground="{DynamicResource Shell.Soft}" VerticalAlignment="Center" />
                     </StackPanel>
-                    <!-- The time in DM Serif Display (user 2026-11-27: "change the dot clock with this font", the serif "6" of
-                         Nothing OS's date widget; DM Serif is the bundled OFL serif closest to it). -->
+                    <!-- The time in the big-heading serif (user 2026-11-27: "change the dot clock with this font", the serif "6"
+                         of Nothing OS's date widget; now Instrument Serif via Font.Serif, user 2026-12-13). -->
                     <TextBlock x:Name="Clock" FontFamily="{StaticResource Font.Serif}" FontSize="21" Foreground="{DynamicResource Shell.Text}"
                                VerticalAlignment="Center" HorizontalAlignment="Left" Margin="0,-2,0,0" />
                 </DockPanel>
