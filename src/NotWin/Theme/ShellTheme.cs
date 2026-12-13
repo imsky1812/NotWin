@@ -33,7 +33,7 @@ public static class ShellTheme
         // Quick panel fill over its DWM acrylic backdrop (non-layered window): translucent so the system blur reads
         // through, tinted to the Nothing near-black. Light value tuned by analogy to Shell.Glass (more opaque than dark
         // so text stays legible over an arbitrary wallpaper's blur).
-        ["Shell.GlassAcrylic"] = (Color.FromArgb(0x73, 0x12, 0x12, 0x12), Color.FromArgb(0xCC, 0xF2, 0xF2, 0xF2)),
+        ["Shell.GlassAcrylic"] = (Color.FromArgb(0x73, 0x12, 0x12, 0x12), Color.FromArgb(0xF2, 0xFF, 0xFF, 0xFF)),
         ["Shell.Pill"] = (Color.FromRgb(0x00, 0x00, 0x00), Color.FromArgb(0xF2, 0xFF, 0xFF, 0xFF)),    // the notch
         ["Shell.PillEdge"] = (Color.FromArgb(0x14, 0xFF, 0xFF, 0xFF), Color.FromArgb(0x14, 0x00, 0x00, 0x00)),
         ["Shell.Text"] = (Color.FromRgb(0xE8, 0xE8, 0xE8), Color.FromRgb(0x10, 0x10, 0x10)),
@@ -46,10 +46,10 @@ public static class ShellTheme
         ["Shell.Hover"] = (Color.FromArgb(0x0F, 0xFF, 0xFF, 0xFF), Color.FromArgb(0x0A, 0x00, 0x00, 0x00)),
         // Nothing red accent in quick settings (user 2026-12-05): an "on" tile and the slider fills are red in both
         // modes, matching the desktop toggle widget's red-on. White text/glyphs sit on the red.
-        ["Shell.OnBg"] = (Color.FromRgb(0xD7, 0x19, 0x21), Color.FromRgb(0xD7, 0x19, 0x21)),           // an "on" tile
+        ["Shell.OnBg"] = (Color.FromRgb(0xD7, 0x19, 0x21), Color.FromRgb(0xBE, 0x1C, 0x24)),           // an "on" tile (light: a deeper, calmer red on the near-white panel)
         ["Shell.OnText"] = (Color.FromRgb(0xF2, 0xF2, 0xF2), Color.FromRgb(0xF2, 0xF2, 0xF2)),
         ["Shell.OnDim"] = (Color.FromArgb(0xC2, 0xFF, 0xFF, 0xFF), Color.FromArgb(0xC2, 0xFF, 0xFF, 0xFF)),
-        ["Shell.Fill"] = (Color.FromRgb(0xD7, 0x19, 0x21), Color.FromRgb(0xD7, 0x19, 0x21)),           // slider fill, dots
+        ["Shell.Fill"] = (Color.FromRgb(0xD7, 0x19, 0x21), Color.FromRgb(0xBE, 0x1C, 0x24)),           // slider fill, dots (light: the softer red)
         ["Shell.Ink"] = (Color.FromRgb(0x00, 0x00, 0x00), Color.FromRgb(0xFF, 0xFF, 0xFF)),            // a glyph cut out of Fill
         // The launcher (user 2026-11-26: "why did you leave the start menu like that"). Dark values = the old tokens.
         ["Shell.Field"] = (Color.FromArgb(0x0F, 0xFF, 0xFF, 0xFF), Color.FromArgb(0x0D, 0x00, 0x00, 0x00)),     // search box

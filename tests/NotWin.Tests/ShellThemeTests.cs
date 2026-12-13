@@ -28,7 +28,7 @@ public sealed class ShellThemeTests
         Assert.Equal(Color.FromArgb(0xF2, 0xF7, 0xF7, 0xF7), C(r, "Shell.Glass"));
         Assert.Equal(Color.FromArgb(0xF2, 0xFF, 0xFF, 0xFF), C(r, "Shell.Pill"));
         Assert.Equal(Color.FromRgb(0x10, 0x10, 0x10), C(r, "Shell.Text"));
-        Assert.Equal(Color.FromRgb(0xD7, 0x19, 0x21), C(r, "Shell.OnBg")); // v1.5.6: an "on" tile is Nothing red in both themes
+        Assert.Equal(Color.FromRgb(0xBE, 0x1C, 0x24), C(r, "Shell.OnBg")); // user 2026-12-13: a deeper, calmer red on the light panel
         Assert.Equal(Color.FromRgb(0xE6, 0xE6, 0xE6), C(r, "Shell.Circle")); // the launcher's app circles (user 2026-11-26)
         Assert.Equal(Color.FromRgb(0x9A, 0x9A, 0x9A), C(r, "Shell.Placeholder"));
         ShellTheme.Apply(r, light: false);
