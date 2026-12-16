@@ -262,15 +262,29 @@ public sealed class NotificationsSection
     }.Themed(TextBlock.ForegroundProperty, "Shell.Dim");
 
     // Empty state (user 2026-12-16): a rounded card like a notification card, but one centred dim line, so the
-    // NOTIFICATIONS section always has a filled box rather than a bare line of text when nothing is pending.
-    private static Border EmptyState() => new Border
+    // NOTIFICATIONS section always has a filled box rather than a bare line of text when nothing is pending. It fades
+    // and rises in on appear (a soft check-mark cue would be noise here — keep it calm, matching the Nothing feel).
+    private static Border EmptyState()
     {
-        CornerRadius = new CornerRadius(18),
-        Padding = new Thickness(14, 20, 14, 20),
-        Child = new TextBlock
+        var box = new Border
         {
-            Text = "No notifications", FontSize = 12.5,
-            HorizontalAlignment = HorizontalAlignment.Center, TextAlignment = TextAlignment.Center,
-        }.Themed(TextBlock.ForegroundProperty, "Shell.Dim"),
-    }.Themed(Border.BackgroundProperty, "Shell.Card");
+            CornerRadius = new CornerRadius(18),
+            Padding = new Thickness(14, 20, 14, 20),
+            Opacity = 0,
+            Child = new TextBlock
+            {
+                Text = "No notifications", FontSize = 12.5,
+                HorizontalAlignment = HorizontalAlignment.Center, TextAlignment = TextAlignment.Center,
+            }.Themed(TextBlock.ForegroundProperty, "Shell.Dim"),
+        }.Themed(Border.BackgroundProperty, "Shell.Card");
+        var slide = new TranslateTransform(0, 10);
+        box.RenderTransform = slide;
+        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+        box.Loaded += (_, _) =>
+        {
+            box.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(280)) { EasingFunction = ease });
+            slide.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(10, 0, TimeSpan.FromMilliseconds(360)) { EasingFunction = ease });
+        };
+        return box;
+    }
 }
