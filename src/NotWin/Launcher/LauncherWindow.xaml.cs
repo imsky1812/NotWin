@@ -43,6 +43,12 @@ public partial class LauncherWindow : Window
     /// <summary>"Unpin from Start" was chosen for an app.</summary>
     public event Action<LaunchItem>? UnpinRequested;
 
+    /// <summary>"Pin to taskbar" was chosen for an app (adds it to the dock's pinned apps).</summary>
+    public event Action<LaunchItem>? TaskbarPinRequested;
+
+    /// <summary>"Unpin from taskbar" was chosen for an app (removes it from the dock's pinned apps).</summary>
+    public event Action<LaunchItem>? TaskbarUnpinRequested;
+
     /// <summary>"Uninstall" was chosen for an app (opens Windows' Apps settings).</summary>
     public event Action<LaunchItem>? UninstallRequested;
 
@@ -463,6 +469,10 @@ public partial class LauncherWindow : Window
                 Row("Unpin from Start", () => UnpinRequested?.Invoke(item), dismiss: false);
             else
                 Row("Pin to Start", () => PinRequested?.Invoke(item), dismiss: false);
+            if (_vm.IsPinnedToTaskbar(item))
+                Row("Unpin from taskbar", () => TaskbarUnpinRequested?.Invoke(item), dismiss: false);
+            else
+                Row("Pin to taskbar", () => TaskbarPinRequested?.Invoke(item), dismiss: false);
             Separator();
             Row("Uninstall", () => UninstallRequested?.Invoke(item), danger: true);
         }

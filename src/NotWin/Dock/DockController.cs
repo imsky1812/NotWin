@@ -324,6 +324,35 @@ public sealed class DockController : IDisposable
         SavePins(pinned);
     }
 
+    /// <summary>True when an app (a packaged app's AUMID or a program's path) is pinned to the taskbar; drives the
+    /// launcher right-click menu's "Pin to taskbar" / "Unpin from taskbar" label.</summary>
+    public bool IsAppPinned(string appId) =>
+        !string.IsNullOrEmpty(appId) && _settings.PinnedApps.Any(p => DockItemsBuilder.SameApp(p.AppId, appId));
+
+    /// <summary>Pins an app the user chose in the launcher ("Pin to taskbar"): a packaged app by its AUMID, or a
+    /// program by its exe/shortcut path. Idempotent — re-pinning just rebuilds. <paramref name="target"/> is the
+    /// launcher item's launch target (a <c>shell:AppsFolder\…</c> moniker for Store apps, a path otherwise).</summary>
+    public void PinApp(string appId, string displayName, string target)
+    {
+        if (string.IsNullOrWhiteSpace(appId)) return;
+        if (_settings.PinnedApps.Any(p => DockItemsBuilder.SameApp(p.AppId, appId))) { Rebuild(); return; }
+        var isUwp = IsUwpId(appId);
+        var exe = isUwp ? "" : (System.IO.Path.IsPathRooted(target) ? target : appId);
+        var hasExe = !string.IsNullOrEmpty(exe) && System.IO.File.Exists(exe);
+        if (!isUwp && !hasExe) { Log.Info("pin to taskbar: nothing to launch"); return; } // never the id (privacy)
+        var launch = isUwp ? @"shell:AppsFolder\" + appId : PackagedApps.Resolve(exe, StoreApps.ReadText, StoreApps.CurrentRoot) ?? exe;
+        var name = PinRules.Name(appId, _indexedName?.Invoke(appId), hasExe ? ExeDescription(exe) : null, displayName);
+        var pinned = _settings.PinnedApps.Append(new PinnedApp(appId, name, launch, hasExe && !isUwp ? exe.ToLowerInvariant() : null)).ToList();
+        SavePins(pinned);
+    }
+
+    /// <summary>Unpins an app from the taskbar by its id (launcher "Unpin from taskbar"). Idempotent.</summary>
+    public void UnpinApp(string appId)
+    {
+        if (string.IsNullOrEmpty(appId)) return;
+        SavePins(_settings.PinnedApps.Where(p => !DockItemsBuilder.SameApp(p.AppId, appId)).ToList());
+    }
+
     public void SetKeepVisible(bool on)
     {
         _settings = _settings with { KeepDockVisible = on };

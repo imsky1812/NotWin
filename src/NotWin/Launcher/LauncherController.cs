@@ -39,6 +39,16 @@ public sealed class LauncherController : IDisposable
     /// <summary>The launcher was shown (true) or hidden (false), by any path (Win, Esc, a launch, losing focus).</summary>
     public event Action<bool>? VisibleChanged;
 
+    /// <summary>Pins an app to the taskbar/dock — (appId, display name, launch target). Wired by the app to the dock;
+    /// null until then.</summary>
+    public Action<string, string, string>? PinToTaskbar { get; set; }
+
+    /// <summary>Unpins an app from the taskbar/dock by its id. Wired by the app to the dock.</summary>
+    public Action<string>? UnpinFromTaskbar { get; set; }
+
+    /// <summary>True when an app id is pinned to the taskbar/dock. Wired by the app to the dock; null reads as not pinned.</summary>
+    public Func<string, bool>? IsPinnedToTaskbar { get; set; }
+
     public LauncherController(AppIndex index, FileSearchService files)
     {
         _index = index;
@@ -111,7 +121,8 @@ public sealed class LauncherController : IDisposable
             Usage: _index.Usage,
             FileSearch: _files.SearchAsync,
             Pinned: () => _index.Pinned,
-            IsPinned: _index.IsPinned), TimeSpan.FromMilliseconds(150));
+            IsPinned: _index.IsPinned,
+            IsPinnedToTaskbar: id => IsPinnedToTaskbar?.Invoke(id) ?? false), TimeSpan.FromMilliseconds(150));
         _vm.LaunchRequested += OnLaunchRequested;
         _window = new LauncherWindow(_vm);
         _window.Closed += (_, _) => _windowClosed = true;
@@ -122,6 +133,8 @@ public sealed class LauncherController : IDisposable
         _window.RevealRequested += OnReveal;
         _window.PinRequested += OnPin;
         _window.UnpinRequested += OnUnpin;
+        _window.TaskbarPinRequested += OnTaskbarPin;
+        _window.TaskbarUnpinRequested += OnTaskbarUnpin;
         _window.UninstallRequested += OnUninstall;
         return _window;
     }
@@ -150,6 +163,12 @@ public sealed class LauncherController : IDisposable
     private void OnPin(LaunchItem item) { _index.Pin(item.Id); _vm?.RefreshPinned(); }
 
     private void OnUnpin(LaunchItem item) { _index.Unpin(item.Id); _vm?.RefreshPinned(); }
+
+    // Taskbar pin/unpin go to the dock (a separate pin list from Start). The dock rebuilds itself; the launcher stays
+    // open, and the menu's label refreshes from the dock's live state the next time it is opened.
+    private void OnTaskbarPin(LaunchItem item) => PinToTaskbar?.Invoke(item.Id, item.Name, item.Target);
+
+    private void OnTaskbarUnpin(LaunchItem item) => UnpinFromTaskbar?.Invoke(item.Id);
 
     // "Open file location": open the app/file's containing folder through Explorer (unelevated, like every other launch).
     private void OnReveal(LaunchItem item)

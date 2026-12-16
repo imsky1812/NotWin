@@ -26,6 +26,27 @@ public sealed class LauncherViewModelTests
         TimeSpan.Zero);
 
     [Fact]
+    public void IsPinnedToTaskbar_ReflectsSource_AndDefaultsToFalseWhenUnwired()
+    {
+        // Unwired (the Vm helper passes no IsPinnedToTaskbar): everything reads as not pinned.
+        Assert.False(Vm().IsPinnedToTaskbar(Apps[0]));
+
+        var vm = new LauncherViewModel(
+            new LauncherSources(
+                Searchable: () => Apps,
+                MostUsed: () => Apps,
+                AllApps: () => Apps,
+                Usage: () => new Dictionary<string, LaunchUsage>(),
+                FileSearch: (_, _) => Task.FromResult<IReadOnlyList<LaunchItem>>([]),
+                Pinned: () => [],
+                IsPinned: _ => false,
+                IsPinnedToTaskbar: id => id == Apps[1].Id),
+            TimeSpan.Zero);
+        Assert.True(vm.IsPinnedToTaskbar(Apps[1]));
+        Assert.False(vm.IsPinnedToTaskbar(Apps[0]));
+    }
+
+    [Fact]
     public void EmptyQuery_ShowsHome()
     {
         var vm = Vm();

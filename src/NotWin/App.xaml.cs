@@ -270,6 +270,12 @@ public partial class App : Application
     {
         var index = _index!;
         _launcher = new Launcher.LauncherController(index, new Launcher.FileSearchService());
+        // Launcher right-click "Pin to taskbar" / "Unpin from taskbar" toggles the dock's own pinned-apps list. The
+        // dock (_controller) is built by StartDock() before this runs; the lambdas are only invoked on a menu click, so
+        // the null-conditional is just belt and braces.
+        _launcher.PinToTaskbar = (appId, name, target) => _controller?.PinApp(appId, name, target);
+        _launcher.UnpinFromTaskbar = appId => _controller?.UnpinApp(appId);
+        _launcher.IsPinnedToTaskbar = appId => _controller?.IsAppPinned(appId) ?? false;
         // Notch (spec §6.4): resting time/battery, "Opening ‹name›…" after a launch; hidden in full screen.
         try
         {
