@@ -77,7 +77,7 @@ public sealed class NotificationsSection
             }));
             return;
         }
-        if (groups.Count == 0) { _host.Children.Add(Dim("No notifications")); return; }
+        if (groups.Count == 0) { _host.Children.Add(EmptyState()); return; }
         // Skip a group whose card is mid dismiss-animation: a refresh racing the animation must not re-add it at full
         // opacity (it would flash back before Remove lands). It reappears if it still has items once the animation ends.
         foreach (var g in groups) if (!_dismissing.Contains(g.AppId)) _host.Children.Add(Card(g));
@@ -260,4 +260,17 @@ public sealed class NotificationsSection
         Text = text, FontSize = 12, TextWrapping = TextWrapping.Wrap,
         Margin = new Thickness(2, 0, 0, 4),
     }.Themed(TextBlock.ForegroundProperty, "Shell.Dim");
+
+    // Empty state (user 2026-12-16): a rounded card like a notification card, but one centred dim line, so the
+    // NOTIFICATIONS section always has a filled box rather than a bare line of text when nothing is pending.
+    private static Border EmptyState() => new Border
+    {
+        CornerRadius = new CornerRadius(18),
+        Padding = new Thickness(14, 20, 14, 20),
+        Child = new TextBlock
+        {
+            Text = "No notifications", FontSize = 12.5,
+            HorizontalAlignment = HorizontalAlignment.Center, TextAlignment = TextAlignment.Center,
+        }.Themed(TextBlock.ForegroundProperty, "Shell.Dim"),
+    }.Themed(Border.BackgroundProperty, "Shell.Card");
 }
