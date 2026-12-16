@@ -118,10 +118,12 @@ public sealed class DockController : IDisposable
     private System.Windows.Media.ImageSource IconFor(DockItem item)
     {
         var exe = item.Windows.Count > 0 ? item.Windows[0].ExePath : item.LaunchPath;
-        // Packaged apps (AUMID "family!app") get their package logo through shell:AppsFolder.
-        return IsUwpId(item.AppId)
-            ? _icons.Get(item.AppId, exe, IconPx)
-            : _icons.Get(exe ?? item.AppId, IconPx);
+        // Packaged apps (AUMID "family!app") get their package logo through shell:AppsFolder. A failed load falls back to
+        // a line app-glyph, not the grey placeholder (user 2026-12-16: "fix the icons").
+        var icon = IsUwpId(item.AppId)
+            ? _icons.TryGet(item.AppId, exe, IconPx)
+            : _icons.TryGet(exe ?? item.AppId, IconPx);
+        return icon ?? IconGlyphs.App();
     }
 
     private void LogItems(IReadOnlyList<DockItem> items)
