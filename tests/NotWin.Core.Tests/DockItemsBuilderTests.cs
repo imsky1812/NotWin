@@ -150,10 +150,25 @@ public class DockItemsBuilderTests
     }
 
     [Theory]
-    [InlineData(@"c:\program files\windowsapps\spotifyab.spotifymusic_1.309.2055.0_x64__zpdnekdrzrea0\spotify.exe", @"package:spotifyab.spotifymusic_zpdnekdrzrea0\spotify.exe")]
+    [InlineData(@"c:\program files\windowsapps\spotifyab.spotifymusic_1.309.2055.0_x64__zpdnekdrzrea0\spotify.exe", @"package:spotifyab.spotifymusic_zpdnekdrzrea0")]
+    [InlineData(@"SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify", @"package:SpotifyAB.SpotifyMusic_zpdnekdrzrea0")]
     [InlineData(@"c:\apps\chrome.exe", @"c:\apps\chrome.exe")]
     [InlineData("Chrome", "Chrome")]
-    public void MatchKey_DropsTheVersionFolder(string id, string key) => Assert.Equal(key, DockItemsBuilder.MatchKey(id));
+    public void MatchKey_ReducesStoreAppsToTheirPackageFamily(string id, string key) => Assert.Equal(key, DockItemsBuilder.MatchKey(id));
+
+    // User report 2026-12-16: a second Spotify icon after "Pin to taskbar". The pin is by AUMID, the running window by
+    // exe path — both must resolve to the same package so the dock shows one item.
+    [Fact]
+    public void Build_StoreAppPinnedByAumidMatchesItsRunningExe()
+    {
+        const string exe = @"c:\program files\windowsapps\spotifyab.spotifymusic_1.313.2972.0_x64__zpdnekdrzrea0\spotify.exe";
+        var pin = new PinnedApp(@"SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify", "Spotify",
+            @"shell:AppsFolder\SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify", null);
+        var items = DockItemsBuilder.Build([pin], [new AppWindow(1, exe, "Spotify Premium", exe, true)]);
+        var only = Assert.Single(items);
+        Assert.True(only.Pinned);
+        Assert.True(only.Running);
+    }
 
     // Review (Plan 6b) #3: pin / unpin treat two versions of one Store app as the same app.
     [Fact]

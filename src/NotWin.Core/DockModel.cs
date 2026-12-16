@@ -21,12 +21,25 @@ public enum DockClickAction { Launch, Activate, Minimize, ShowWindowList }
 public static class DockItemsBuilder
 {
     /// <summary>
-    /// The id apps are matched by: a Store app's exe path without its version folder (<c>package:Family\exe</c>), so a
-    /// pin made before the app updated itself still matches its windows (user report 2026-11-21: two Spotify icons);
-    /// any other id as it is.
+    /// The id apps are matched by, so the same app is one dock item however it was named:
+    /// <list type="bullet">
+    /// <item>a Store app's exe path under WindowsApps → <c>package:Family</c> (no version folder, no exe), so a pin made
+    /// before the app updated itself still matches its windows (user report 2026-11-21: two Spotify icons);</item>
+    /// <item>a Store app's AUMID (<c>Family!AppId</c>) → the same <c>package:Family</c>, so an app pinned by its AUMID
+    /// (launcher "Pin to taskbar") and its running window (tracked by exe path) are one item, not two (user report
+    /// 2026-12-16: a second Spotify icon after pinning from the launcher);</item>
+    /// <item>any other id as it is.</item>
+    /// </list>
+    /// Reducing to the package family (not the exe) means two apps in one package share a dock item — acceptable and rare
+    /// for consumer Store apps, and the price of making the AUMID and the exe match.
     /// </summary>
-    public static string MatchKey(string id) =>
-        PackagedApps.FromExePath(id) is { } p ? "package:" + p.Family + "\\" + p.RelativeExe : id;
+    public static string MatchKey(string id)
+    {
+        if (PackagedApps.FromExePath(id) is { } p) return "package:" + p.Family;
+        var bang = id.IndexOf('!');
+        if (bang > 0 && !System.IO.Path.IsPathRooted(id) && !id.Contains('\\')) return "package:" + id[..bang];
+        return id;
+    }
 
     /// <summary>Two app ids name the same app (case-insensitive, Store apps across versions).</summary>
     public static bool SameApp(string a, string b) => string.Equals(MatchKey(a), MatchKey(b), StringComparison.OrdinalIgnoreCase);
