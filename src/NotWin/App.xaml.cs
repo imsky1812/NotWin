@@ -372,22 +372,60 @@ public partial class App : Application
                     updateSettings: f => dock.UpdateSettings(f),
                     notify: text => { _notch?.NotifyLocal("NotWin", text, "timer"); notifications.AddUpdate(text); },
                     httpGetJson: (url, ct) => _updateHttp.GetStringAsync(url, ct),
-                    downloadToTemp: async (url, ct) =>
+                    downloadToTemp: async (url, progress, ct) =>
                     {
-                        var bytes = await _updateHttp.GetByteArrayAsync(url, ct);
+                        // Stream so the update window can show a real progress bar instead of a frozen "Update now".
+                        using var resp = await _updateHttp.GetAsync(url, System.Net.Http.HttpCompletionOption.ResponseHeadersRead, ct);
+                        resp.EnsureSuccessStatusCode();
+                        var total = resp.Content.Headers.ContentLength ?? 0L;
                         var path = Path.Combine(Path.GetTempPath(), "NotWin-Setup.exe");
-                        await File.WriteAllBytesAsync(path, bytes, ct);
+                        await using (var src = await resp.Content.ReadAsStreamAsync(ct))
+                        await using (var dst = File.Create(path))
+                        {
+                            var buffer = new byte[81920];
+                            long read = 0;
+                            int n;
+                            while ((n = await src.ReadAsync(buffer, ct)) > 0)
+                            {
+                                await dst.WriteAsync(buffer.AsMemory(0, n), ct);
+                                read += n;
+                                if (total > 0) progress?.Report((double)read / total);
+                            }
+                        }
+                        progress?.Report(1.0);
                         return path;
                     },
-                    launch: path => { using var _ = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true }); });
+                    // Run the installer quietly (no native "Install NotWin?" / "installed" boxes — those steps live in the
+                    // styled update window now) and drop a flag so the freshly-restarted NotWin can show "Updated to X".
+                    launch: path =>
+                    {
+                        try { File.WriteAllText(Path.Combine(Path.GetTempPath(), "NotWin-updated.flag"), ""); } catch (Exception) { }
+                        using var _ = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true, Arguments = "--quiet" });
+                    });
                 var update = _update;
                 notifications.UpdateClicked += () =>
                 {
                     if (update.Available is { } info)
-                        Update.UpdateWindow.ShowOrActivate(info, () => _ = update.DownloadAndRunAsync());
+                        Update.UpdateWindow.ShowOrActivate(info, (progress, onPhase, ct) => update.DownloadAndRunAsync(progress, onPhase, ct));
                 };
                 _updateStartupCheck.Tick += (_, _) => { _updateStartupCheck.Stop(); _ = update.CheckAsync(manual: false); };
                 _updateStartupCheck.Start();
+
+                // Just updated: the quiet installer restarted us, so show the "done" confirmation here (styled notch card)
+                // in place of setup's old native "installed and running" box.
+                try
+                {
+                    var flag = Path.Combine(Path.GetTempPath(), "NotWin-updated.flag");
+                    if (File.Exists(flag))
+                    {
+                        File.Delete(flag);
+                        var v = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version ?? new Version(0, 0, 0);
+                        var shown = $"Updated to {new Version(v.Major, v.Minor, Math.Max(v.Build, 0))}";
+                        _notch?.NotifyLocal("NotWin", shown, "timer");
+                        notifications.AddUpdate(shown);
+                    }
+                }
+                catch (Exception e) { Log.Error("update: post-update notice failed", e); }
             }
         }
         catch (Exception e) { Log.Error("update checker failed to start", e); }
@@ -759,7 +797,7 @@ public partial class App : Application
                 () =>
                 {
                     if (_update?.Available is { } info)
-                        Update.UpdateWindow.ShowOrActivate(info, () => _ = _update.DownloadAndRunAsync());
+                        Update.UpdateWindow.ShowOrActivate(info, (progress, onPhase, ct) => _update.DownloadAndRunAsync(progress, onPhase, ct));
                 }));
     }
 

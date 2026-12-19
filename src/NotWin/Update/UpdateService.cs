@@ -20,7 +20,7 @@ public sealed class UpdateService
     private readonly Action<Func<ShellSettings, ShellSettings>> _updateSettings;
     private readonly Action<string> _notify;
     private readonly Func<string, CancellationToken, Task<string>> _httpGetJson;
-    private readonly Func<string, CancellationToken, Task<string>> _downloadToTemp;
+    private readonly Func<string, IProgress<double>?, CancellationToken, Task<string>> _downloadToTemp;
     private readonly Action<string> _launch;
 
     private string? _assetUrl; // set only when the latest release carries a trusted NotWin-Setup.exe asset
@@ -34,7 +34,7 @@ public sealed class UpdateService
         Action<Func<ShellSettings, ShellSettings>> updateSettings,
         Action<string> notify,
         Func<string, CancellationToken, Task<string>> httpGetJson,
-        Func<string, CancellationToken, Task<string>> downloadToTemp,
+        Func<string, IProgress<double>?, CancellationToken, Task<string>> downloadToTemp,
         Action<string> launch)
     {
         _currentVersion = currentVersion;
@@ -120,17 +120,26 @@ public sealed class UpdateService
         return new CheckResult(CheckOutcome.UpdateAvailable, decision.Latest);
     }
 
-    /// <summary>Downloads the stored installer asset and launches it (UAC follows). No-op unless a trusted asset was found.</summary>
-    public async Task DownloadAndRunAsync(CancellationToken ct = default)
+    /// <summary>Which step the update is on, so the window can show a matching styled view instead of native dialogs.</summary>
+    public enum Phase { Downloading, Installing, Failed }
+
+    /// <summary>
+    /// Downloads the stored installer asset (reporting progress) and launches it quietly (the installer shows no native
+    /// dialogs; UAC still follows). No-op unless a trusted asset was found. <paramref name="progress"/> gets 0..1 while
+    /// downloading; <paramref name="onPhase"/> reports each step so the update window can swap its view in place.
+    /// </summary>
+    public async Task DownloadAndRunAsync(IProgress<double>? progress = null, Action<Phase>? onPhase = null, CancellationToken ct = default)
     {
         var url = _assetUrl;
-        if (url is null || !UpdateCheck.IsTrustedAssetUrl(url)) { Log.Info("update: no trusted installer to run"); return; }
+        if (url is null || !UpdateCheck.IsTrustedAssetUrl(url)) { Log.Info("update: no trusted installer to run"); onPhase?.Invoke(Phase.Failed); return; }
         try
         {
-            var path = await _downloadToTemp(url, ct);
+            onPhase?.Invoke(Phase.Downloading);
+            var path = await _downloadToTemp(url, progress, ct);
+            onPhase?.Invoke(Phase.Installing);
             _launch(path);
-            Log.Info("update: installer launched");
+            Log.Info("update: installer launched (quiet)");
         }
-        catch (Exception e) { Log.Error("update: download/launch failed", e); }
+        catch (Exception e) { Log.Error("update: download/launch failed", e); onPhase?.Invoke(Phase.Failed); }
     }
 }

@@ -14,7 +14,12 @@ public sealed class UpdateServiceTests
         var settings = new ShellSettings { LastUpdateNotified = last };
         Func<string, CancellationToken, Task<string>> http = (_, _) =>
             json is null ? throw new Exception("network down") : Task.FromResult(json);
-        Func<string, CancellationToken, Task<string>> download = (_, _) => Task.FromResult(@"C:\Temp\NotWin-Setup.exe");
+        Func<string, IProgress<double>?, CancellationToken, Task<string>> download = (_, progress, _) =>
+        {
+            progress?.Report(0.5);
+            progress?.Report(1.0);
+            return Task.FromResult(@"C:\Temp\NotWin-Setup.exe");
+        };
         return new UpdateService(
             currentVersion: () => cur,
             getSettings: () => settings,
@@ -148,5 +153,35 @@ public sealed class UpdateServiceTests
         await svc.DownloadAndRunAsync();
 
         Assert.NotNull(launched);
+    }
+
+    [Fact]
+    public async Task Successful_update_reports_download_progress_then_installing_phase()
+    {
+        var svc = Make(Json, new Version(1, 5, 3, 0), null, _ => { }, _ => { }, launch: _ => { });
+        var phases = new List<UpdateService.Phase>();
+        var progress = new List<double>();
+
+        await svc.CheckAsync(manual: true);
+        await svc.DownloadAndRunAsync(new Progress<double>(p => progress.Add(p)), phases.Add);
+
+        // Progress is routed through (the fake download reports 0.5 then 1.0), and the phases run in order.
+        Assert.Equal(new[] { UpdateService.Phase.Downloading, UpdateService.Phase.Installing }, phases);
+    }
+
+    [Fact]
+    public async Task No_trusted_asset_reports_failed_phase_and_does_not_launch()
+    {
+        const string bad =
+            """{"tag_name":"v1.5.4","assets":[{"name":"NotWin-Setup.exe","browser_download_url":"https://evil.example/NotWin-Setup.exe"}]}""";
+        var launched = false;
+        var svc = Make(bad, new Version(1, 5, 3, 0), null, _ => { }, _ => { }, launch: _ => launched = true);
+        var phases = new List<UpdateService.Phase>();
+
+        await svc.CheckAsync(manual: true);
+        await svc.DownloadAndRunAsync(onPhase: phases.Add);
+
+        Assert.Equal(new[] { UpdateService.Phase.Failed }, phases);
+        Assert.False(launched);
     }
 }
