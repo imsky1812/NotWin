@@ -40,6 +40,7 @@ public sealed class DockController : IDisposable
         _tracker.Changed += RefreshPreview; // after Rebuild: windows opened / closed while the card is open
         _dock.ItemClicked += OnItemClicked;
         _dock.ItemHover += OnItemHover;
+        _dock.ItemReordered += OnItemReordered;
         _previewTimer.Tick += (_, _) => { _previewTimer.Stop(); PumpPreview(); };
         _preview.Activate += hwnd => { ClosePreview(); _ = WindowListNative.Activate(hwnd); };
         _preview.CloseWindow += WindowListNative.RequestClose;
@@ -351,6 +352,23 @@ public sealed class DockController : IDisposable
     {
         if (string.IsNullOrEmpty(appId)) return;
         SavePins(_settings.PinnedApps.Where(p => !DockItemsBuilder.SameApp(p.AppId, appId)).ToList());
+    }
+
+    /// <summary>A dock item was dragged to a new slot. Reorders the pinned-apps list (pinned items are the dock's first
+    /// section, in pin order), so the new order persists and the dock redraws. A drag of a running-only item is ignored
+    /// — only pinned apps have a saved order. <paramref name="targetIndex"/> is the slot among all visible items.</summary>
+    private void OnItemReordered(DockItemViewModel item, int targetIndex)
+    {
+        var pins = _settings.PinnedApps.ToList();
+        var from = pins.FindIndex(p => DockItemsBuilder.SameApp(p.AppId, item.AppId));
+        if (from < 0) return;
+        var to = Math.Clamp(targetIndex, 0, pins.Count - 1);
+        var dest = to > from ? to - 1 : to; // removing the dragged pin first shifts everything after it left by one
+        if (dest == from) return;
+        var moved = pins[from];
+        pins.RemoveAt(from);
+        pins.Insert(dest, moved);
+        SavePins(pins);
     }
 
     public void SetKeepVisible(bool on)

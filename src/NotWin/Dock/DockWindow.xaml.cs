@@ -99,8 +99,61 @@ public partial class DockWindow : Window
         OverflowClicked?.Invoke();
     }
 
+    // --- Drag to rearrange dock items ---
+    // The press is captured on mouse-down so move events keep flowing; once the pointer passes the drag threshold the
+    // pressed slot follows the cursor horizontally. On release a drag commits a new position (ItemReordered) instead of
+    // launching, and the controller rebuilds the dock (which clears the transient transform).
+    private DockItemViewModel? _pressItem;
+    private FrameworkElement? _pressEl;
+    private double _pressStartX;
+    private bool _dragging;
+
+    /// <summary>A dock item was dragged to a new slot; the int is the target index among the visible items. Only a
+    /// pinned item actually moves (the controller ignores a drag of a running-only item).</summary>
+    public event Action<DockItemViewModel, int>? ItemReordered;
+
+    private void OnItemLeftDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (sender is not FrameworkElement { DataContext: DockItemViewModel item } el) return;
+        _pressItem = item;
+        _pressEl = el;
+        _pressStartX = e.GetPosition(ItemsHost).X;
+        _dragging = false;
+        el.CaptureMouse();
+    }
+
+    private void OnItemMove(object sender, System.Windows.Input.MouseEventArgs e)
+    {
+        if (_pressItem is null || _pressEl is null || e.LeftButton != System.Windows.Input.MouseButtonState.Pressed) return;
+        var x = e.GetPosition(ItemsHost).X;
+        if (!_dragging && Math.Abs(x - _pressStartX) < SystemParameters.MinimumHorizontalDragDistance) return;
+        _dragging = true;
+        _pressEl.RenderTransform = new System.Windows.Media.TranslateTransform(x - _pressStartX, 0);
+        _pressEl.Opacity = 0.75;
+    }
+
     private void OnItemLeftUp(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
+        var wasDragging = _dragging;
+        var dragItem = _pressItem;
+        var dragEl = _pressEl;
+        _pressItem = null;
+        _pressEl = null;
+        _dragging = false;
+        if (dragEl is not null)
+        {
+            dragEl.ReleaseMouseCapture();
+            dragEl.RenderTransform = null;
+            dragEl.Opacity = 1;
+        }
+
+        if (wasDragging && dragItem is not null)
+        {
+            var count = _vm.Items.Count;
+            var target = Math.Clamp((int)(e.GetPosition(ItemsHost).X / SlotWidth), 0, Math.Max(count - 1, 0));
+            ItemReordered?.Invoke(dragItem, target); // a drag rearranges; it is not a launch
+            return;
+        }
         if (sender is FrameworkElement { DataContext: DockItemViewModel item } el) ItemClicked?.Invoke(item, el);
     }
 

@@ -170,8 +170,10 @@
                         <!-- 44x44 hit area, 22 px icon; dot = running (#BBBBBB), focused = red + lit background. -->
                         <Border x:Name="Slot" Width="44" Height="44" Margin="2,0" CornerRadius="14"
                                 Background="Transparent" ToolTip="{Binding DisplayName}" ToolTipService.IsEnabled="{Binding ShowTooltip}"
+                                MouseLeftButtonDown="OnItemLeftDown" MouseMove="OnItemMove"
                                 MouseLeftButtonUp="OnItemLeftUp" MouseRightButtonUp="OnItemRightUp"
-                                MouseEnter="OnItemEnter" MouseLeave="OnItemLeave">
+                                MouseEnter="OnItemEnter" MouseLeave="OnItemLeave"
+                                RenderTransformOrigin="0.5,0.5">
                             <Grid>
                                 <Image Source="{Binding Icon}" Width="22" Height="22"
                                        RenderOptions.BitmapScalingMode="HighQuality" />
