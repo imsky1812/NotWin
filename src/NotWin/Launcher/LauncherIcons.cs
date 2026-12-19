@@ -29,7 +29,14 @@ public static class LauncherIcons
     {
         if (item.Kind == LaunchKind.Setting) return Gear();
         s_cache ??= new AppIconCache();
-        return s_cache.Get(item.Id, sizePx);
+        // Real shell icon when there is one; otherwise a kind glyph, never the grey placeholder (user 2026-12-16:
+        // plain folders in search were showing a grey blob).
+        return s_cache.TryGet(item.Id, sizePx) ?? item.Kind switch
+        {
+            LaunchKind.Folder => IconGlyphs.Folder(),
+            LaunchKind.File => IconGlyphs.File(),
+            _ => IconGlyphs.App(),
+        };
     }
 
     private static ImageSource Gear()

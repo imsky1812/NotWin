@@ -40,6 +40,7 @@ public sealed class DockController : IDisposable
         _tracker.Changed += RefreshPreview; // after Rebuild: windows opened / closed while the card is open
         _dock.ItemClicked += OnItemClicked;
         _dock.ItemHover += OnItemHover;
+        _dock.ItemReordered += OnItemReordered;
         _previewTimer.Tick += (_, _) => { _previewTimer.Stop(); PumpPreview(); };
         _preview.Activate += hwnd => { ClosePreview(); _ = WindowListNative.Activate(hwnd); };
         _preview.CloseWindow += WindowListNative.RequestClose;
@@ -118,10 +119,12 @@ public sealed class DockController : IDisposable
     private System.Windows.Media.ImageSource IconFor(DockItem item)
     {
         var exe = item.Windows.Count > 0 ? item.Windows[0].ExePath : item.LaunchPath;
-        // Packaged apps (AUMID "family!app") get their package logo through shell:AppsFolder.
-        return IsUwpId(item.AppId)
-            ? _icons.Get(item.AppId, exe, IconPx)
-            : _icons.Get(exe ?? item.AppId, IconPx);
+        // Packaged apps (AUMID "family!app") get their package logo through shell:AppsFolder. A failed load falls back to
+        // a line app-glyph, not the grey placeholder (user 2026-12-16: "fix the icons").
+        var icon = IsUwpId(item.AppId)
+            ? _icons.TryGet(item.AppId, exe, IconPx)
+            : _icons.TryGet(exe ?? item.AppId, IconPx);
+        return icon ?? IconGlyphs.App();
     }
 
     private void LogItems(IReadOnlyList<DockItem> items)
@@ -320,6 +323,49 @@ public sealed class DockController : IDisposable
         if (_settings.PinnedApps.Any(p => DockItemsBuilder.SameApp(p.AppId, path))) { Rebuild(); return; }
         var pinned = _settings.PinnedApps.Append(new PinnedApp(path, name, path, path.ToLowerInvariant())).ToList();
         SavePins(pinned);
+    }
+
+    /// <summary>True when an app (a packaged app's AUMID or a program's path) is pinned to the taskbar; drives the
+    /// launcher right-click menu's "Pin to taskbar" / "Unpin from taskbar" label.</summary>
+    public bool IsAppPinned(string appId) =>
+        !string.IsNullOrEmpty(appId) && _settings.PinnedApps.Any(p => DockItemsBuilder.SameApp(p.AppId, appId));
+
+    /// <summary>Pins an app the user chose in the launcher ("Pin to taskbar"): a packaged app by its AUMID, or a
+    /// program by its exe/shortcut path. Idempotent — re-pinning just rebuilds. <paramref name="target"/> is the
+    /// launcher item's launch target (a <c>shell:AppsFolder\…</c> moniker for Store apps, a path otherwise).</summary>
+    public void PinApp(string appId, string displayName, string target)
+    {
+        if (string.IsNullOrWhiteSpace(appId)) return;
+        if (_settings.PinnedApps.Any(p => DockItemsBuilder.SameApp(p.AppId, appId))) { Rebuild(); return; }
+        var isUwp = IsUwpId(appId);
+        var exe = isUwp ? "" : (System.IO.Path.IsPathRooted(target) ? target : appId);
+        var hasExe = !string.IsNullOrEmpty(exe) && System.IO.File.Exists(exe);
+        if (!isUwp && !hasExe) { Log.Info("pin to taskbar: nothing to launch"); return; } // never the id (privacy)
+        var launch = isUwp ? @"shell:AppsFolder\" + appId : PackagedApps.Resolve(exe, StoreApps.ReadText, StoreApps.CurrentRoot) ?? exe;
+        var name = PinRules.Name(appId, _indexedName?.Invoke(appId), hasExe ? ExeDescription(exe) : null, displayName);
+        var pinned = _settings.PinnedApps.Append(new PinnedApp(appId, name, launch, hasExe && !isUwp ? exe.ToLowerInvariant() : null)).ToList();
+        SavePins(pinned);
+    }
+
+    /// <summary>Unpins an app from the taskbar by its id (launcher "Unpin from taskbar"). Idempotent.</summary>
+    public void UnpinApp(string appId)
+    {
+        if (string.IsNullOrEmpty(appId)) return;
+        SavePins(_settings.PinnedApps.Where(p => !DockItemsBuilder.SameApp(p.AppId, appId)).ToList());
+    }
+
+    /// <summary>A dock item was dragged to a new slot. Reorders the pinned-apps list (pinned items are the dock's first
+    /// section, in pin order), so the new order persists and the dock redraws. A drag of a running-only item is ignored
+    /// — only pinned apps have a saved order. <paramref name="targetIndex"/> is the slot among all visible items.</summary>
+    private void OnItemReordered(DockItemViewModel item, int targetIndex)
+    {
+        var pins = _settings.PinnedApps.ToList();
+        var from = pins.FindIndex(p => DockItemsBuilder.SameApp(p.AppId, item.AppId));
+        if (from < 0) return; // only pinned apps have a saved order to change
+        var moved = pins[from];
+        pins.RemoveAt(from);
+        pins.Insert(Math.Clamp(targetIndex, 0, pins.Count), moved); // takes the target slot; a drop on the last reaches the end
+        SavePins(pins);
     }
 
     public void SetKeepVisible(bool on)

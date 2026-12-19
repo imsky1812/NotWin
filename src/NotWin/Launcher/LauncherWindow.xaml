@@ -20,12 +20,12 @@
         <Style x:Key="Label" TargetType="TextBlock">
             <Setter Property="FontFamily" Value="{StaticResource Font.Mono}" />
             <Setter Property="FontWeight" Value="Medium" />
-            <Setter Property="FontSize" Value="9.5" />
+            <Setter Property="FontSize" Value="11" />
             <Setter Property="Foreground" Value="{DynamicResource Shell.Dim}" />
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
         <Style x:Key="Section" TargetType="TextBlock" BasedOn="{StaticResource Label}">
-            <Setter Property="FontSize" Value="10" />
+            <Setter Property="FontSize" Value="11" />
             <Setter Property="Margin" Value="0,0,0,10" />
         </Style>
         <!-- Thin scrollbar: shared style in Theme/Tokens.xaml (ScrollBar.Thin). -->
@@ -87,7 +87,7 @@
                 <!-- Home: greeting header, Pinned (user favourites), Most used -->
                 <StackPanel x:Name="HomeView">
                     <StackPanel Margin="2,2,0,18">
-                        <TextBlock x:Name="Greeting" FontSize="25" FontWeight="SemiBold" Foreground="{DynamicResource Shell.Text}" />
+                        <TextBlock x:Name="Greeting" FontFamily="{StaticResource Font.Serif}" FontSize="30" Foreground="{DynamicResource Shell.Text}" />
                         <TextBlock x:Name="GreetDate" FontFamily="{StaticResource Font.Mono}" FontSize="12" FontWeight="Medium"
                                    Foreground="{DynamicResource Shell.Dim}" Margin="0,4,0,0" />
                     </StackPanel>
@@ -105,12 +105,22 @@
                     <StackPanel x:Name="SuggestRows" />
                 </StackPanel>
 
-                <!-- Results: best match card + rows -->
-                <StackPanel x:Name="ResultsView" Visibility="Collapsed">
-                    <TextBlock Text="BEST MATCH" Style="{StaticResource Section}" />
-                    <StackPanel x:Name="ResultRows" />
-                    <TextBlock x:Name="NoResults" Text="No matches on this PC" Foreground="{DynamicResource Shell.Dim}" Margin="10,6" Visibility="Collapsed" />
-                </StackPanel>
+                <!-- Results: a split view. The matches list is on the left; a per-app actions pane is on the right (built
+                     in code so it tracks the selected result). The divider and detail pane hide when nothing is selected. -->
+                <Grid x:Name="ResultsView" Visibility="Collapsed">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                        <TextBlock Text="BEST MATCH" Style="{StaticResource Section}" />
+                        <StackPanel x:Name="ResultRows" />
+                        <TextBlock x:Name="NoResults" Text="No matches on this PC" Foreground="{DynamicResource Shell.Dim}" Margin="10,6" Visibility="Collapsed" />
+                    </StackPanel>
+                    <Border x:Name="ResultDivider" Grid.Column="1" Width="1" Background="{DynamicResource Shell.Line}" Margin="16,4,0,4" Visibility="Collapsed" />
+                    <StackPanel x:Name="ResultDetail" Grid.Column="2" Width="214" Margin="16,2,0,0" Visibility="Collapsed" />
+                </Grid>
 
                 <!-- All apps A-Z -->
                 <!-- Phone-style app drawer: letter headers, compact full-width rows, ‹ BACK. -->

@@ -17,11 +17,12 @@
         FontFamily="{StaticResource Font.Grotesk}"
         FontWeight="Medium"
         FontSize="12.5"
-        Foreground="{StaticResource Brush.Text}">
-    <!-- Small glass list shown above a dock item: window titles, or the right-click actions. -->
+        Foreground="{DynamicResource Dock.Text}">
+    <!-- Small glass list shown above a dock item: window titles, or the right-click actions. Themed via Dock.* so it
+         recolours with the dock pill in Windows light mode (it used dark-only Brush.* before). -->
     <Border CornerRadius="18"
-            Background="{StaticResource Brush.Glass}"
-            BorderBrush="{StaticResource Brush.Line}"
+            Background="{DynamicResource Dock.Bg}"
+            BorderBrush="{DynamicResource Dock.Line}"
             BorderThickness="1"
             Padding="6">
         <ItemsControl x:Name="Rows" MinWidth="140" MaxWidth="320">
@@ -32,7 +33,7 @@
                         <StackPanel Orientation="Horizontal">
                             <!-- Tick column only on checkable rows (Checked is not null). -->
                             <Path x:Name="Tick" Width="12" Height="12" Margin="0,0,8,0" Visibility="Collapsed"
-                                  Stretch="Uniform" Data="M2,6.5 L5,9.5 L10,3" Stroke="{StaticResource Brush.Text}"
+                                  Stretch="Uniform" Data="M2,6.5 L5,9.5 L10,3" Stroke="{DynamicResource Dock.Text}"
                                   StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                                   StrokeLineJoin="Round" Opacity="0" VerticalAlignment="Center" />
                             <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis" />
@@ -47,7 +48,7 @@
                             <Setter TargetName="Tick" Property="Opacity" Value="1" />
                         </DataTrigger>
                         <Trigger SourceName="Row" Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Row" Property="Background" Value="{StaticResource Brush.Hover}" />
+                            <Setter TargetName="Row" Property="Background" Value="{DynamicResource Dock.Hover}" />
                         </Trigger>
                     </DataTemplate.Triggers>
                 </DataTemplate>

@@ -41,6 +41,8 @@
     <SolidColorBrush x:Key="Dock.Ink" Color="#FF101010" po:Freeze="True" />
     <!-- Notch, quick settings, window previews (Plan 13 follow-up): dark defaults; ShellTheme swaps them for light mode. -->
     <SolidColorBrush x:Key="Shell.Glass" Color="#FF141414" po:Freeze="True" />
+    <!-- Quick panel fill over its DWM acrylic backdrop: translucent so the system blur reads through (ShellTheme swaps it for light). -->
+    <SolidColorBrush x:Key="Shell.GlassAcrylic" Color="#73121212" po:Freeze="True" />
     <SolidColorBrush x:Key="Shell.Pill" Color="#FF000000" po:Freeze="True" />
     <SolidColorBrush x:Key="Shell.PillEdge" Color="#14FFFFFF" po:Freeze="True" />
     <SolidColorBrush x:Key="Shell.Text" Color="#FFE8E8E8" po:Freeze="True" />
@@ -63,6 +65,11 @@
     <SolidColorBrush x:Key="Shell.RowSel" Color="#17FFFFFF" po:Freeze="True" />
     <SolidColorBrush x:Key="Shell.Scrim" Color="#73000000" po:Freeze="True" />
     <SolidColorBrush x:Key="Shell.BestCard" Color="#12FFFFFF" po:Freeze="True" />
+    <!-- A readable red for destructive text (Uninstall) that recolours for light mode; dark default here, ShellTheme swaps it. -->
+    <SolidColorBrush x:Key="Shell.Danger" Color="#FFFF6B72" po:Freeze="True" />
+    <!-- Thin scrollbar thumb (dark defaults; ShellTheme swaps them so the thumb is visible on light panels too). -->
+    <SolidColorBrush x:Key="Shell.ScrollThumb" Color="#FF3A3A3A" po:Freeze="True" />
+    <SolidColorBrush x:Key="Shell.ScrollThumbHover" Color="#FF5A5A5A" po:Freeze="True" />
 
     <!-- Corner radii (DIP). -->
     <CornerRadius x:Key="Radius.Dock">30</CornerRadius>
@@ -79,7 +86,9 @@
     <FontFamily x:Key="Font.Mono">pack://application:,,,/NotWin;component/Theme/Fonts/#Geist Mono</FontFamily>
     <FontFamily x:Key="Font.Geist">pack://application:,,,/NotWin;component/Theme/Fonts/#Geist</FontFamily>
     <FontFamily x:Key="Font.GeistMono">pack://application:,,,/NotWin;component/Theme/Fonts/#Geist Mono</FontFamily>
-    <FontFamily x:Key="Font.Serif">pack://application:,,,/NotWin;component/Theme/Fonts/#DM Serif Display</FontFamily>
+    <!-- Big-heading serif (user 2026-12-13): Instrument Serif (SIL OFL), the elegant display serif for the notch clock,
+         the launcher greeting and the calendar month. DM Serif Display stays bundled but unused. -->
+    <FontFamily x:Key="Font.Serif">pack://application:,,,/NotWin;component/Theme/Fonts/#Instrument Serif</FontFamily>
     <!-- DotGothic16 (SIL OFL 1.1): a dot-matrix face for the Nothing lock-strip look (Glance widget, user 2026-12-05). -->
     <FontFamily x:Key="Font.Dot">pack://application:,,,/NotWin;component/Theme/Fonts/#DotGothic16</FontFamily>
 
@@ -93,10 +102,10 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Thumb">
-                        <Border x:Name="T" CornerRadius="3" Background="#FF3A3A3A" />
+                        <Border x:Name="T" CornerRadius="3" Background="{DynamicResource Shell.ScrollThumb}" />
                         <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="T" Property="Background" Value="#FF5A5A5A" /></Trigger>
-                            <Trigger Property="IsDragging" Value="True"><Setter TargetName="T" Property="Background" Value="#FF999999" /></Trigger>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="T" Property="Background" Value="{DynamicResource Shell.ScrollThumbHover}" /></Trigger>
+                            <Trigger Property="IsDragging" Value="True"><Setter TargetName="T" Property="Background" Value="{DynamicResource Shell.Dim}" /></Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>

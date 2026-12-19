@@ -17,6 +17,8 @@ public enum WidgetKind
     Bookmarks,
     // User 2026-12-05: a folder of file / folder shortcuts (opens in the default app / Explorer).
     Files,
+    // User 2026-12-13: Nothing "Life in Dots" — year / month / day / hour elapsed as rows of dots.
+    Life,
 }
 
 /// <summary>A widget's size in grid cells (136 px cells with 12 px gaps, unscaled; spec §5).</summary>
@@ -66,6 +68,7 @@ public static class WidgetRules
         WidgetKind.StackedClock => [S12, S11],
         WidgetKind.ScreenTime or WidgetKind.SystemMeters => [S21, S22],
         WidgetKind.Glance => [S42, S21],
+        WidgetKind.Life => [S22, S42],
         _ => [S11, S21, S22],
     };
 
@@ -91,6 +94,7 @@ public static class WidgetRules
         WidgetKind.WorldClock, WidgetKind.Snake, WidgetKind.TicTacToe, WidgetKind.Timer, WidgetKind.Stopwatch, WidgetKind.Calendar,
         WidgetKind.Agenda, WidgetKind.Notes, WidgetKind.Alarm, WidgetKind.Weather, WidgetKind.Media, WidgetKind.Battery,
         WidgetKind.ScreenTime, WidgetKind.SystemMeters, WidgetKind.SunCompass, WidgetKind.Glance, WidgetKind.Bookmarks, WidgetKind.Files,
+        WidgetKind.Life,
     ];
 }
 

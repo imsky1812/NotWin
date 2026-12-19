@@ -43,6 +43,12 @@ public partial class LauncherWindow : Window
     /// <summary>"Unpin from Start" was chosen for an app.</summary>
     public event Action<LaunchItem>? UnpinRequested;
 
+    /// <summary>"Pin to taskbar" was chosen for an app (adds it to the dock's pinned apps).</summary>
+    public event Action<LaunchItem>? TaskbarPinRequested;
+
+    /// <summary>"Unpin from taskbar" was chosen for an app (removes it from the dock's pinned apps).</summary>
+    public event Action<LaunchItem>? TaskbarUnpinRequested;
+
     /// <summary>"Uninstall" was chosen for an app (opens Windows' Apps settings).</summary>
     public event Action<LaunchItem>? UninstallRequested;
 
@@ -268,7 +274,7 @@ public partial class LauncherWindow : Window
             GreetDate.Text = now.ToString("dddd, d MMMM").ToUpperInvariant();
             PinnedView.Visibility = _vm.Pinned.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             PinGrid.Children.Clear();
-            for (var i = 0; i < _vm.Pinned.Count; i++) PinGrid.Children.Add(MostTile(_vm.Pinned[i]));
+            for (var i = 0; i < _vm.Pinned.Count; i++) PinGrid.Children.Add(PinnedTile(_vm.Pinned[i]));
             MostGrid.Children.Clear(); // MOST USED removed from Start; grid stays empty (still feeds Search's SUGGESTED list)
         }
         else if (searchHome)
@@ -315,6 +321,70 @@ public partial class LauncherWindow : Window
                 child.Background = isSel ? (Brush)FindResource("Shell.RowSel") : Brushes.Transparent;
             }
         }
+        UpdateResultDetail(sel);
+    }
+
+    // The right-hand actions pane of the search split view. It mirrors the right-click menu (OpenItemMenu) for the
+    // selected result: same window events, same predicates. Rebuilt on every selection change; hidden (with its divider)
+    // when there is no result to act on, so Home and empty-result views show nothing extra.
+    private void UpdateResultDetail(LaunchItem? sel)
+    {
+        ResultDetail.Children.Clear();
+        var show = _vm.View == LauncherView.Results && sel is not null;
+        ResultDetail.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        ResultDivider.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        if (!show) return;
+
+        var head = new StackPanel { Margin = new Thickness(0, 0, 0, 12) };
+        head.Children.Add(Circle(sel!, 48, 28, 48));
+        head.Children.Add(new TextBlock
+        {
+            Text = sel!.Name, FontSize = 16, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap,
+            Foreground = (Brush)FindResource("Shell.Text"), Margin = new Thickness(0, 10, 0, 0),
+        });
+        head.Children.Add(new TextBlock { Text = KindLabel(sel.Kind), Style = (Style)FindResource("Label"), Margin = new Thickness(0, 3, 0, 0) });
+        ResultDetail.Children.Add(head);
+
+        // A full-width action button. Dismissing actions close the launcher (like Open); pin/unpin keep it open and
+        // rebuild the pane so the label flips (Pin <-> Unpin) without a round-trip through the whole render.
+        void Action(string label, Action act, bool dismiss = true, bool danger = false)
+        {
+            var text = new TextBlock
+            {
+                Text = label, FontSize = 13, FontWeight = FontWeights.Medium,
+                Foreground = danger ? DangerBrush : (Brush)FindResource("Shell.Text"),
+            };
+            var row = new Border { Style = (Style)FindResource("PowerRow"), Cursor = Cursors.Hand, Child = text };
+            row.MouseLeftButtonUp += (_, e) =>
+            {
+                e.Handled = true;
+                act();
+                if (dismiss) Dismissed?.Invoke();
+                else UpdateResultDetail(_vm.SelectedItem);
+            };
+            ResultDetail.Children.Add(row);
+        }
+
+        Action("Open", () => _vm.Activate(sel));
+        if (sel.Kind is LaunchKind.App or LaunchKind.File)
+            Action("Run as administrator", () => RunAsAdminRequested?.Invoke(sel));
+        if (HasFileLocation(sel))
+            Action("Open file location", () => RevealRequested?.Invoke(sel));
+
+        if (sel.Kind == LaunchKind.App)
+        {
+            ResultDetail.Children.Add(new Border { Height = 1, Background = (Brush)FindResource("Shell.Line"), Margin = new Thickness(10, 6, 10, 6) });
+            if (_vm.IsPinned(sel))
+                Action("Unpin from Start", () => UnpinRequested?.Invoke(sel), dismiss: false);
+            else
+                Action("Pin to Start", () => PinRequested?.Invoke(sel), dismiss: false);
+            if (_vm.IsPinnedToTaskbar(sel))
+                Action("Unpin from taskbar", () => TaskbarUnpinRequested?.Invoke(sel), dismiss: false);
+            else
+                Action("Pin to taskbar", () => TaskbarPinRequested?.Invoke(sel), dismiss: false);
+            ResultDetail.Children.Add(new Border { Height = 1, Background = (Brush)FindResource("Shell.Line"), Margin = new Thickness(10, 6, 10, 6) });
+            Action("Uninstall", () => UninstallRequested?.Invoke(sel), danger: true);
+        }
     }
 
     // ---- item visuals (mockup .app / .best / .ri) ----
@@ -328,7 +398,10 @@ public partial class LauncherWindow : Window
         Child = new Image { Width = icon, Height = icon, Source = LauncherIcons.For(item, px) },
     };
 
-    private Border MostTile(LaunchItem item)
+    // A Start-grid pinned tile. Unlike Interactive(), it tells a click (launch) from a drag (rearrange): the tile captures
+    // the pointer on press and, once it passes the drag threshold, follows the cursor; on release a drag reorders the
+    // Start pins (StartReorderRequested) instead of launching.
+    private Border PinnedTile(LaunchItem item)
     {
         var stack = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center };
         stack.Children.Add(Circle(item, 48, 28, 48));
@@ -338,7 +411,150 @@ public partial class LauncherWindow : Window
             Margin = new Thickness(4, 7, 4, 0), TextTrimming = TextTrimming.CharacterEllipsis,
             HorizontalAlignment = HorizontalAlignment.Center, MaxWidth = 92,
         });
-        return Interactive(new Border { CornerRadius = new CornerRadius(14), Padding = new Thickness(0, 10, 0, 10), Margin = new Thickness(2), Child = stack }, item);
+        var tile = new Border
+        {
+            CornerRadius = new CornerRadius(14), Padding = new Thickness(0, 10, 0, 10), Margin = new Thickness(2),
+            Child = stack, Tag = item, Cursor = Cursors.Hand, Background = Brushes.Transparent,
+            RenderTransformOrigin = new Point(0.5, 0.5),
+        };
+        tile.MouseEnter += (_, _) => _vm.HoverSelect(item);
+        if (item.Kind is LaunchKind.App or LaunchKind.File)
+            tile.MouseRightButtonUp += (s, _) => OpenItemMenu(item, (FrameworkElement)s);
+        tile.MouseLeftButtonDown += OnPinTileDown;
+        tile.MouseMove += OnPinTileMove;
+        tile.MouseLeftButtonUp += OnPinTileUp;
+        return tile;
+    }
+
+    // ---- Start-grid drag to rearrange pins ----
+    private LaunchItem? _pinPressItem;
+    private Border? _pinPressEl;
+    private Point _pinPressPos;
+    private bool _pinDragging;
+    private int _pinReflowTarget = -1; // the cell the resting tiles are currently parted for (-1 = none)
+
+    /// <summary>A Start-grid pinned tile was dragged to a new cell; the int is the target index among the pins.</summary>
+    public event Action<LaunchItem, int>? StartReorderRequested;
+
+    private void OnPinTileDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (sender is not Border { Tag: LaunchItem item } el) return;
+        _pinPressItem = item;
+        _pinPressEl = el;
+        _pinPressPos = e.GetPosition(PinGrid);
+        _pinDragging = false;
+        _pinReflowTarget = -1;
+        el.CaptureMouse();
+    }
+
+    private void OnPinTileMove(object sender, System.Windows.Input.MouseEventArgs e)
+    {
+        if (_pinPressItem is null || _pinPressEl is null || e.LeftButton != System.Windows.Input.MouseButtonState.Pressed) return;
+        var p = e.GetPosition(PinGrid);
+        if (!_pinDragging
+            && Math.Abs(p.X - _pinPressPos.X) < SystemParameters.MinimumHorizontalDragDistance
+            && Math.Abs(p.Y - _pinPressPos.Y) < SystemParameters.MinimumVerticalDragDistance) return;
+        _pinDragging = true;
+        _pinPressEl.RenderTransform = new System.Windows.Media.TranslateTransform(p.X - _pinPressPos.X, p.Y - _pinPressPos.Y);
+        _pinPressEl.Opacity = 0.75;
+        System.Windows.Controls.Panel.SetZIndex(_pinPressEl, 10);
+        ReflowPinGrid(PinDropIndex(p)); // part the resting tiles to open a gap at the cell under the cursor
+    }
+
+    // Slides every resting tile toward the gap the dragged tile would leave, so the grid previews the new order live.
+    // The dragged tile keeps its own cursor-following transform (skipped here). Only recomputes when the target cell
+    // changes, and animates each affected tile to its displaced cell; a wrap across a row edge slides diagonally.
+    private void ReflowPinGrid(int target)
+    {
+        if (_pinPressEl is null) return;
+        var from = PinGrid.Children.IndexOf(_pinPressEl);
+        if (from < 0) return;
+        target = Math.Clamp(target, 0, Math.Max(PinGrid.Children.Count - 1, 0));
+        if (target == _pinReflowTarget) return;
+        _pinReflowTarget = target;
+
+        const int cols = 6;
+        var rows = Math.Max(1, (int)Math.Ceiling(PinGrid.Children.Count / (double)cols));
+        var cellW = PinGrid.ActualWidth / cols;
+        var cellH = PinGrid.ActualHeight / rows;
+        for (var i = 0; i < PinGrid.Children.Count; i++)
+        {
+            if (i == from || PinGrid.Children[i] is not Border tile) continue;
+            // Where tile i sits once the dragged pin moves from -> target: the span between them shifts by one toward the gap.
+            var displaced = i;
+            if (target > from && i > from && i <= target) displaced = i - 1;
+            else if (target < from && i >= target && i < from) displaced = i + 1;
+            AnimateShift(tile, (displaced % cols - i % cols) * cellW, (displaced / cols - i / cols) * cellH);
+        }
+    }
+
+    // Animates a resting tile's offset from its home cell (0,0 = home). Short ease-out so parting feels responsive.
+    private static void AnimateShift(Border tile, double dx, double dy)
+    {
+        if (tile.RenderTransform is not System.Windows.Media.TranslateTransform tt)
+        {
+            tt = new System.Windows.Media.TranslateTransform();
+            tile.RenderTransform = tt;
+        }
+        var ease = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut };
+        var dur = TimeSpan.FromMilliseconds(170);
+        tt.BeginAnimation(System.Windows.Media.TranslateTransform.XProperty, new System.Windows.Media.Animation.DoubleAnimation(dx, dur) { EasingFunction = ease });
+        tt.BeginAnimation(System.Windows.Media.TranslateTransform.YProperty, new System.Windows.Media.Animation.DoubleAnimation(dy, dur) { EasingFunction = ease });
+    }
+
+    // Snaps every resting tile back home and drops the animations, so a rebuild (or a cancelled drag) starts clean.
+    private void ClearPinReflow()
+    {
+        _pinReflowTarget = -1;
+        foreach (var tile in PinGrid.Children.OfType<Border>())
+        {
+            if (ReferenceEquals(tile, _pinPressEl)) continue;
+            if (tile.RenderTransform is System.Windows.Media.TranslateTransform tt)
+            {
+                tt.BeginAnimation(System.Windows.Media.TranslateTransform.XProperty, null);
+                tt.BeginAnimation(System.Windows.Media.TranslateTransform.YProperty, null);
+            }
+            tile.RenderTransform = null;
+        }
+    }
+
+    private void OnPinTileUp(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        var dragging = _pinDragging;
+        var item = _pinPressItem;
+        var el = _pinPressEl;
+        _pinPressItem = null;
+        _pinPressEl = null;
+        _pinDragging = false;
+        if (el is not null)
+        {
+            el.ReleaseMouseCapture();
+            el.RenderTransform = null;
+            el.Opacity = 1;
+            System.Windows.Controls.Panel.SetZIndex(el, 0);
+        }
+        ClearPinReflow(); // the reorder rebuilds the grid fresh; snap the parted tiles home first so there is no flash
+        if (dragging && item is not null)
+        {
+            StartReorderRequested?.Invoke(item, PinDropIndex(e.GetPosition(PinGrid)));
+            return; // a drag rearranges; it is not a launch
+        }
+        if (item is not null) _vm.Activate(item);
+    }
+
+    // Which pin slot a drop landed on: the UniformGrid is 6 columns, laid out row-major, so the cell under the cursor is
+    // row*6 + col, clamped into the current pin count.
+    private int PinDropIndex(Point p)
+    {
+        var count = _vm.Pinned.Count;
+        if (count == 0) return 0;
+        const int cols = 6;
+        var rows = Math.Max(1, (int)Math.Ceiling(count / (double)cols));
+        var cellW = PinGrid.ActualWidth / cols;
+        var cellH = PinGrid.ActualHeight / rows;
+        var col = cellW > 0 ? Math.Clamp((int)(p.X / cellW), 0, cols - 1) : 0;
+        var row = cellH > 0 ? Math.Clamp((int)(p.Y / cellH), 0, rows - 1) : 0;
+        return Math.Clamp(row * cols + col, 0, count - 1);
     }
 
     private Border BestCard(LaunchItem item)
@@ -406,7 +622,9 @@ public partial class LauncherWindow : Window
     // A right-click menu styled like the launcher's own popups (glass panel, rounded rows, Nothing red for Uninstall) —
     // not WPF's system ContextMenu, which ignores the shell theme. A Popup child of this window keeps the launcher
     // activated, so _menuOpen only needs to hold the dismiss-on-deactivate guard while the menu is up.
-    private static readonly Brush DangerBrush = new SolidColorBrush(Color.FromRgb(0xFF, 0x6B, 0x72)); // readable red on glass
+    // Themed destructive red (re-read per menu so it recolours): soft on dark glass, deeper on light so it stays readable.
+    private static Brush DangerBrush =>
+        Application.Current?.TryFindResource("Shell.Danger") as Brush ?? new SolidColorBrush(Color.FromRgb(0xC8, 0x10, 0x2E));
 
     private void OpenItemMenu(LaunchItem item, FrameworkElement anchor)
     {
@@ -461,6 +679,10 @@ public partial class LauncherWindow : Window
                 Row("Unpin from Start", () => UnpinRequested?.Invoke(item), dismiss: false);
             else
                 Row("Pin to Start", () => PinRequested?.Invoke(item), dismiss: false);
+            if (_vm.IsPinnedToTaskbar(item))
+                Row("Unpin from taskbar", () => TaskbarUnpinRequested?.Invoke(item), dismiss: false);
+            else
+                Row("Pin to taskbar", () => TaskbarPinRequested?.Invoke(item), dismiss: false);
             Separator();
             Row("Uninstall", () => UninstallRequested?.Invoke(item), danger: true);
         }

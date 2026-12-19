@@ -83,6 +83,7 @@ public sealed class BatteryWidget : IDesktopWidget
     private FrameworkElement Page(BatteryDevice d)
     {
         var big = _size == new WidgetSize(2, 2);
+        var small = _size == new WidgetSize(1, 1); // the 1x1 face is the ring and the device icon only — no % number (user 2026-12-14)
         var ringSize = big ? 220.0 : 100.0;
         var iconSize = big ? 60.0 : 32.0;
         var low = d.Percent is < 20;
@@ -97,7 +98,8 @@ public sealed class BatteryWidget : IDesktopWidget
         var icon = TileChrome.Icon(d.Icon, iconSize, accent);
         icon.HorizontalAlignment = HorizontalAlignment.Center;
         center.Children.Add(icon);
-        if (d.Percent is { } level)
+        // The 1x1 face stays number-free (ring + icon only): the ring colour already carries charge/low/charging, so no % and no bolt.
+        if (!small && d.Percent is { } level)
         {
             var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, big ? 8 : 3, 0, 0) };
             if (d.Charging)
@@ -109,7 +111,7 @@ public sealed class BatteryWidget : IDesktopWidget
             });
             center.Children.Add(row);
         }
-        else if (d.Charging)
+        else if (!small && d.Charging)
             center.Children.Add(new TextBlock { Text = "⚡", FontSize = big ? 22 : 13, Foreground = accent, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, big ? 6 : 2, 0, 0) });
         ring.Children.Add(center);
         if (_size != new WidgetSize(2, 1))

@@ -99,8 +99,110 @@ public partial class DockWindow : Window
         OverflowClicked?.Invoke();
     }
 
+    // --- Drag to rearrange dock items ---
+    // The press is captured on mouse-down so move events keep flowing; once the pointer passes the drag threshold the
+    // pressed slot follows the cursor horizontally. On release a drag commits a new position (ItemReordered) instead of
+    // launching, and the controller rebuilds the dock (which clears the transient transform).
+    private DockItemViewModel? _pressItem;
+    private FrameworkElement? _pressEl;
+    private double _pressStartX;
+    private bool _dragging;
+    private int _dockReflowTarget = -1; // the slot the resting items are currently parted for (-1 = none)
+
+    /// <summary>A dock item was dragged to a new slot; the int is the target index among the visible items. Only a
+    /// pinned item actually moves (the controller ignores a drag of a running-only item).</summary>
+    public event Action<DockItemViewModel, int>? ItemReordered;
+
+    private void OnItemLeftDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (sender is not FrameworkElement { DataContext: DockItemViewModel item } el) return;
+        _pressItem = item;
+        _pressEl = el;
+        _pressStartX = e.GetPosition(ItemsHost).X;
+        _dragging = false;
+        _dockReflowTarget = -1;
+        el.CaptureMouse();
+    }
+
+    private void OnItemMove(object sender, System.Windows.Input.MouseEventArgs e)
+    {
+        if (_pressItem is null || _pressEl is null || e.LeftButton != System.Windows.Input.MouseButtonState.Pressed) return;
+        var x = e.GetPosition(ItemsHost).X;
+        if (!_dragging && Math.Abs(x - _pressStartX) < SystemParameters.MinimumHorizontalDragDistance) return;
+        _dragging = true;
+        _pressEl.RenderTransform = new System.Windows.Media.TranslateTransform(x - _pressStartX, 0);
+        _pressEl.Opacity = 0.75;
+        ReflowDock((int)(x / SlotWidth)); // part the resting items to open a gap at the slot under the cursor
+    }
+
+    // Slides the resting dock items toward the gap the dragged item would leave, previewing the new order. The dock is a
+    // single row, so the shift is purely horizontal by whole slots; only recomputes when the target slot changes.
+    private void ReflowDock(int target)
+    {
+        if (_pressItem is null) return;
+        var from = ItemsHost.Items.IndexOf(_pressItem);
+        if (from < 0) return;
+        var count = ItemsHost.Items.Count;
+        target = Math.Clamp(target, 0, Math.Max(count - 1, 0));
+        if (target == _dockReflowTarget) return;
+        _dockReflowTarget = target;
+        for (var i = 0; i < count; i++)
+        {
+            if (i == from || ItemsHost.ItemContainerGenerator.ContainerFromIndex(i) is not FrameworkElement c) continue;
+            var displaced = i;
+            if (target > from && i > from && i <= target) displaced = i - 1;
+            else if (target < from && i >= target && i < from) displaced = i + 1;
+            AnimateShiftX(c, (displaced - i) * SlotWidth);
+        }
+    }
+
+    // Animates a resting item's horizontal offset from its home slot (0 = home). Short ease-out so parting feels live.
+    private static void AnimateShiftX(FrameworkElement el, double dx)
+    {
+        if (el.RenderTransform is not TranslateTransform tt)
+        {
+            tt = new TranslateTransform();
+            el.RenderTransform = tt;
+        }
+        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+        tt.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(dx, TimeSpan.FromMilliseconds(170)) { EasingFunction = ease });
+    }
+
+    // Snaps every resting item back home and drops the animations, so a rebuild (or a cancelled drag) starts clean.
+    private void ClearDockReflow()
+    {
+        _dockReflowTarget = -1;
+        for (var i = 0; i < ItemsHost.Items.Count; i++)
+        {
+            if (ItemsHost.ItemContainerGenerator.ContainerFromIndex(i) is not FrameworkElement c) continue;
+            if (c.RenderTransform is TranslateTransform tt) tt.BeginAnimation(TranslateTransform.XProperty, null);
+            c.RenderTransform = null;
+        }
+    }
+
     private void OnItemLeftUp(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
+        var wasDragging = _dragging;
+        var dragItem = _pressItem;
+        var dragEl = _pressEl;
+        _pressItem = null;
+        _pressEl = null;
+        _dragging = false;
+        if (dragEl is not null)
+        {
+            dragEl.ReleaseMouseCapture();
+            dragEl.RenderTransform = null;
+            dragEl.Opacity = 1;
+        }
+        ClearDockReflow(); // the reorder rebuilds the dock; snap the parted items home first so there is no flash
+
+        if (wasDragging && dragItem is not null)
+        {
+            var count = _vm.Items.Count;
+            var target = Math.Clamp((int)(e.GetPosition(ItemsHost).X / SlotWidth), 0, Math.Max(count - 1, 0));
+            ItemReordered?.Invoke(dragItem, target); // a drag rearranges; it is not a launch
+            return;
+        }
         if (sender is FrameworkElement { DataContext: DockItemViewModel item } el) ItemClicked?.Invoke(item, el);
     }
 

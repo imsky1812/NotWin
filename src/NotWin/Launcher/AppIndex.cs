@@ -63,6 +63,17 @@ public sealed class AppIndex
         Log.Info($"unpinned from Start (now {list.Count})"); // never the id (privacy)
     }
 
+    /// <summary>Moves a Start pin to a new position (drag-rearrange) and persists. <paramref name="targetIndex"/> is the
+    /// destination slot in the grid; removing the dragged pin first shifts later pins left, so a rightward move inserts
+    /// one slot earlier. No-op when the id is not pinned or the position does not change.</summary>
+    public void MovePin(string id, int targetIndex)
+    {
+        var list = StartPins.Move(_pinnedIds, id, targetIndex);
+        _pins.Save(list);
+        _pinnedIds = list;
+        Log.Info($"reordered a Start pin (now {list.Count})"); // never the id (privacy)
+    }
+
     /// <summary>Enumerated apps and the user's own added programs, deduped by id.</summary>
     public IReadOnlyList<LaunchItem> Apps => Merge(_snap.Apps, _customApps);
 

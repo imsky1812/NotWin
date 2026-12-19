@@ -13,7 +13,7 @@ internal static class FontCheck
         ("Font.Mono", "Space Mono"),
         ("Font.Geist", "Geist"), // bundled, no longer used (Nothing design pass)
         ("Font.GeistMono", "Geist Mono"),
-        ("Font.Serif", "DM Serif Display"),
+        ("Font.Serif", "Instrument Serif"),
         ("Font.Dot", "DotGothic16"),
     ];
 

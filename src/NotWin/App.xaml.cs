@@ -270,6 +270,12 @@ public partial class App : Application
     {
         var index = _index!;
         _launcher = new Launcher.LauncherController(index, new Launcher.FileSearchService());
+        // Launcher right-click "Pin to taskbar" / "Unpin from taskbar" toggles the dock's own pinned-apps list. The
+        // dock (_controller) is built by StartDock() before this runs; the lambdas are only invoked on a menu click, so
+        // the null-conditional is just belt and braces.
+        _launcher.PinToTaskbar = (appId, name, target) => _controller?.PinApp(appId, name, target);
+        _launcher.UnpinFromTaskbar = appId => _controller?.UnpinApp(appId);
+        _launcher.IsPinnedToTaskbar = appId => _controller?.IsAppPinned(appId) ?? false;
         // Notch (spec §6.4): resting time/battery, "Opening ‹name›…" after a launch; hidden in full screen.
         try
         {
@@ -333,9 +339,14 @@ public partial class App : Application
             // Notifications: shown in the notch for 3.6 s (and listed in the panel, Task 12).
             _notifications = new Notifications.NotificationService();
             var notchIcons = new Dock.AppIconCache();
-            _notifications.Added += item => _notch?.Notify(
-                new Core.Notch.NotchNotification(item.AppId, item.AppName, item.Text),
-                string.IsNullOrEmpty(item.AppId) ? null : notchIcons.Get(item.AppId, 40));
+            _notifications.Added += item =>
+            {
+                // The "notifs" toggle: when on, redact the body in the notch (the app name / icon still shows). The panel
+                // list is unaffected — privacy is only about the glanceable notch peek.
+                var n = new Core.Notch.NotchNotification(item.AppId, item.AppName, item.Text);
+                if (_controller?.Settings.NotificationPrivacy == true) n = n.Redacted();
+                _notch?.Notify(n, string.IsNullOrEmpty(item.AppId) ? null : notchIcons.Get(item.AppId, 40));
+            };
             _ = _notifications.StartAsync();
             var notifications = _notifications;
             _timer.Finished += () =>
@@ -486,7 +497,9 @@ public partial class App : Application
             case Core.Widgets.WidgetKind.Clock: return new Widgets.ClockWidget();
             case Core.Widgets.WidgetKind.Toggle:
             {
-                return new Widgets.ToggleWidget(id => Widgets.ToggleBackends.For(id, _awake, BuildDarkWallpaper()), uri => Native.ShellLinkNative.Open(uri));
+                return new Widgets.ToggleWidget(id => Widgets.ToggleBackends.For(id, _awake, BuildDarkWallpaper(),
+                    (() => dock.Settings.NotificationPrivacy, on => dock.UpdateSettings(s => s with { NotificationPrivacy = on }))),
+                    uri => Native.ShellLinkNative.Open(uri));
             }
             case Core.Widgets.WidgetKind.AnalogClock: return new Widgets.AnalogClockWidget(() => DateTime.Now);
             case Core.Widgets.WidgetKind.WorldClock: return new Widgets.WorldClockWidget(() => DateTime.UtcNow);
@@ -502,6 +515,7 @@ public partial class App : Application
             case Core.Widgets.WidgetKind.Calendar: return new Widgets.CalendarWidget(_calendar, () => _widgets?.Editing == true);
             case Core.Widgets.WidgetKind.Agenda: return new Widgets.AgendaWidget(_calendar);
             case Core.Widgets.WidgetKind.Glance: return new Widgets.GlanceWidget(() => DateTime.Now, _weather, _calendar);
+            case Core.Widgets.WidgetKind.Life: return new Widgets.LifeInDotsWidget(() => DateTime.Now);
             case Core.Widgets.WidgetKind.Notes: return new Widgets.NotesWidget(_notes ??= new Notch.Dashboard.SharedNotes(new NotesStore(DataDir)));
             case Core.Widgets.WidgetKind.Alarm: return _alarms is null ? null : new Alarms.AlarmWidget(_alarms);
             case Core.Widgets.WidgetKind.TicTacToe:

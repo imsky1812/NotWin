@@ -14,7 +14,8 @@ public sealed record LauncherSources(
     Func<IReadOnlyDictionary<string, LaunchUsage>> Usage,
     Func<string, CancellationToken, Task<IReadOnlyList<LaunchItem>>> FileSearch,
     Func<IReadOnlyList<LaunchItem>> Pinned,
-    Func<string, bool> IsPinned);
+    Func<string, bool> IsPinned,
+    Func<string, bool> IsPinnedToTaskbar = null!);
 
 /// <summary>
 /// The launcher's state. Apps and settings rank synchronously on every keystroke; file rows arrive later
@@ -75,6 +76,10 @@ public sealed class LauncherViewModel : INotifyPropertyChanged
 
     /// <summary>True when the item is pinned to Start (drives the right-click menu's Pin/Unpin label).</summary>
     public bool IsPinned(LaunchItem item) => _src.IsPinned(item.Id);
+
+    /// <summary>True when the item is pinned to the taskbar/dock (drives the menu's taskbar Pin/Unpin label). The
+    /// source is wired to the dock's pin list; null (unwired, e.g. in tests) reads as not pinned.</summary>
+    public bool IsPinnedToTaskbar(LaunchItem item) => _src.IsPinnedToTaskbar?.Invoke(item.Id) ?? false;
 
     /// <summary>Re-reads the pinned apps after a pin/unpin so the Start grid updates without reopening the launcher.</summary>
     public void RefreshPinned() => Pinned = _src.Pinned();

@@ -74,19 +74,19 @@ public static class ConflictGate
             panel.Children.Add(new TextBlock
             {
                 Text = "NOTWIN", FontFamily = (FontFamily)res["Font.Mono"], FontWeight = FontWeights.Medium, FontSize = 11,
-                Foreground = (Brush)res["Brush.Dim"], Margin = new Thickness(0, 0, 0, 10),
+                Foreground = (Brush)res["Shell.Dim"], Margin = new Thickness(0, 0, 0, 10),
             });
             panel.Children.Add(new TextBlock
             {
                 Text = message, TextWrapping = TextWrapping.Wrap, MaxWidth = 340,
-                FontFamily = (FontFamily)res["Font.Grotesk"], FontSize = 14, Foreground = (Brush)res["Brush.Text"],
+                FontFamily = (FontFamily)res["Font.Grotesk"], FontSize = 14, Foreground = (Brush)res["Shell.Text"],
             });
             panel.Children.Add(buttons);
             Content = new Border
             {
                 CornerRadius = new CornerRadius(20), Padding = new Thickness(22),
-                Background = (Brush)res["Brush.Card"],
-                BorderBrush = (Brush)res["Brush.Line"], BorderThickness = new Thickness(1),
+                Background = (Brush)res["Shell.Glass"],
+                BorderBrush = (Brush)res["Shell.Line"], BorderThickness = new Thickness(1),
                 Child = panel,
             };
             KeyDown += (_, e) => { if (e.Key == Key.Escape) Close(); };
@@ -99,8 +99,8 @@ public static class ConflictGate
             {
                 Content = label, Padding = new Thickness(14, 7, 14, 7), Margin = new Thickness(8, 0, 0, 0),
                 FontFamily = (FontFamily)res["Font.Grotesk"], FontSize = 13,
-                Foreground = (Brush)res[primary ? "Brush.Ink" : "Brush.Text"],
-                Background = (Brush)res[primary ? "Brush.Text" : "Brush.Hover"],
+                Foreground = (Brush)res[primary ? "Shell.Ink" : "Shell.Text"],
+                Background = (Brush)res[primary ? "Shell.Text" : "Shell.Hover"],
                 BorderThickness = new Thickness(0), Cursor = Cursors.Hand,
             };
             var bd = new FrameworkElementFactory(typeof(Border));

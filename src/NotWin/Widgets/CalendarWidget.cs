@@ -21,7 +21,7 @@ namespace NotWin.Widgets;
 /// </summary>
 public sealed class CalendarWidget : IDesktopWidget
 {
-    private static readonly Brush YearBrush = TileChrome.Frozen(0x66, 0x66, 0x66);
+    private static Brush YearBrush => WidgetTheme.Dim; // follows the theme (was a fixed #666 that stayed dark in light mode)
     private static Brush Muted => WidgetTheme.Unlit; // days outside the month (Plan 13 follow-up: follows the theme)
     private const string Hint = "CONNECT GOOGLE CALENDAR IN SETTINGS";
     private readonly DispatcherTimer _midnight = new();
@@ -43,8 +43,9 @@ public sealed class CalendarWidget : IDesktopWidget
 
     public WidgetKind Kind => WidgetKind.Calendar;
 
+    // The month header's display serif (user 2026-12-13: Instrument Serif, the shared big-heading face). Falls back to Segoe UI.
     private static FontFamily Serif =>
-        Application.Current?.TryFindResource("Font.Grotesk") as FontFamily ?? new FontFamily("Segoe UI");
+        Application.Current?.TryFindResource("Font.Serif") as FontFamily ?? new FontFamily("Segoe UI");
 
     public FrameworkElement Build(WidgetSize size)
     {

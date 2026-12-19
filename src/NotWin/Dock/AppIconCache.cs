@@ -44,10 +44,17 @@ public sealed class AppIconCache
     /// Icon for an exe/file path or a packaged-app AUMID (resolved through shell:AppsFolder), at
     /// <paramref name="sizePx"/> device pixels. Never null: a neutral placeholder is returned when the shell has no icon.
     /// </summary>
-    public ImageSource Get(string exePathOrAumid, int sizePx) => Get(exePathOrAumid, null, sizePx);
+    public ImageSource Get(string exePathOrAumid, int sizePx) => TryGet(exePathOrAumid, null, sizePx) ?? Placeholder(sizePx);
 
     /// <summary>As <see cref="Get(string,int)"/>, trying <paramref name="fallbackPath"/> if the first key has no icon.</summary>
-    public ImageSource Get(string exePathOrAumid, string? fallbackPath, int sizePx)
+    public ImageSource Get(string exePathOrAumid, string? fallbackPath, int sizePx) => TryGet(exePathOrAumid, fallbackPath, sizePx) ?? Placeholder(sizePx);
+
+    /// <summary>As <see cref="Get(string,int)"/> but returns null (not the grey placeholder) when the shell has no icon,
+    /// so the caller can draw its own kind-aware fallback (a folder / file / app glyph).</summary>
+    public ImageSource? TryGet(string exePathOrAumid, int sizePx) => TryGet(exePathOrAumid, null, sizePx);
+
+    /// <summary>As <see cref="TryGet(string,int)"/>, trying <paramref name="fallbackPath"/> if the first key has no icon.</summary>
+    public ImageSource? TryGet(string exePathOrAumid, string? fallbackPath, int sizePx)
     {
         var key = $"{sizePx}|{exePathOrAumid.ToLowerInvariant()}";
         if (_map.TryGetValue(key, out var node))
@@ -58,14 +65,14 @@ public sealed class AppIconCache
         }
 
         var now = _nowMs();
-        if (_negative.TryGetValue(key, out var failedAt) && now - failedAt <= NegativeTtlMs) return Placeholder(sizePx);
+        if (_negative.TryGetValue(key, out var failedAt) && now - failedAt <= NegativeTtlMs) return null;
 
         var image = _load(exePathOrAumid, sizePx)
                     ?? (fallbackPath is { Length: > 0 } ? _load(fallbackPath, sizePx) : null);
         if (image is null)
         {
             RememberFailure(key, now);
-            return Placeholder(sizePx);
+            return null;
         }
         _negative.Remove(key);
         _map[key] = _lru.AddFirst((key, image));

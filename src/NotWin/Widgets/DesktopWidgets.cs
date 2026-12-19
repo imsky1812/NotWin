@@ -33,7 +33,8 @@ public sealed class DesktopWidgets : IDisposable
     private double _scale = 0.65;
     private bool _started, _disposed;
     private int _failedRebuilds;
-    private WidgetHost? _backdrop;
+    private WidgetHost? _backdrop;    // dot-grid + tint, below the widgets
+    private WidgetHost? _pillOverlay; // the edit pill (hint + Done + Add), raised above the widgets
     private Dock.DockPopup? _popup;
     private (string Id, PointI Cursor, RectI Start, EditChrome Chrome)? _drag;
     private readonly WidgetSlide _settle = new();
@@ -287,6 +288,8 @@ public sealed class DesktopWidgets : IDisposable
         ClosePicker();
         _backdrop?.Dispose();
         _backdrop = null;
+        _pillOverlay?.Dispose();
+        _pillOverlay = null;
         Log.Info("widget edit mode off");
         Rebuild();
         Safe(() => EditingChanged?.Invoke(false));
@@ -302,12 +305,19 @@ public sealed class DesktopWidgets : IDisposable
     {
         var host = DesktopAttach.FindHost();
         if (host == 0) return;
+        _backdrop?.Dispose();
+        _pillOverlay?.Dispose();
         var dpi = _px / _scale;
-        var content = EditBackdrop.Build((_monitor.Right - _monitor.Left) / dpi, (_monitor.Bottom - _monitor.Top) / dpi,
-            new Point(OriginX * _scale, OriginY * _scale), _scale, EndEdit, ShowPicker);
-        _backdrop = new WidgetHost(content);
+        var widthDip = (_monitor.Right - _monitor.Left) / dpi;
+        var heightDip = (_monitor.Bottom - _monitor.Top) / dpi;
+        // Bottom layer: the dot grid + tint, under the widgets.
+        _backdrop = new WidgetHost(EditBackdrop.Build(widthDip, heightDip, new Point(OriginX * _scale, OriginY * _scale), _scale));
         _backdrop.Attach(host, _monitor);
         foreach (var slot in _slots.Values) slot.Host.Raise(); // the widgets above the backdrop
+        // Top layer: the edit pill, raised above the widgets so no widget ever covers it (user 2026-12-13).
+        _pillOverlay = new WidgetHost(EditBackdrop.Overlay(widthDip, heightDip, EndEdit, ShowPicker));
+        _pillOverlay.Attach(host, _monitor);
+        _pillOverlay.Raise();
     }
 
     // ＋ Add: the picker under the button; a pick places the widget in the first free spot (a new folder gets a
@@ -401,6 +411,7 @@ public sealed class DesktopWidgets : IDisposable
         _settle.Finish();
         _drag = (id, cursor, ScreenRect(_layout.Widgets[i]), chrome);
         slot.Host.Raise();
+        _pillOverlay?.Raise(); // the dragged widget rose above the overlay; put the pill back on top
         chrome.Grab.CaptureMouse();
     }
 
@@ -530,6 +541,7 @@ public sealed class DesktopWidgets : IDisposable
         _popup?.CloseIfOpen();
         ClosePicker();
         _backdrop?.Dispose();
+        _pillOverlay?.Dispose();
         SystemEvents.DisplaySettingsChanged -= OnDisplayChanged;
         WidgetTheme.Changed -= OnThemeChanged;
         foreach (var slot in _slots.Values) DisposeSlot(slot);
