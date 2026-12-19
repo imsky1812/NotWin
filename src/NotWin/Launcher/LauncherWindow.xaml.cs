@@ -321,6 +321,70 @@ public partial class LauncherWindow : Window
                 child.Background = isSel ? (Brush)FindResource("Shell.RowSel") : Brushes.Transparent;
             }
         }
+        UpdateResultDetail(sel);
+    }
+
+    // The right-hand actions pane of the search split view. It mirrors the right-click menu (OpenItemMenu) for the
+    // selected result: same window events, same predicates. Rebuilt on every selection change; hidden (with its divider)
+    // when there is no result to act on, so Home and empty-result views show nothing extra.
+    private void UpdateResultDetail(LaunchItem? sel)
+    {
+        ResultDetail.Children.Clear();
+        var show = _vm.View == LauncherView.Results && sel is not null;
+        ResultDetail.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        ResultDivider.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        if (!show) return;
+
+        var head = new StackPanel { Margin = new Thickness(0, 0, 0, 12) };
+        head.Children.Add(Circle(sel!, 48, 28, 48));
+        head.Children.Add(new TextBlock
+        {
+            Text = sel!.Name, FontSize = 16, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap,
+            Foreground = (Brush)FindResource("Shell.Text"), Margin = new Thickness(0, 10, 0, 0),
+        });
+        head.Children.Add(new TextBlock { Text = KindLabel(sel.Kind), Style = (Style)FindResource("Label"), Margin = new Thickness(0, 3, 0, 0) });
+        ResultDetail.Children.Add(head);
+
+        // A full-width action button. Dismissing actions close the launcher (like Open); pin/unpin keep it open and
+        // rebuild the pane so the label flips (Pin <-> Unpin) without a round-trip through the whole render.
+        void Action(string label, Action act, bool dismiss = true, bool danger = false)
+        {
+            var text = new TextBlock
+            {
+                Text = label, FontSize = 13, FontWeight = FontWeights.Medium,
+                Foreground = danger ? DangerBrush : (Brush)FindResource("Shell.Text"),
+            };
+            var row = new Border { Style = (Style)FindResource("PowerRow"), Cursor = Cursors.Hand, Child = text };
+            row.MouseLeftButtonUp += (_, e) =>
+            {
+                e.Handled = true;
+                act();
+                if (dismiss) Dismissed?.Invoke();
+                else UpdateResultDetail(_vm.SelectedItem);
+            };
+            ResultDetail.Children.Add(row);
+        }
+
+        Action("Open", () => _vm.Activate(sel));
+        if (sel.Kind is LaunchKind.App or LaunchKind.File)
+            Action("Run as administrator", () => RunAsAdminRequested?.Invoke(sel));
+        if (HasFileLocation(sel))
+            Action("Open file location", () => RevealRequested?.Invoke(sel));
+
+        if (sel.Kind == LaunchKind.App)
+        {
+            ResultDetail.Children.Add(new Border { Height = 1, Background = (Brush)FindResource("Shell.Line"), Margin = new Thickness(10, 6, 10, 6) });
+            if (_vm.IsPinned(sel))
+                Action("Unpin from Start", () => UnpinRequested?.Invoke(sel), dismiss: false);
+            else
+                Action("Pin to Start", () => PinRequested?.Invoke(sel), dismiss: false);
+            if (_vm.IsPinnedToTaskbar(sel))
+                Action("Unpin from taskbar", () => TaskbarUnpinRequested?.Invoke(sel), dismiss: false);
+            else
+                Action("Pin to taskbar", () => TaskbarPinRequested?.Invoke(sel), dismiss: false);
+            ResultDetail.Children.Add(new Border { Height = 1, Background = (Brush)FindResource("Shell.Line"), Margin = new Thickness(10, 6, 10, 6) });
+            Action("Uninstall", () => UninstallRequested?.Invoke(sel), danger: true);
+        }
     }
 
     // ---- item visuals (mockup .app / .best / .ri) ----
