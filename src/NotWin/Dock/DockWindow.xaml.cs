@@ -127,6 +127,7 @@ public partial class DockWindow : Window
     private void OnItemMove(object sender, System.Windows.Input.MouseEventArgs e)
     {
         if (_pressItem is null || _pressEl is null || e.LeftButton != System.Windows.Input.MouseButtonState.Pressed) return;
+        if (!_pressItem.Item.Pinned) return; // only pinned apps have a saved order; a running-only icon just launches on click
         var x = e.GetPosition(ItemsHost).X;
         if (!_dragging && Math.Abs(x - _pressStartX) < SystemParameters.MinimumHorizontalDragDistance) return;
         _dragging = true;
