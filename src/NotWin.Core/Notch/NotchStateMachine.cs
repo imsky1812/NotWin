@@ -34,12 +34,24 @@ public sealed class NotchStateMachine
     private bool _fullscreen;
     private bool _open;
     private bool _suppressed;
+    private bool _autoHidden;
+    private bool _revealed;
 
     /// <summary>
     /// A screen tool is capturing or open (Draw, Snip, Grab text, Color): the notch hides so it is neither over the
     /// tool nor in its picture. Transients keep their clocks (unlike full screen), so a notification still due returns.
     /// </summary>
     public void SetSuppressed(bool suppressed) => _suppressed = suppressed;
+
+    /// <summary>
+    /// The "hide notch" setting (user 2026-12-19): the resting pill — and the persistent music / timer pills — are
+    /// hidden until <see cref="SetRevealed"/> brings them back. Transient cards (notification, power, "Opening…") still
+    /// show, so alerts are never missed; a full-screen app or a screen tool still overrides everything.
+    /// </summary>
+    public void SetAutoHidden(bool autoHidden) => _autoHidden = autoHidden;
+
+    /// <summary>Temporarily shows the notch while auto-hidden (the pointer dwelled on the top edge).</summary>
+    public void SetRevealed(bool revealed) => _revealed = revealed;
 
     public NotchNotification? CurrentNotification { get; private set; }
     public string? OpeningName { get; private set; }
@@ -95,6 +107,8 @@ public sealed class NotchStateMachine
         if (now < _notificationUntil) return NotchState.Notification;
         if (now < _powerUntil) return NotchState.Power;
         if (now < _openingUntil) return NotchState.Opening;
+        // Auto-hide: past the transient cards (which still pop above), the persistent pill is hidden until revealed.
+        if (_autoHidden && !_revealed) return NotchState.Hidden;
         if (_timer) return NotchState.Timer;
         if (_music) return NotchState.Music;
         return NotchState.Resting;

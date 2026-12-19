@@ -39,6 +39,10 @@ public sealed class DashboardView : IDisposable
     private readonly TextBlock _editLabel;
     private readonly FrameworkElement _editIcon;
     private readonly StackPanel _edit;
+    private readonly TextBlock _hideLabel;
+    private readonly Path _hideGlyph;
+    private readonly StackPanel _hide;
+    private bool _autoHide;
     private DashboardLayout _layout = DashboardLayout.Default;
     private int _page;
     private bool _editing, _open;
@@ -60,10 +64,23 @@ public sealed class DashboardView : IDisposable
         };
         _edit.MouseLeftButtonUp += (_, e) => { e.Handled = true; EditToggled?.Invoke(); };
 
+        // "Hide notch" toggle (user 2026-12-19): a caret + label beside Edit. Caret up = HIDE (turn auto-hide on),
+        // caret down = SHOW (back to always-on). The controller owns the state; SetAutoHide keeps the look in step.
+        _hideGlyph = new Path { StrokeThickness = 1.6, Stroke = DashChrome.Dim, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center };
+        _hideLabel = new TextBlock { FontFamily = DashChrome.Mono, FontSize = 11, Foreground = DashChrome.Dim, VerticalAlignment = VerticalAlignment.Center };
+        _hide = new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Background = Brushes.Transparent, Cursor = Cursors.Hand,
+            Margin = new Thickness(16, 0, 0, 0), Children = { _hideGlyph, _hideLabel },
+        };
+        _hide.MouseLeftButtonUp += (_, e) => { e.Handled = true; HideToggled?.Invoke(); };
+        SetAutoHide(false);
+
         var footer = new DockPanel { Margin = new Thickness(4, 10, 4, 0), Height = FooterHeight - 10, LastChildFill = false };
         DockPanel.SetDock(_dots, System.Windows.Controls.Dock.Right);
         footer.Children.Add(_dots);
         footer.Children.Add(_edit);
+        footer.Children.Add(_hide);
 
         // Pages: a two-finger sideways swipe (Swipe), the dots. The vertical wheel no longer pages (user 2026-11-19).
         _viewport.Children.Add(_grid);
@@ -88,6 +105,17 @@ public sealed class DashboardView : IDisposable
 
     public event Action<int>? PageRequested;
     public event Action? EditToggled;
+
+    /// <summary>The "hide notch" button was clicked (toggles auto-hide).</summary>
+    public event Action? HideToggled;
+
+    /// <summary>Reflects the current auto-hide setting on the footer button: caret up + HIDE when off, caret down + SHOW when on.</summary>
+    public void SetAutoHide(bool on)
+    {
+        _autoHide = on;
+        _hideGlyph.Data = Geometry.Parse(on ? "M 0 0 L 5 5 L 10 0" : "M 0 5 L 5 0 L 10 5");
+        _hideLabel.Text = on ? "SHOW" : "HIDE";
+    }
 
     /// <summary>Edit mode: tile <c>a</c> was dropped on tile <c>b</c>.</summary>
     public event Action<int, int>? SwapRequested;

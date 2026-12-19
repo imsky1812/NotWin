@@ -26,8 +26,13 @@ public sealed class NotchController : IDisposable, IDashboardHost
     private NotchState _last = (NotchState)(-1);
     private bool? _plugged; // null until the first reading: the start-up value is not a plug event
     private readonly NotchHover _hover = new();
+    private readonly NotchReveal _reveal = new();
     private readonly Stopwatch _clock = Stopwatch.StartNew();
     private readonly DispatcherTimer _hoverTimer;
+    private readonly DispatcherTimer _revealTimer;
+    private bool _autoHide;        // the "hide notch" setting
+    private PointI _lastMouse;     // last cursor position from the global feed (for the still-held reveal dwell)
+    private bool _haveMouse;
     private readonly DashboardView _dash;
     private readonly MouseEdgeHook? _mouse;
     private readonly Func<ShellSettings>? _getSettings;
@@ -50,9 +55,12 @@ public sealed class NotchController : IDisposable, IDashboardHost
         _transient.Tick += (_, _) => { _transient.Stop(); Render(); };
         _hoverTimer = new DispatcherTimer(DispatcherPriority.Input);
         _hoverTimer.Tick += (_, _) => { _hoverTimer.Stop(); PumpHover(); };
+        _revealTimer = new DispatcherTimer(DispatcherPriority.Input);
+        _revealTimer.Tick += (_, _) => { _revealTimer.Stop(); PumpReveal(); };
         _dash = new DashboardView(k => TileFactory?.Invoke(k) ?? new PlaceholderTile(k));
         _dash.PageRequested += p => { _page = p; ShowDashboard(); };
         _dash.EditToggled += ToggleEdit;
+        _dash.HideToggled += ToggleAutoHide;
         _dash.SizeChipClicked += i => UpdateLayout(l => l.CycleSize(_page, i));
         _dash.RemoveClicked += i => UpdateLayout(l => l.Remove(_page, i));
         _dash.AddClicked += () => UpdateLayout(l => l.AddBack(_page));
@@ -80,6 +88,9 @@ public sealed class NotchController : IDisposable, IDashboardHost
         _window.Initialize();
         UpdateClockAndBattery();
         _plugged = _tray.HasBattery ? _tray.PluggedIn : null;
+        _autoHide = _getSettings?.Invoke().NotchAutoHide ?? false;
+        _reveal.SetEnabled(_autoHide);
+        _machine.SetAutoHidden(_autoHide);
         Render();
     }
 
@@ -272,10 +283,63 @@ public sealed class NotchController : IDisposable, IDashboardHost
 
     private void OnMoved(PointI p)
     {
-        if (_last == NotchState.Hidden) return;
+        _lastMouse = p;
+        _haveMouse = true;
+        if (_autoHide)
+        {
+            _reveal.Pointer(InRevealZone(p));
+            PumpReveal();
+        }
+        // When truly hidden (auto-hide and not revealed) the dashboard-hover path is skipped; the reveal above owns it.
+        if (_last == NotchState.Hidden && !_reveal.Revealed) return;
         _hover.Pointer(_window.OverPill(p), _window.OverOpenArea(p), _clock.Elapsed);
         PumpHover();
     }
+
+    // The pointer is where the hidden notch would be (its pill footprint, or the open dashboard once revealed).
+    private bool InRevealZone(PointI p) => _window.OverRevealZone(p) || _window.OverOpenArea(p);
+
+    private void PumpReveal()
+    {
+        if (_reveal.Update(_clock.Elapsed))
+        {
+            _machine.SetRevealed(_reveal.Revealed);
+            Render(); // brings the pill down, or hides it again
+            if (_reveal.Revealed && _haveMouse)
+            {
+                // "come down and expand": the pointer is already on the pill, so start the dashboard-open dwell now.
+                _hover.Pointer(_window.OverPill(_lastMouse), _window.OverOpenArea(_lastMouse), _clock.Elapsed);
+                PumpHover();
+            }
+        }
+        _revealTimer.Stop();
+        if (_reveal.NextCheckAt is { } at)
+        {
+            var wait = at - _clock.Elapsed;
+            _revealTimer.Interval = (wait > TimeSpan.Zero ? wait : TimeSpan.Zero) + TimeSpan.FromMilliseconds(5);
+            _revealTimer.Start();
+        }
+    }
+
+    /// <summary>The "hide notch" button on the dashboard: flips auto-hide and saves it.</summary>
+    public void ToggleAutoHide()
+    {
+        _autoHide = !_autoHide;
+        _updateSettings?.Invoke(s => s with { NotchAutoHide = _autoHide });
+        _reveal.SetEnabled(_autoHide);
+        _machine.SetAutoHidden(_autoHide);
+        _machine.SetRevealed(_reveal.Revealed);
+        Log.Info($"notch auto-hide={_autoHide}");
+        if (_autoHide && _hover.IsOpen)
+        {
+            _hover.Close(); // close the dashboard now so the notch visibly animates up and away
+            ApplyOpen();    // applies the closed state -> Render -> Hidden (animated)
+        }
+        else Render();
+        PumpReveal();
+    }
+
+    public bool AutoHide => _autoHide;
 
     private void PumpHover()
     {
@@ -302,20 +366,25 @@ public sealed class NotchController : IDisposable, IDashboardHost
         _dash.SetOpen(open);
         Render();
         OpenChanged?.Invoke(open);
+        _reveal.SetHeld(open || _editing);
+        if (_autoHide) PumpReveal();
     }
 
     private void ToggleEdit()
     {
         _editing = !_editing;
         _hover.Hold("edit", _editing, _clock.Elapsed);
+        _reveal.SetHeld(_hover.IsOpen || _editing);
         ShowDashboard();
         PumpHover();
+        if (_autoHide) PumpReveal();
     }
 
     private void ShowDashboard()
     {
         var layout = Layout;
         _page = Math.Clamp(_page, 0, Math.Max(0, layout.Pages.Count - 1));
+        _dash.SetAutoHide(_autoHide);
         _dash.Show(layout, _page, _editing);
         _window.SetOpenContent(_dash.Root, _dash.Height);
     }
@@ -373,6 +442,7 @@ public sealed class NotchController : IDisposable, IDashboardHost
     {
         _transient.Stop();
         _hoverTimer.Stop();
+        _revealTimer.Stop();
         if (_mouse is not null) _mouse.Moved -= OnMoved;
         if (_timer is not null) _timer.Changed -= OnTimerChanged;
         _dash.Dispose();

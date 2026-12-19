@@ -38,6 +38,12 @@ public sealed record ShellSettings
     /// <summary>The "notifs" toggle: when on, the notch hides notification bodies and shows only which app notified.</summary>
     public bool NotificationPrivacy { get; init; }
 
+    /// <summary>
+    /// "Hide notch" (user 2026-12-19): when on, the notch stays hidden and comes down only while the pointer dwells at
+    /// the top edge; transient notifications still pop. Off (default) keeps the notch always on, its original behaviour.
+    /// </summary>
+    public bool NotchAutoHide { get; init; }
+
     /// <summary>The snake widget's best score.</summary>
     public int SnakeBest { get; init; }
 

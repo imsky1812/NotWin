@@ -164,6 +164,15 @@ public partial class NotchWindow : Window
     /// <summary>The open dashboard's area (physical pixels), also extended to the top edge.</summary>
     public bool OverOpenArea(PointI p) => _shown == NotchState.Open && Inside(p, DashboardWidth, _openHeight);
 
+    /// <summary>
+    /// The top-edge zone that reveals a hidden notch (auto-hide): the resting pill's footprint, so pushing the pointer
+    /// to the top-centre where the notch lives counts even while it is hidden. Uses the resting size so the zone is the
+    /// same whatever state it hid from.
+    /// </summary>
+    public bool OverRevealZone(PointI p) => Inside(p, RestingPillWidth, RestingPillHeight);
+
+    private const double RestingPillWidth = 196, RestingPillHeight = 34;
+
     private bool Inside(PointI p, double w, double h)
     {
         if (_band.Right <= _band.Left) return false;
@@ -315,13 +324,16 @@ public partial class NotchWindow : Window
             EndTyping();
             StopEqualizer();
             StopPower();
+            if (_bigBand) { _shrink.Stop(); _shrink.Start(); } // shrink the window band back after hiding from the open dashboard
             if (!IsVisible) { _shown = state; return; } // already gone
             _shown = state;
-            // Animate out: morph the pill into a circle and push it up off the top edge, then hide the window once the
-            // slide finishes (a re-show before then bumps _hideGen and cancels this).
+            // Animate out: morph the pill into a small circle and push it up off the top edge, then hide the window once
+            // the slide finishes (a re-show before then bumps _hideGen and cancels this).
             var gen = ++_hideGen;
-            Animate(Pill, WidthProperty, _pillH);
-            Pill.CornerRadius = new CornerRadius(_pillH / 2);
+            const double dot = 34; // collapse to a consistent circle whatever it hid from (resting, music, or the open dashboard)
+            Animate(Pill, WidthProperty, dot);
+            Animate(Pill, HeightProperty, dot);
+            Pill.CornerRadius = new CornerRadius(dot / 2);
             AnimateShift(-HideRise);
             Fade(Pill, false);
             var finish = new DispatcherTimer { Interval = Resize.TimeSpan + TimeSpan.FromMilliseconds(40) };

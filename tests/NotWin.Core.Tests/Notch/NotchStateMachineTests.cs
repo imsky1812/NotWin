@@ -13,6 +13,40 @@ public sealed class NotchStateMachineTests
     public void Resting_ByDefault() => Assert.Equal(NotchState.Resting, new NotchStateMachine().StateAt(T0));
 
     [Fact]
+    public void AutoHidden_HidesRestingUntilRevealed()
+    {
+        var m = new NotchStateMachine();
+        m.SetAutoHidden(true);
+        Assert.Equal(NotchState.Hidden, m.StateAt(T0));
+        m.SetRevealed(true);
+        Assert.Equal(NotchState.Resting, m.StateAt(T0));
+        m.SetRevealed(false);
+        Assert.Equal(NotchState.Hidden, m.StateAt(T0));
+    }
+
+    [Fact]
+    public void AutoHidden_AlsoHidesMusicAndTimerPills()
+    {
+        var m = new NotchStateMachine();
+        m.SetAutoHidden(true);
+        m.SetMusicPlaying(true);
+        m.SetTimerRunning(true);
+        Assert.Equal(NotchState.Hidden, m.StateAt(T0));
+        m.SetRevealed(true);
+        Assert.Equal(NotchState.Timer, m.StateAt(T0)); // timer beats music, as when not auto-hidden
+    }
+
+    [Fact]
+    public void AutoHidden_StillPopsNotifications()
+    {
+        var m = new NotchStateMachine();
+        m.SetAutoHidden(true);
+        m.Notify(N1, T0);
+        Assert.Equal(NotchState.Notification, m.StateAt(Ms(3599))); // a notification shows through auto-hide
+        Assert.Equal(NotchState.Hidden, m.StateAt(Ms(3600)));       // then falls back to hidden, not resting
+    }
+
+    [Fact]
     public void Music_OnlyWhilePlaying()
     {
         var m = new NotchStateMachine();
