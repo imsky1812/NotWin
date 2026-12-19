@@ -274,7 +274,7 @@ public partial class LauncherWindow : Window
             GreetDate.Text = now.ToString("dddd, d MMMM").ToUpperInvariant();
             PinnedView.Visibility = _vm.Pinned.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             PinGrid.Children.Clear();
-            for (var i = 0; i < _vm.Pinned.Count; i++) PinGrid.Children.Add(MostTile(_vm.Pinned[i]));
+            for (var i = 0; i < _vm.Pinned.Count; i++) PinGrid.Children.Add(PinnedTile(_vm.Pinned[i]));
             MostGrid.Children.Clear(); // MOST USED removed from Start; grid stays empty (still feeds Search's SUGGESTED list)
         }
         else if (searchHome)
@@ -334,7 +334,10 @@ public partial class LauncherWindow : Window
         Child = new Image { Width = icon, Height = icon, Source = LauncherIcons.For(item, px) },
     };
 
-    private Border MostTile(LaunchItem item)
+    // A Start-grid pinned tile. Unlike Interactive(), it tells a click (launch) from a drag (rearrange): the tile captures
+    // the pointer on press and, once it passes the drag threshold, follows the cursor; on release a drag reorders the
+    // Start pins (StartReorderRequested) instead of launching.
+    private Border PinnedTile(LaunchItem item)
     {
         var stack = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center };
         stack.Children.Add(Circle(item, 48, 28, 48));
@@ -344,7 +347,89 @@ public partial class LauncherWindow : Window
             Margin = new Thickness(4, 7, 4, 0), TextTrimming = TextTrimming.CharacterEllipsis,
             HorizontalAlignment = HorizontalAlignment.Center, MaxWidth = 92,
         });
-        return Interactive(new Border { CornerRadius = new CornerRadius(14), Padding = new Thickness(0, 10, 0, 10), Margin = new Thickness(2), Child = stack }, item);
+        var tile = new Border
+        {
+            CornerRadius = new CornerRadius(14), Padding = new Thickness(0, 10, 0, 10), Margin = new Thickness(2),
+            Child = stack, Tag = item, Cursor = Cursors.Hand, Background = Brushes.Transparent,
+            RenderTransformOrigin = new Point(0.5, 0.5),
+        };
+        tile.MouseEnter += (_, _) => _vm.HoverSelect(item);
+        if (item.Kind is LaunchKind.App or LaunchKind.File)
+            tile.MouseRightButtonUp += (s, _) => OpenItemMenu(item, (FrameworkElement)s);
+        tile.MouseLeftButtonDown += OnPinTileDown;
+        tile.MouseMove += OnPinTileMove;
+        tile.MouseLeftButtonUp += OnPinTileUp;
+        return tile;
+    }
+
+    // ---- Start-grid drag to rearrange pins ----
+    private LaunchItem? _pinPressItem;
+    private Border? _pinPressEl;
+    private Point _pinPressPos;
+    private bool _pinDragging;
+
+    /// <summary>A Start-grid pinned tile was dragged to a new cell; the int is the target index among the pins.</summary>
+    public event Action<LaunchItem, int>? StartReorderRequested;
+
+    private void OnPinTileDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (sender is not Border { Tag: LaunchItem item } el) return;
+        _pinPressItem = item;
+        _pinPressEl = el;
+        _pinPressPos = e.GetPosition(PinGrid);
+        _pinDragging = false;
+        el.CaptureMouse();
+    }
+
+    private void OnPinTileMove(object sender, System.Windows.Input.MouseEventArgs e)
+    {
+        if (_pinPressItem is null || _pinPressEl is null || e.LeftButton != System.Windows.Input.MouseButtonState.Pressed) return;
+        var p = e.GetPosition(PinGrid);
+        if (!_pinDragging
+            && Math.Abs(p.X - _pinPressPos.X) < SystemParameters.MinimumHorizontalDragDistance
+            && Math.Abs(p.Y - _pinPressPos.Y) < SystemParameters.MinimumVerticalDragDistance) return;
+        _pinDragging = true;
+        _pinPressEl.RenderTransform = new System.Windows.Media.TranslateTransform(p.X - _pinPressPos.X, p.Y - _pinPressPos.Y);
+        _pinPressEl.Opacity = 0.75;
+        System.Windows.Controls.Panel.SetZIndex(_pinPressEl, 10);
+    }
+
+    private void OnPinTileUp(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        var dragging = _pinDragging;
+        var item = _pinPressItem;
+        var el = _pinPressEl;
+        _pinPressItem = null;
+        _pinPressEl = null;
+        _pinDragging = false;
+        if (el is not null)
+        {
+            el.ReleaseMouseCapture();
+            el.RenderTransform = null;
+            el.Opacity = 1;
+            System.Windows.Controls.Panel.SetZIndex(el, 0);
+        }
+        if (dragging && item is not null)
+        {
+            StartReorderRequested?.Invoke(item, PinDropIndex(e.GetPosition(PinGrid)));
+            return; // a drag rearranges; it is not a launch
+        }
+        if (item is not null) _vm.Activate(item);
+    }
+
+    // Which pin slot a drop landed on: the UniformGrid is 6 columns, laid out row-major, so the cell under the cursor is
+    // row*6 + col, clamped into the current pin count.
+    private int PinDropIndex(Point p)
+    {
+        var count = _vm.Pinned.Count;
+        if (count == 0) return 0;
+        const int cols = 6;
+        var rows = Math.Max(1, (int)Math.Ceiling(count / (double)cols));
+        var cellW = PinGrid.ActualWidth / cols;
+        var cellH = PinGrid.ActualHeight / rows;
+        var col = cellW > 0 ? Math.Clamp((int)(p.X / cellW), 0, cols - 1) : 0;
+        var row = cellH > 0 ? Math.Clamp((int)(p.Y / cellH), 0, rows - 1) : 0;
+        return Math.Clamp(row * cols + col, 0, count - 1);
     }
 
     private Border BestCard(LaunchItem item)

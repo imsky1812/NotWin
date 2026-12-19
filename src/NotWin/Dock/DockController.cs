@@ -361,13 +361,10 @@ public sealed class DockController : IDisposable
     {
         var pins = _settings.PinnedApps.ToList();
         var from = pins.FindIndex(p => DockItemsBuilder.SameApp(p.AppId, item.AppId));
-        if (from < 0) return;
-        var to = Math.Clamp(targetIndex, 0, pins.Count - 1);
-        var dest = to > from ? to - 1 : to; // removing the dragged pin first shifts everything after it left by one
-        if (dest == from) return;
+        if (from < 0) return; // only pinned apps have a saved order to change
         var moved = pins[from];
         pins.RemoveAt(from);
-        pins.Insert(dest, moved);
+        pins.Insert(Math.Clamp(targetIndex, 0, pins.Count), moved); // takes the target slot; a drop on the last reaches the end
         SavePins(pins);
     }
 

@@ -27,6 +27,21 @@ public static class StartPins
         return Parse(pins).Where(x => !string.Equals(x, p, StringComparison.OrdinalIgnoreCase)).ToList();
     }
 
+    /// <summary>Moves a pinned id so it lands at <paramref name="targetIndex"/> (the destination slot, clamped into
+    /// range), every other pin keeping its order. The id takes that slot and the pin that was there shifts along, so a
+    /// drag onto the last slot reaches the end. Returns the list unchanged when the id is not pinned.</summary>
+    public static IReadOnlyList<string> Move(IReadOnlyList<string>? pins, string id, int targetIndex)
+    {
+        var list = Parse(pins).ToList();
+        var p = (id ?? "").Trim();
+        var from = list.FindIndex(x => string.Equals(x, p, StringComparison.OrdinalIgnoreCase));
+        if (from < 0) return list;
+        var moved = list[from];
+        list.RemoveAt(from);
+        list.Insert(Math.Clamp(targetIndex, 0, list.Count), moved);
+        return list;
+    }
+
     /// <summary>True when the id (trimmed, non-blank) is currently pinned, ignoring case.</summary>
     public static bool Contains(IReadOnlyList<string>? pins, string id)
     {

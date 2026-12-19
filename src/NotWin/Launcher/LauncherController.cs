@@ -135,6 +135,7 @@ public sealed class LauncherController : IDisposable
         _window.UnpinRequested += OnUnpin;
         _window.TaskbarPinRequested += OnTaskbarPin;
         _window.TaskbarUnpinRequested += OnTaskbarUnpin;
+        _window.StartReorderRequested += OnStartReorder;
         _window.UninstallRequested += OnUninstall;
         return _window;
     }
@@ -169,6 +170,9 @@ public sealed class LauncherController : IDisposable
     private void OnTaskbarPin(LaunchItem item) => PinToTaskbar?.Invoke(item.Id, item.Name, item.Target);
 
     private void OnTaskbarUnpin(LaunchItem item) => UnpinFromTaskbar?.Invoke(item.Id);
+
+    // Drag-rearrange a Start pin: reorder the index's pin list and refresh the grid in place (the launcher stays open).
+    private void OnStartReorder(LaunchItem item, int targetIndex) { _index.MovePin(item.Id, targetIndex); _vm?.RefreshPinned(); }
 
     // "Open file location": open the app/file's containing folder through Explorer (unelevated, like every other launch).
     private void OnReveal(LaunchItem item)
