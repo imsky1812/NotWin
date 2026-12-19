@@ -431,6 +431,7 @@ public partial class LauncherWindow : Window
     private Border? _pinPressEl;
     private Point _pinPressPos;
     private bool _pinDragging;
+    private int _pinReflowTarget = -1; // the cell the resting tiles are currently parted for (-1 = none)
 
     /// <summary>A Start-grid pinned tile was dragged to a new cell; the int is the target index among the pins.</summary>
     public event Action<LaunchItem, int>? StartReorderRequested;
@@ -442,6 +443,7 @@ public partial class LauncherWindow : Window
         _pinPressEl = el;
         _pinPressPos = e.GetPosition(PinGrid);
         _pinDragging = false;
+        _pinReflowTarget = -1;
         el.CaptureMouse();
     }
 
@@ -456,6 +458,64 @@ public partial class LauncherWindow : Window
         _pinPressEl.RenderTransform = new System.Windows.Media.TranslateTransform(p.X - _pinPressPos.X, p.Y - _pinPressPos.Y);
         _pinPressEl.Opacity = 0.75;
         System.Windows.Controls.Panel.SetZIndex(_pinPressEl, 10);
+        ReflowPinGrid(PinDropIndex(p)); // part the resting tiles to open a gap at the cell under the cursor
+    }
+
+    // Slides every resting tile toward the gap the dragged tile would leave, so the grid previews the new order live.
+    // The dragged tile keeps its own cursor-following transform (skipped here). Only recomputes when the target cell
+    // changes, and animates each affected tile to its displaced cell; a wrap across a row edge slides diagonally.
+    private void ReflowPinGrid(int target)
+    {
+        if (_pinPressEl is null) return;
+        var from = PinGrid.Children.IndexOf(_pinPressEl);
+        if (from < 0) return;
+        target = Math.Clamp(target, 0, Math.Max(PinGrid.Children.Count - 1, 0));
+        if (target == _pinReflowTarget) return;
+        _pinReflowTarget = target;
+
+        const int cols = 6;
+        var rows = Math.Max(1, (int)Math.Ceiling(PinGrid.Children.Count / (double)cols));
+        var cellW = PinGrid.ActualWidth / cols;
+        var cellH = PinGrid.ActualHeight / rows;
+        for (var i = 0; i < PinGrid.Children.Count; i++)
+        {
+            if (i == from || PinGrid.Children[i] is not Border tile) continue;
+            // Where tile i sits once the dragged pin moves from -> target: the span between them shifts by one toward the gap.
+            var displaced = i;
+            if (target > from && i > from && i <= target) displaced = i - 1;
+            else if (target < from && i >= target && i < from) displaced = i + 1;
+            AnimateShift(tile, (displaced % cols - i % cols) * cellW, (displaced / cols - i / cols) * cellH);
+        }
+    }
+
+    // Animates a resting tile's offset from its home cell (0,0 = home). Short ease-out so parting feels responsive.
+    private static void AnimateShift(Border tile, double dx, double dy)
+    {
+        if (tile.RenderTransform is not System.Windows.Media.TranslateTransform tt)
+        {
+            tt = new System.Windows.Media.TranslateTransform();
+            tile.RenderTransform = tt;
+        }
+        var ease = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut };
+        var dur = TimeSpan.FromMilliseconds(170);
+        tt.BeginAnimation(System.Windows.Media.TranslateTransform.XProperty, new System.Windows.Media.Animation.DoubleAnimation(dx, dur) { EasingFunction = ease });
+        tt.BeginAnimation(System.Windows.Media.TranslateTransform.YProperty, new System.Windows.Media.Animation.DoubleAnimation(dy, dur) { EasingFunction = ease });
+    }
+
+    // Snaps every resting tile back home and drops the animations, so a rebuild (or a cancelled drag) starts clean.
+    private void ClearPinReflow()
+    {
+        _pinReflowTarget = -1;
+        foreach (var tile in PinGrid.Children.OfType<Border>())
+        {
+            if (ReferenceEquals(tile, _pinPressEl)) continue;
+            if (tile.RenderTransform is System.Windows.Media.TranslateTransform tt)
+            {
+                tt.BeginAnimation(System.Windows.Media.TranslateTransform.XProperty, null);
+                tt.BeginAnimation(System.Windows.Media.TranslateTransform.YProperty, null);
+            }
+            tile.RenderTransform = null;
+        }
     }
 
     private void OnPinTileUp(object sender, System.Windows.Input.MouseButtonEventArgs e)
@@ -473,6 +533,7 @@ public partial class LauncherWindow : Window
             el.Opacity = 1;
             System.Windows.Controls.Panel.SetZIndex(el, 0);
         }
+        ClearPinReflow(); // the reorder rebuilds the grid fresh; snap the parted tiles home first so there is no flash
         if (dragging && item is not null)
         {
             StartReorderRequested?.Invoke(item, PinDropIndex(e.GetPosition(PinGrid)));
