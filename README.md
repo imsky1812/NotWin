@@ -117,8 +117,9 @@ off animation effects in Windows (Settings › Accessibility › Visual effects)
 
 ### Private by design
 
-Nothing leaves your PC except the weather (your city, to Open-Meteo) and, if you connect it, Google Calendar
-(read-only, through a sign-in you own). NotWin's log never records note or clipboard text, song titles,
+No account, no analytics. NotWin goes online only for the weather (your city, to Open-Meteo), its update check
+(GitHub), the icons of sites you bookmark (the site's name, to DuckDuckGo or Google) and, if you connect it, Google
+Calendar (read-only, through a sign-in you own). [PRIVACY.md](PRIVACY.md) has the full list. NotWin's log never records note or clipboard text, song titles,
 notification text, network or device names, or window titles.
 
 ## Keys and gestures
@@ -261,6 +262,10 @@ it back when it quits.
 **Why does SmartScreen warn me?** The installer isn't signed by a known publisher. Setup signs NotWin with a
 certificate made only for your PC; see [The dock sits above every window](#the-dock-sits-above-every-window).
 
+**Smart App Control blocks the installer. What can I do?** Smart App Control is stricter than SmartScreen: it has no
+**Run anyway** button and no exception for a single app. Until NotWin's releases are signed (see the
+[code signing policy](#code-signing-policy)), NotWin can't be installed on a PC where it is on.
+
 **Does it work on Windows 10?** No, only Windows 11, 64-bit.
 
 **Can I keep my settings on two PCs?** Yes: **Settings › Sync** with a shared folder such as OneDrive. The Google
@@ -269,10 +274,17 @@ sign-in, photo-frame photos and start-with-Windows stay on each PC.
 **How do I go back to the normal taskbar?** Right-click the start button and choose **Quit NotWin**, or uninstall
 it. The taskbar always comes back.
 
+## Code signing policy
+
+NotWin is preparing to apply for free code signing from [SignPath Foundation](https://signpath.org). Until then its
+releases are not signed by a known publisher. The [code signing policy](CODE_SIGNING_POLICY.md) says what will be signed,
+who approves it and how it is built.
+
 ## Status and license
 
-NotWin is a personal project, built with care for one desktop and shared as-is. There is no open-source license yet,
-so the code is not licensed for reuse. The bundled fonts (Geist, Geist Mono, Space Grotesk, Space Mono, DM Serif
-Display) are under the SIL Open Font License, and their licence files ship next to the app.
+NotWin is a personal project, built with care for one desktop and shared as-is, under the [MIT License](LICENSE). The
+bundled fonts (DM Serif Display, DotGothic16, Geist, Geist Mono, Instrument Serif, Space Grotesk, Space Mono) are under
+the SIL Open Font License, and their licence files ship next to the app. See
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) for everything else in the installer.
 
 NotWin is an independent project, not affiliated with or endorsed by Nothing Technology Limited.
