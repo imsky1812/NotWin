@@ -27,7 +27,10 @@ public sealed class FullscreenMonitor : IDisposable
     /// <summary>Raised only on transitions, on the UI thread.</summary>
     public event Action<bool>? Changed;
 
-    /// <summary>A maximized app is in front on the primary (dock) monitor (user, 2026-11-21).</summary>
+    /// <summary>
+    /// A maximized app is in front on the primary (dock) monitor (user, 2026-11-21), or the open windows fill it
+    /// together, e.g. snapped side by side (user 2026-12-22).
+    /// </summary>
     public bool IsMaximizedFront { get; private set; }
 
     /// <summary>Raised only on transitions of <see cref="IsMaximizedFront"/>, on the UI thread.</summary>
@@ -77,6 +80,11 @@ public sealed class FullscreenMonitor : IDisposable
             // fires if the new foreground window never moves, so re-check once after it settles.
             ScheduleRecheck();
         }
+        else if (eventId is FullscreenNative.MinimizeStartEvent or FullscreenNative.MinimizeEndEvent)
+        {
+            ScheduleRecheck(); // one of the windows filling the screen may have gone, whichever is in front
+            return;
+        }
         else if (eventId == FullscreenNative.LocationChangeEvent)
         {
             // Very chatty: only the foreground window's own frame matters, and at most one probe per 250 ms
@@ -125,11 +133,13 @@ public sealed class FullscreenMonitor : IDisposable
     {
         var probe = FullscreenNative.Probe();
         var own = FullscreenNative.IsForegroundOwnProcess();
-        var maximized = FullscreenRule.DecideMaximized(probe, Native.DockWindowNative.GetPrimaryMonitor().Bounds, IsMaximizedFront, own);
+        var screen = Native.DockWindowNative.GetPrimaryMonitor().Bounds;
+        var filled = !own && FullscreenRule.Fills(WindowListNative.AppWindowFrames((uint)Environment.ProcessId), screen);
+        var maximized = FullscreenRule.DecideMaximized(probe, screen, IsMaximizedFront, own, filled);
         if (maximized != IsMaximizedFront)
         {
             IsMaximizedFront = maximized;
-            Log.Info($"maximized app in front={maximized}");
+            Log.Info($"maximized app in front={maximized} filled={filled}");
             MaximizedChanged?.Invoke(maximized);
         }
         var now = FullscreenRule.Decide(probe, IsFullscreen, own, _locked);

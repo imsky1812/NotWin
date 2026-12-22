@@ -40,6 +40,29 @@ public static class FullscreenRule
         probe is { IsMaximized: true } p && p.ClassName is not ("Progman" or "WorkerW" or "Shell_TrayWnd") && p.Monitor == dockMonitor;
 
     /// <summary>Like <see cref="Decide"/>: no foreground window, or our own window in front, keeps the previous state.</summary>
-    public static bool DecideMaximized(FullscreenProbe? probe, RectI dockMonitor, bool previous, bool foregroundIsOwnProcess = false)
-        => foregroundIsOwnProcess || probe is null ? previous : IsMaximizedOn(probe, dockMonitor);
+    /// <param name="filled">The open windows cover the monitor together (<see cref="Fills"/>): the same as one maximized app.</param>
+    public static bool DecideMaximized(FullscreenProbe? probe, RectI dockMonitor, bool previous, bool foregroundIsOwnProcess = false, bool filled = false)
+        => foregroundIsOwnProcess || probe is null ? previous : filled || IsMaximizedOn(probe, dockMonitor);
+
+    /// <summary>
+    /// The windows together leave (almost) nothing of the monitor showing, e.g. two snapped side by side (user 2026-12-22).
+    /// Up to 3% may stay free: the gap between snapped windows and the hidden taskbar's line.
+    /// </summary>
+    public static bool Fills(IReadOnlyList<RectI> windows, RectI monitor)
+    {
+        var parts = windows
+            .Select(w => new RectI(Math.Max(w.Left, monitor.Left), Math.Max(w.Top, monitor.Top),
+                Math.Min(w.Right, monitor.Right), Math.Min(w.Bottom, monitor.Bottom)))
+            .Where(w => w.Right > w.Left && w.Bottom > w.Top).ToList();
+        // Every edge cuts the screen into a grid whose cells are wholly covered or wholly free: overlaps count once.
+        var xs = parts.SelectMany(w => new[] { w.Left, w.Right }).Distinct().Order().ToList();
+        var ys = parts.SelectMany(w => new[] { w.Top, w.Bottom }).Distinct().Order().ToList();
+        long covered = 0;
+        for (var i = 0; i + 1 < xs.Count; i++)
+            for (var j = 0; j + 1 < ys.Count; j++)
+                if (parts.Any(w => w.Left <= xs[i] && w.Right >= xs[i + 1] && w.Top <= ys[j] && w.Bottom >= ys[j + 1]))
+                    covered += (long)(xs[i + 1] - xs[i]) * (ys[j + 1] - ys[j]);
+        var area = (long)(monitor.Right - monitor.Left) * (monitor.Bottom - monitor.Top);
+        return area > 0 && covered * 100 >= area * 97;
+    }
 }

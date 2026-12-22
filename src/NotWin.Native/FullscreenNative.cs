@@ -16,6 +16,7 @@ public static unsafe class FullscreenNative
 
     private const uint EventSystemForeground = 0x0003;
     private const uint EventObjectLocationChange = 0x800B;
+    private const uint EventSystemMinimizeStart = 0x0016, EventSystemMinimizeEnd = 0x0017;
     private const int ObjIdWindow = 0;
 
     public static nint GetForeground() => PInvoke.GetForegroundWindow();
@@ -82,7 +83,7 @@ public static unsafe class FullscreenNative
     {
         // Function pointers cannot capture, so the managed callback lives in a static slot (one hook at a time).
         private static EventCallback? s_callback;
-        private HWINEVENTHOOK _fg, _loc;
+        private HWINEVENTHOOK _fg, _loc, _min;
 
         public unsafe Hook(EventCallback callback)
         {
@@ -90,6 +91,7 @@ public static unsafe class FullscreenNative
             const uint outOfContext = 0x0000, skipOwnProcess = 0x0002;
             _fg = PInvoke.SetWinEventHook(EventSystemForeground, EventSystemForeground, HMODULE.Null, &Proc, 0, 0, outOfContext | skipOwnProcess);
             _loc = PInvoke.SetWinEventHook(EventObjectLocationChange, EventObjectLocationChange, HMODULE.Null, &Proc, 0, 0, outOfContext | skipOwnProcess);
+            _min = PInvoke.SetWinEventHook(EventSystemMinimizeStart, EventSystemMinimizeEnd, HMODULE.Null, &Proc, 0, 0, outOfContext | skipOwnProcess);
         }
 
         [UnmanagedCallersOnly(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvStdcall)])]
@@ -102,12 +104,14 @@ public static unsafe class FullscreenNative
         {
             if (_fg != default) PInvoke.UnhookWinEvent(_fg);
             if (_loc != default) PInvoke.UnhookWinEvent(_loc);
-            _fg = default; _loc = default;
+            if (_min != default) PInvoke.UnhookWinEvent(_min);
+            _fg = default; _loc = default; _min = default;
             s_callback = null;
         }
     }
 
     public const uint ForegroundEvent = EventSystemForeground;
     public const uint LocationChangeEvent = EventObjectLocationChange;
+    public const uint MinimizeStartEvent = EventSystemMinimizeStart, MinimizeEndEvent = EventSystemMinimizeEnd;
     public const int WindowObjectId = ObjIdWindow;
 }

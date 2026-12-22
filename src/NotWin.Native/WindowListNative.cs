@@ -61,6 +61,26 @@ public static unsafe class WindowListNative
         return true;
     }
 
+    /// <summary>
+    /// Where the open (not minimized) app windows are on screen. Only windows with a title bar or a resize border:
+    /// see-through overlays (recorders, graphics drivers) cover the screen without filling it.
+    /// </summary>
+    public static List<RectI> AppWindowFrames(uint ownPid)
+    {
+        var frames = new List<RectI>();
+        foreach (var w in EnumerateAppWindows(ownPid))
+        {
+            var h = (HWND)w.Handle;
+            if (PInvoke.IsIconic(h)) continue;
+            var style = (long)(nint)PInvoke.GetWindowLongPtr(h, WINDOW_LONG_PTR_INDEX.GWL_STYLE);
+            if ((style & 0x00C00000) != 0x00C00000 && (style & 0x00040000) == 0) continue;
+            RECT r;
+            if (PInvoke.DwmGetWindowAttribute(h, DWMWINDOWATTRIBUTE.DWMWA_EXTENDED_FRAME_BOUNDS, &r, (uint)sizeof(RECT)).Failed) continue;
+            frames.Add(new RectI(r.left, r.top, r.right, r.bottom));
+        }
+        return frames;
+    }
+
     public static string GetTitle(nint hwnd)
     {
         var h = (HWND)hwnd;

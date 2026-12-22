@@ -79,6 +79,40 @@ public sealed class FullscreenRuleTests
     [Fact]
     public void DecideMaximized_NoForeground_KeepsPrevious() => Assert.True(FullscreenRule.DecideMaximized(null, Mon, previous: true));
 
+    // User report 2026-12-22: two snapped windows fill the screen, yet the notch and dock stayed over them.
+    [Fact]
+    public void Fill_TwoSnappedWindows() => Assert.True(FullscreenRule.Fills([new(0, 0, 960, 1080), new(960, 0, 1920, 1080)], Mon));
+
+    [Fact]
+    public void Fill_ToleratesAThinGapAndTheHiddenTaskbarLine() =>
+        Assert.True(FullscreenRule.Fills([new(0, 0, 955, 1078), new(963, 0, 1920, 1078)], Mon));
+
+    [Fact]
+    public void Fill_FourQuarters() => Assert.True(FullscreenRule.Fills(
+        [new(0, 0, 960, 540), new(960, 0, 1920, 540), new(0, 540, 960, 1080), new(960, 540, 1920, 1080)], Mon));
+
+    [Fact]
+    public void Fill_DesktopShowing_IsNotFilled()
+    {
+        Assert.False(FullscreenRule.Fills([], Mon));
+        Assert.False(FullscreenRule.Fills([new(0, 0, 960, 1080)], Mon)); // half the screen
+        Assert.False(FullscreenRule.Fills([new(0, 0, 960, 1080), new(0, 0, 960, 1080)], Mon)); // the same half twice
+        Assert.False(FullscreenRule.Fills([new(0, 0, 1920, 1000)], Mon)); // a strip for the dock is still free
+    }
+
+    [Fact]
+    public void Fill_AnotherMonitorsWindowsDoNotCount() =>
+        Assert.False(FullscreenRule.Fills([new(1920, 0, 3840, 1080), new(0, 0, 960, 1080)], Mon));
+
+    [Fact]
+    public void DecideMaximized_FilledScreenCounts_ButOwnWindowInFrontKeepsPrevious()
+    {
+        var snapped = new FullscreenProbe(new RectI(0, 0, 960, 1080), Mon, "Chrome_WidgetWin_1", false, false);
+        Assert.True(FullscreenRule.DecideMaximized(snapped, Mon, previous: false, filled: true));
+        Assert.False(FullscreenRule.DecideMaximized(snapped, Mon, previous: true, filled: false));
+        Assert.False(FullscreenRule.DecideMaximized(snapped, Mon, previous: false, foregroundIsOwnProcess: true, filled: true));
+    }
+
     // User report 2026-11-21: the dock and notch showed on the lock screen (the shell's raised windows sit above it).
     // While Windows is locked the shell acts as in full screen, whatever the probe says.
     [Theory]
