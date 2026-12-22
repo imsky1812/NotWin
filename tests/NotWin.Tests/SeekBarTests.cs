@@ -24,7 +24,9 @@ public sealed class SeekBarTests
         var strip = SeekBar.Wrap(dots, 20, TimeSpan.FromMinutes(3), _ => Task.FromResult(true), _ => { });
         var border = Assert.IsType<Border>(strip);
         Assert.Same(dots, border.Child);
-        Assert.Equal(Cursors.Hand, border.Cursor);
+        // By name, not by object: WPF fills its cursor cache without a lock, so tests running
+        // side by side can each get their own Hand, and Cursor has no value equality.
+        Assert.Equal(nameof(Cursors.Hand), border.Cursor?.ToString());
     });
 
     [Fact]
