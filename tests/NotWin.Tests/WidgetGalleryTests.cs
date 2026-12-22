@@ -51,9 +51,7 @@ public sealed class WidgetGalleryTests : IDisposable
     public void EveryFace_TextStaysInsideAndApart(bool light, double scale) => OnSta(() =>
     {
         var output = Environment.GetEnvironmentVariable("NOTWIN_GALLERY");
-        if (output is not null && Application.Current is null)
-            new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown }.Resources.MergedDictionaries.Add(
-                new ResourceDictionary { Source = new Uri("pack://application:,,,/NotWin;component/Theme/Tokens.xaml") });
+        if (output is not null) LoadFonts();
         var before = WidgetTheme.Light;
         WidgetTheme.Apply(light);
         var problems = new List<string>();
@@ -72,8 +70,8 @@ public sealed class WidgetGalleryTests : IDisposable
                     root.Arrange(new Rect(0, 0, root.Width, root.Height));
                     Pump();
                     root.UpdateLayout();
-                    problems.AddRange(Problems(card, size).Select(p => $"{name} {size.W}x{size.H} at {scale:P0}: {p}"));
-                    if (output is not null) Save(card, size, Path.Combine(output, $"{(light ? "light" : "dark")}-{name}-{size.W}x{size.H}.png"));
+                    problems.AddRange(Problems(card, size.PxW, size.PxH).Select(p => $"{name} {size.W}x{size.H} at {scale:P0}: {p}"));
+                    if (output is not null) Save(card, size.PxW, size.PxH, light, Path.Combine(output, $"{(light ? "light" : "dark")}-{name}-{size.W}x{size.H}.png"));
                 }
                 widget.Dispose();
             }
@@ -83,22 +81,30 @@ public sealed class WidgetGalleryTests : IDisposable
         Assert.True(problems.Count == 0, string.Join("\n", problems));
     });
 
-    // Runs what the faces queued on the dispatcher (file details, icons).
-    private static void Pump()
+    /// <summary>The shell's own fonts, for pictures that look like the desktop.</summary>
+    internal static void LoadFonts()
     {
-        Thread.Sleep(30);
+        if (Application.Current is null)
+            new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown }.Resources.MergedDictionaries.Add(
+                new ResourceDictionary { Source = new Uri("pack://application:,,,/NotWin;component/Theme/Tokens.xaml") });
+    }
+
+    // Runs what the faces queued on the dispatcher (file details, icons).
+    internal static void Pump(bool wait = true)
+    {
+        if (wait) Thread.Sleep(30);
         Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ContextIdle);
     }
 
-    private static IEnumerable<string> Problems(FrameworkElement card, WidgetSize size)
+    internal static IEnumerable<string> Problems(FrameworkElement card, double w, double h, double slack = 0.1, bool one = true)
     {
-        if (Math.Abs(card.ActualWidth - size.PxW) > 0.1 || Math.Abs(card.ActualHeight - size.PxH) > 0.1)
-            yield return $"the card is {card.ActualWidth:0.#}x{card.ActualHeight:0.#}, its tile {size.PxW}x{size.PxH}";
+        if (Math.Abs(card.ActualWidth - w) > slack || Math.Abs(card.ActualHeight - h) > slack)
+            yield return $"the card is {card.ActualWidth:0.#}x{card.ActualHeight:0.#}, its tile {w}x{h}";
         // A face is drawn in tile pixels: it must lie exactly on its card.
-        foreach (var face in Tree(card).OfType<Face>())
+        foreach (var face in Tree(card).OfType<Face>().Where(f => Up(f, card).OfType<Face>().Count() == 1 && one)) // not the rows on it
         {
             var at = face.TransformToAncestor(card).Transform(new Point(0, 0));
-            if (Math.Abs(at.X) > 0.1 || Math.Abs(at.Y) > 0.1) yield return $"the face is {at.X:0.#},{at.Y:0.#} off its card";
+            if (Math.Abs(at.X) > slack || Math.Abs(at.Y) > slack) yield return $"the face is {at.X:0.#},{at.Y:0.#} off its card";
         }
         var inks = new List<(string Text, Rect Ink)>();
         foreach (var e in Tree(card).OfType<FrameworkElement>())
@@ -112,8 +118,10 @@ public sealed class WidgetGalleryTests : IDisposable
             if (text.Length == 0) continue;
             if (Clipped(e, card)) yield return $"\"{text}\" is cut off";
             ink = e.TransformToAncestor(card).TransformBounds(ink);
+            if (Up(e, card).OfType<ScrollViewer>().FirstOrDefault() is { } list
+                && !list.TransformToAncestor(card).TransformBounds(new Rect(list.RenderSize)).IntersectsWith(ink)) continue; // scrolled out of view
             var edge = card is Border { Background: not null } ? 6 : 0; // the clock has no card and starts at its tile's edge
-            if (ink.Left < edge || ink.Right > size.PxW - edge || ink.Top < 4 || ink.Bottom > size.PxH - 4) yield return $"\"{text}\" leaves the tile ({ink.Left:0},{ink.Top:0})-({ink.Right:0},{ink.Bottom:0})";
+            if (ink.Left < edge || ink.Right > w - edge || ink.Top < 4 || ink.Bottom > h - 4) yield return $"\"{text}\" leaves the tile ({ink.Left:0},{ink.Top:0})-({ink.Right:0},{ink.Bottom:0})";
             foreach (var (other, at) in inks)
             {
                 var both = Rect.Intersect(at, ink);
@@ -121,6 +129,12 @@ public sealed class WidgetGalleryTests : IDisposable
             }
             inks.Add((text, ink));
         }
+    }
+
+    // The element and its parents, up to the card.
+    private static IEnumerable<DependencyObject> Up(DependencyObject e, DependencyObject card)
+    {
+        for (DependencyObject? d = e; d is not null && d != card; d = VisualTreeHelper.GetParent(d)) yield return d;
     }
 
     // From the top of the first line's capitals to the last baseline. WPF's BaselineOffset is the LAST line's.
@@ -141,15 +155,15 @@ public sealed class WidgetGalleryTests : IDisposable
         return false;
     }
 
-    private static void Save(FrameworkElement card, WidgetSize size, string path)
+    internal static void Save(FrameworkElement card, double w, double h, bool light, string path)
     {
         var visual = new DrawingVisual();
         using (var dc = visual.RenderOpen())
         {
-            dc.DrawRectangle(new SolidColorBrush(WidgetTheme.Light ? Color.FromRgb(0xE3, 0xE3, 0xE6) : Color.FromRgb(0x10, 0x10, 0x10)), null, new Rect(0, 0, size.PxW, size.PxH));
-            dc.DrawRectangle(new VisualBrush(card) { Stretch = Stretch.None }, null, new Rect(0, 0, size.PxW, size.PxH));
+            dc.DrawRectangle(new SolidColorBrush(light ? Color.FromRgb(0xE3, 0xE3, 0xE6) : Color.FromRgb(0x10, 0x10, 0x10)), null, new Rect(0, 0, w, h));
+            dc.DrawRectangle(new VisualBrush(card) { Stretch = Stretch.None }, null, new Rect(0, 0, w, h));
         }
-        var bitmap = new RenderTargetBitmap(size.PxW * 2, size.PxH * 2, 192, 192, PixelFormats.Pbgra32);
+        var bitmap = new RenderTargetBitmap((int)(w * 2), (int)(h * 2), 192, 192, PixelFormats.Pbgra32);
         bitmap.Render(visual);
         var png = new PngBitmapEncoder { Frames = { BitmapFrame.Create(bitmap) } };
         using var file = File.Create(path);
@@ -158,10 +172,10 @@ public sealed class WidgetGalleryTests : IDisposable
 
     // ---- sample data
 
-    private static void SetPrivate(object o, string property, object? value) =>
+    internal static void SetPrivate(object o, string property, object? value) =>
         o.GetType().GetProperty(property)!.GetSetMethod(true)!.Invoke(o, [value]);
 
-    private static BitmapSource Picture(int w, int h, bool warm)
+    internal static BitmapSource Picture(int w, int h, bool warm)
     {
         var v = new DrawingVisual();
         using (var dc = v.RenderOpen())

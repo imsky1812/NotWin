@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Shapes;
 using NotWin.Core;
 using NotWin.Notch.Dashboard;
 using WpfDock = System.Windows.Controls.Dock;
@@ -21,7 +22,7 @@ public sealed class NotesChecklistTheme
 
 /// <summary>
 /// The Quick Notes checklist UI (2026-12-05), shared by the notch's Notes overlay and the desktop Notes editor popup:
-/// one row per item — a status dot (red when open, unlit when done) that toggles on click, the item text (edited in
+/// one row per item — a ring (ticked when done), a dotted rule below, like the tiles; the ring toggles on click, the item text (edited in
 /// place), and a delete chip — plus an "add" box at the bottom. Themed by the caller and given a focus strategy, since
 /// the notch must ask for the keyboard (<c>BeginTyping</c>) before focusing a box while a desktop popup focuses
 /// directly. Self-made changes update rows in place; a change from elsewhere (a sync) rebuilds unless a box is being
@@ -68,12 +69,14 @@ public sealed class NotesChecklist
         DockPanel.SetDock(add, WpfDock.Bottom);
         root.Children.Add(add);
         BuildRows();
-        root.Children.Add(new ScrollViewer
+        var scroll = new ScrollViewer
         {
             Content = _rowsPanel,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-        });
+        };
+        if (Application.Current?.TryFindResource("ScrollBar.Thin") is Style thin) scroll.Resources[typeof(System.Windows.Controls.Primitives.ScrollBar)] = thin;
+        root.Children.Add(scroll);
         return root;
     }
 
@@ -98,12 +101,11 @@ public sealed class NotesChecklist
 
     private void AddRowElement(NoteItem item)
     {
-        var row = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
+        var row = new DockPanel();
 
         var dot = new Border
         {
-            Width = 13, Height = 13, CornerRadius = new CornerRadius(7),
-            Background = item.Done ? _t.Dim : _t.Red, Cursor = Cursors.Hand,
+            Width = 14, Height = 14, CornerRadius = new CornerRadius(7), BorderBrush = _t.Dim, Cursor = Cursors.Hand,
             VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(2, 0, 11, 0),
         };
         DockPanel.SetDock(dot, WpfDock.Left);
@@ -122,20 +124,39 @@ public sealed class NotesChecklist
         var box = new TextBox
         {
             Text = item.Text, Background = Brushes.Transparent, BorderThickness = new Thickness(0),
-            Foreground = item.Done ? _t.Dim : _t.Text, CaretBrush = _t.Caret, SelectionBrush = _t.Selection,
+            CaretBrush = _t.Caret, SelectionBrush = _t.Selection,
             FontFamily = _t.Font, FontSize = 13, Padding = new Thickness(0), VerticalContentAlignment = VerticalAlignment.Center,
             AcceptsReturn = false, AcceptsTab = false, AllowDrop = false, TextWrapping = TextWrapping.Wrap,
         };
         row.Children.Add(box);
 
-        var r = new Row { Id = item.Id, Element = row, Dot = dot, Box = box };
+        var line = new Line
+        {
+            X2 = 1, Stretch = Stretch.Fill, Stroke = _t.Dim, Opacity = 0.45, StrokeThickness = 1.5, StrokeDashArray = [0, 4], StrokeDashCap = PenLineCap.Round,
+            Margin = new Thickness(2, 7, 2, 7),
+        };
+        var r = new Row { Id = item.Id, Element = new StackPanel { Children = { row, line } }, Dot = dot, Box = box };
+        Mark(r, item.Done);
         _rows.Add(r);
 
         dot.MouseLeftButtonUp += (_, e) => { e.Handled = true; Toggle(r); };
         del.MouseLeftButtonUp += (_, e) => { e.Handled = true; Remove(r); };
         WireBox(box, () => CommitRow(r));
 
-        _rowsPanel.Children.Add(row);
+        _rowsPanel.Children.Add(r.Element);
+    }
+
+    private void Mark(Row r, bool done)
+    {
+        r.Dot.BorderThickness = new Thickness(done ? 0 : 1.5);
+        r.Dot.Background = done ? new SolidColorBrush(((SolidColorBrush)_t.Dim).Color) { Opacity = 0.35 } : Brushes.Transparent; // see-through still takes clicks
+        r.Dot.Child = !done ? null : new Polyline
+        {
+            Points = [new(4, 7), new(6.4, 9.6), new(10.2, 4.6)], Stroke = _t.Text, StrokeThickness = 1.5,
+            StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round,
+        };
+        r.Box.Foreground = done ? _t.Dim : _t.Text;
+        r.Box.TextDecorations = done ? TextDecorations.Strikethrough : null;
     }
 
     private FrameworkElement AddRow()
@@ -143,7 +164,7 @@ public sealed class NotesChecklist
         var row = new DockPanel { Margin = new Thickness(0, 6, 0, 0) };
         var plus = new Border
         {
-            Width = 13, Height = 13, CornerRadius = new CornerRadius(7), BorderBrush = _t.Dim,
+            Width = 14, Height = 14, CornerRadius = new CornerRadius(7), BorderBrush = _t.Red,
             BorderThickness = new Thickness(1.5), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(2, 0, 11, 0),
         };
         DockPanel.SetDock(plus, WpfDock.Left);
@@ -195,8 +216,7 @@ public sealed class NotesChecklist
         _notes.Toggle(r.Id, this);
         var item = _notes.Items.FirstOrDefault(i => i.Id == r.Id);
         if (item is null) return;
-        r.Dot.Background = item.Done ? _t.Dim : _t.Red;
-        r.Box.Foreground = item.Done ? _t.Dim : _t.Text;
+        Mark(r, item.Done);
     }
 
     private void Remove(Row r)

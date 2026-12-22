@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using NotWin.Theme;
+using NotWin.Widgets;
 
 namespace NotWin.Notch.Dashboard;
 
@@ -39,11 +40,47 @@ public static class DashChrome
     public static Brush ChipHover => Light ? Frozen(0xDA, 0xDA, 0xDA) : Frozen(0x26, 0x26, 0x26);
 
     public static Brush Red => TileChrome.Red;
+
+    /// <summary>A notch tile, and the discs and chips on it (Settings and the update window keep <see cref="TileBrush"/>).</summary>
+    public static Brush CardFill => Light ? LightTile : DarkCard;
+    public static Brush Disc => Light ? LightDisc : DarkDisc;
+    public static Brush DiscHover => Light ? LightOff : DarkOff;
+
+    private static readonly Brush DarkCard = Frozen(0x1B, 0x1B, 0x1B), DarkCardHover = Frozen(0x20, 0x20, 0x20);
+    private static readonly Brush DarkDisc = Frozen(0x2A, 0x2A, 0x2A), LightDisc = Frozen(0xDF, 0xDF, 0xDF);
+
+    /// <summary>Unlit dots in tracks, rings and bars, and dotted rules.</summary>
+    public static Brush Unlit => Light ? LightUnlit : DarkUnlit;
+
+    /// <summary>Red for small text and digits (Nothing red itself is too dark to read on a dark tile).</summary>
+    public static Brush RedText => Light ? LightRed : DarkRed;
+
+    /// <summary>Charging.</summary>
+    public static Brush Green => Light ? LightGreen : TileChrome.Green;
+
+    private static readonly Brush DarkUnlit = FrozenArgb(0x38, 0xE8, 0xE8, 0xE8), LightUnlit = FrozenArgb(0x26, 0x10, 0x10, 0x10);
+    private static readonly Brush DarkRed = Frozen(0xFF, 0x5A, 0x60), LightRed = Frozen(0xC8, 0x14, 0x1C), LightGreen = Frozen(0x1F, 0x9D, 0x49);
     public static FontFamily Font => TileChrome.Font;
     public static FontFamily Mono => TileChrome.Mono;
 
     public static SolidColorBrush Frozen(byte r, byte g, byte b) => TileChrome.Frozen(r, g, b);
     public static SolidColorBrush FrozenArgb(byte a, byte r, byte g, byte b) => TileChrome.FrozenArgb(a, r, g, b);
+
+    /// <summary>
+    /// A tile around a <see cref="Face"/> (redesign 2026-12-23): no padding, the face draws in the tile's own pixels.
+    /// <paramref name="radius"/> 42 makes it round: a switch.
+    /// </summary>
+    internal static Border Card(Face face, double radius = 22, Brush? background = null)
+    {
+        var (fill, hover) = (background ?? CardFill, Light ? LightHover : DarkCardHover);
+        var card = new Border { Background = fill, BorderBrush = Edge, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(radius), ClipToBounds = true, Child = face };
+        if (background is null)
+        {
+            card.MouseEnter += (_, _) => card.Background = hover;
+            card.MouseLeave += (_, _) => card.Background = fill;
+        }
+        return card;
+    }
 
     /// <summary><see cref="TileChrome.Tile"/> in the theme's colours.</summary>
     public static Border Tile(UIElement content, bool center = false, Brush? background = null)
@@ -71,44 +108,9 @@ public static class DashChrome
 
     public static FrameworkElement Icon(string name, double size, Brush? stroke = null) => TileChrome.Icon(name, size, stroke ?? Text);
 
-    public static DockPanel Header(string icon, string title, UIElement? right = null)
-    {
-        var row = new DockPanel { LastChildFill = true };
-        if (right is not null)
-        {
-            DockPanel.SetDock(right, System.Windows.Controls.Dock.Right);
-            row.Children.Add(right);
-        }
-        var ic = Icon(icon, 16);
-        ic.Margin = new Thickness(0, 0, 8, 0);
-        DockPanel.SetDock(ic, System.Windows.Controls.Dock.Left);
-        row.Children.Add(ic);
-        row.Children.Add(new TextBlock
-        {
-            Text = title, FontFamily = Font, FontWeight = FontWeights.SemiBold, FontSize = 13, Foreground = Text,
-            VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis,
-        });
-        return row;
-    }
-
     public static TextBlock Label(string text, Brush? brush = null) => TileChrome.Label(text, brush ?? Dim);
 
     public static TextBlock Body(string text, double size, FontWeight weight, Brush? brush = null) => TileChrome.Body(text, size, weight, brush ?? Text);
-
-    /// <summary>A filled circle with a play / pause glyph (light circle in dark mode, ink circle in light mode).</summary>
-    public static Border PlayButton(bool playing, double size)
-    {
-        var glyph = playing
-            ? Geometry.Parse("M 0 0 H 3.2 V 12 H 0 Z M 6.8 0 H 10 V 12 H 6.8 Z")
-            : Geometry.Parse("M 1 0 L 11 6 L 1 12 Z");
-        var path = new Path { Data = glyph, Fill = Dark, Width = 12, Height = 12, Stretch = Stretch.Uniform };
-        return new Border
-        {
-            Width = size, Height = size, CornerRadius = new CornerRadius(size / 2), Background = Text,
-            Child = new Viewbox { Width = size * 0.4, Height = size * 0.4, Child = path },
-            Cursor = System.Windows.Input.Cursors.Hand,
-        };
-    }
 
     /// <summary>Toggle switch 40×24 in the theme's colours.</summary>
     public static Border Toggle(bool on)

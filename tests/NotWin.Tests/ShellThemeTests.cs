@@ -5,6 +5,7 @@ using NotWin.Theme;
 namespace NotWin.Tests;
 
 /// <summary>Plan 13 follow-up (user, 2026-11-26): the dock follows Windows' light / dark mode too.</summary>
+[Collection("WidgetTheme")] // the theme is app-wide
 public sealed class ShellThemeTests
 {
     private static Color C(ResourceDictionary r, string key) => ((SolidColorBrush)r[key]).Color;

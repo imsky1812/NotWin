@@ -13,6 +13,13 @@ namespace NotWin.Widgets;
 /// <summary>How text or dots sit on their x: starting there, centred on it, or ending there.</summary>
 internal enum At { Start, Middle, End }
 
+/// <summary>What a <see cref="Face"/> is drawn in: text, labels, unlit dots, and the mark cut out of a filled shape.</summary>
+internal sealed record Inks(Brush Text, Brush Dim, Brush Unlit, Brush Cut)
+{
+    public static Inks Widgets => new(WidgetTheme.Text, WidgetTheme.Dim, WidgetTheme.Unlit, WidgetTheme.Popup);
+    public static Inks Notch => new(DashChrome.Text, DashChrome.Dim, DashChrome.Unlit, DashChrome.Dark);
+}
+
 /// <summary>
 /// The surface the redesigned widget faces are drawn on (user 2026-12-22, "NotWin widget redesign"): the whole tile in its
 /// own pixels, (0, 0) the card's outer corner, so a face reads like its mockup. Text is placed by its baseline. Things are
@@ -22,10 +29,13 @@ internal sealed class Face : Canvas
 {
     private readonly double _w;
 
-    private Face(WidgetSize size, double inset)
+    private Face(WidgetSize size, double inset) : this(size.PxW, size.PxH, inset, Inks.Widgets) { }
+
+    private Face(double w, double h, double inset, Inks inks)
     {
-        _w = Width = size.PxW;
-        Height = size.PxH;
+        Inks = inks;
+        _w = Width = w;
+        Height = h;
         Margin = new Thickness(-inset); // cancels the card's padding and edge
         HorizontalAlignment = HorizontalAlignment.Left;
         VerticalAlignment = VerticalAlignment.Top;
@@ -39,6 +49,22 @@ internal sealed class Face : Canvas
 
     /// <summary>A face without a card.</summary>
     public static Face Bare(WidgetSize size) => new(size, 0);
+
+    /// <summary>A notch tile's face, inside <see cref="DashChrome.Card"/> (its edge is 1).</summary>
+    public static Face Tile(TileSize size)
+    {
+        var (w, h) = TileRules.Cells(size);
+        return new Face(w * 94 - 10, h * 94 - 10, 1, Inks.Notch);
+    }
+
+    /// <summary>A closed notch state, inside the pill's 1 px edge.</summary>
+    public static Face Pill(double w, double h) => new(w, h, 1, Inks.Notch);
+
+    /// <summary>Part of a notch tile that is laid out on its own (a row in a list).</summary>
+    public static Face Strip(double w, double h) => new(w, h, 0, Inks.Notch);
+
+    /// <summary>The colours this face is drawn in.</summary>
+    public Inks Inks { get; }
 
     /// <summary>Puts any element with its top at <paramref name="y"/>.</summary>
     public T Put<T>(T e, double x, double y, At at = At.Start) where T : FrameworkElement
@@ -67,7 +93,7 @@ internal sealed class Face : Canvas
             y += (1 - k) * (DotFont.Rows * (dot + gap) - gap);
             (dot, gap) = (dot * k, gap * k);
         }
-        return Put(new DotMatrix { Text = text, Dot = dot, Gap = gap, Fill = fill ?? WidgetTheme.Text, ColonFill = TileChrome.Red }, x, y, at);
+        return Put(new DotMatrix { Text = text, Dot = dot, Gap = gap, Fill = fill ?? Inks.Text, ColonFill = TileChrome.Red }, x, y, at);
     }
 
     /// <summary>How wide <paramref name="text"/> is in dots.</summary>
@@ -80,7 +106,7 @@ internal sealed class Face : Canvas
         var family = font ?? TileChrome.Font;
         var t = new TextBlock
         {
-            Text = text, FontFamily = family, FontSize = size, FontWeight = weight ?? FontWeights.Normal, Foreground = brush ?? WidgetTheme.Text,
+            Text = text, FontFamily = family, FontSize = size, FontWeight = weight ?? FontWeights.Normal, Foreground = brush ?? Inks.Text,
             TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = max,
         };
         return Put(t, x, baseline - family.Baseline * size, at);
@@ -88,7 +114,7 @@ internal sealed class Face : Canvas
 
     /// <summary>A small upper-case mono label.</summary>
     public TextBlock Label(string text, double x, double baseline, Brush? brush = null, At at = At.Start, double size = 11, double max = double.PositiveInfinity) =>
-        Text(text.ToUpperInvariant(), x, baseline, size, null, brush ?? WidgetTheme.Dim, at, max, TileChrome.Mono);
+        Text(text.ToUpperInvariant(), x, baseline, size, null, brush ?? Inks.Dim, at, max, TileChrome.Mono);
 
     /// <summary>Text on up to <paramref name="lines"/> lines, the first one's baseline at <paramref name="baseline"/>.</summary>
     public TextBlock Lines(string text, double x, double baseline, double width, int lines, double size, double height, Brush? brush = null)
@@ -109,8 +135,8 @@ internal sealed class Face : Canvas
     /// <summary>Moves something already placed down by <paramref name="dy"/>.</summary>
     public void Move(FrameworkElement e, double dy) => SetTop(e, GetTop(e) + dy);
 
-    public FrameworkElement Icon(string name, double x, double y, double size, Brush? stroke = null) =>
-        Put(TileChrome.Icon(name, size, stroke ?? WidgetTheme.Text), x, y);
+    public FrameworkElement Icon(string name, double x, double y, double size, Brush? stroke = null, Brush? fill = null) =>
+        Put(TileChrome.Icon(name, size, stroke ?? Inks.Text, fill), x, y);
 
     public Ellipse Circle(double cx, double cy, double r, Brush? fill, Brush? stroke = null, double width = 0) =>
         Put(new Ellipse { Width = 2 * r, Height = 2 * r, Fill = fill, Stroke = stroke, StrokeThickness = width }, cx - r, cy - r);
@@ -136,21 +162,21 @@ internal sealed class Face : Canvas
     {
         var pitch = count > 1 ? (width - dot) / (count - 1) : 0;
         (double, double) P(int i) => (x + dot / 2 + i * pitch, y);
-        Field(Enumerable.Range(0, count).Skip(lit).Select(P), dot, off ?? WidgetTheme.Unlit);
-        Field(Enumerable.Range(0, Math.Min(lit, count)).Select(P), dot, on ?? WidgetTheme.Text);
+        Field(Enumerable.Range(0, count).Skip(lit).Select(P), dot, off ?? Inks.Unlit);
+        Field(Enumerable.Range(0, Math.Min(lit, count)).Select(P), dot, on ?? Inks.Text);
         if (head is not null && lit > 0) Field([P(Math.Min(lit, count) - 1)], dot * 1.9, head);
     }
 
     /// <summary>A faint dotted rule.</summary>
     public void Rule(double x, double y, double width, double pitch = 6, double dot = 1.8) =>
-        Field(Enumerable.Range(0, (int)(width / pitch) + 1).Select(i => (x + dot / 2 + i * pitch, y)), dot, WidgetTheme.Unlit);
+        Field(Enumerable.Range(0, (int)(width / pitch) + 1).Select(i => (x + dot / 2 + i * pitch, y)), dot, Inks.Unlit);
 
     public DotRingView Ring(double cx, double cy, double r, int count, double dot, int lit, Brush? on = null, Brush? head = null, Brush? off = null) =>
-        Put(new DotRingView { Count = count, Radius = r, Dot = dot, Lit = lit, LitFill = on ?? WidgetTheme.Text, DimFill = off ?? WidgetTheme.Unlit, Head = head },
+        Put(new DotRingView { Count = count, Radius = r, Dot = dot, Lit = lit, LitFill = on ?? Inks.Text, DimFill = off ?? Inks.Unlit, Head = head },
             cx - r - dot / 2, cy - r - dot / 2);
 
     public DotTrackView Track(double x, double y, double w, double h, double r, int count, double dot) =>
-        Put(new DotTrackView(w, h, r, count, dot) { On = WidgetTheme.Text, Off = WidgetTheme.Unlit, Head = TileChrome.Red }, x - dot, y - dot);
+        Put(new DotTrackView(w, h, r, count, dot) { On = Inks.Text, Off = Inks.Unlit, Head = TileChrome.Red }, x - dot, y - dot);
 
     /// <summary>A ring of short strokes from <paramref name="r1"/> to <paramref name="r2"/>, the first <paramref name="lit"/> lit.</summary>
     public void Ticks(double cx, double cy, double r1, double r2, int count, int lit, double width, Brush on)
@@ -158,13 +184,23 @@ internal sealed class Face : Canvas
         for (var i = 0; i < count; i++)
         {
             var (a, b) = (Polar(cx, cy, r1, i * 360.0 / count), Polar(cx, cy, r2, i * 360.0 / count));
-            Line(a.X, a.Y, b.X, b.Y, i < lit ? on : WidgetTheme.Unlit, width);
+            Line(a.X, a.Y, b.X, b.Y, i < lit ? on : Inks.Unlit, width);
         }
     }
 
     /// <summary>A round play / pause button (the whole tile takes the click).</summary>
     public PlayMark Play(double cx, double cy, double r, bool playing, Brush? fill = null, Brush? ink = null) =>
-        Put(new PlayMark(r, playing) { Fill = fill ?? WidgetTheme.Text, Ink = ink ?? WidgetTheme.Popup }, cx - r, cy - r);
+        Put(new PlayMark(r, playing) { Fill = fill ?? Inks.Text, Ink = ink ?? Inks.Cut }, cx - r, cy - r);
+
+    /// <summary>A page with a folded corner; <paramref name="around"/> (the card's colour) sets it off from the one behind it.</summary>
+    public void Sheet(double x, double y, double w, double h, Brush around, Brush fill)
+    {
+        double fold = w * 0.28, r = w * 0.12;
+        var g = Geometry.Parse(string.Create(System.Globalization.CultureInfo.InvariantCulture,
+            $"M {r} 0 H {w - fold} L {w} {fold} V {h - r} Q {w} {h} {w - r} {h} H {r} Q 0 {h} 0 {h - r} V {r} Q 0 0 {r} 0 Z"));
+        Put(new Path { Data = g, Fill = around, Stroke = around, StrokeThickness = w * 0.1 }, x, y); // hides the page behind
+        Put(new Path { Data = g, Fill = fill }, x, y);
+    }
 
     /// <summary>A pill with one line of text, as wide as the text, starting or ending at <paramref name="x"/>.</summary>
     public Border Pill(string text, double x, double y, double height, double size, Brush fill, Brush ink, At at, FontFamily? font = null) =>

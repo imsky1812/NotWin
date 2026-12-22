@@ -354,12 +354,12 @@ public partial class App : Application
             _notch.TileFactory = kind => kind switch
             {
                 Core.Notch.TileKind.Timer => new Notch.Dashboard.Tiles.TimerTile(timer),
-                Core.Notch.TileKind.Media when _media is not null => new Notch.Dashboard.Tiles.MediaTile(_media, MediaAppName),
+                Core.Notch.TileKind.Media when _media is not null => new Notch.Dashboard.Tiles.MediaTile(_media),
                 Core.Notch.TileKind.Clipboard when _clips is not null => new Notch.Dashboard.Tiles.ClipboardTile(_clips, () => _notch!),
                 Core.Notch.TileKind.Notes => new Notch.Dashboard.Tiles.NotesTile(_notes ??= new Notch.Dashboard.SharedNotes(new NotesStore(DataDir)), () => _notch!),
                 Core.Notch.TileKind.KeepAwake => new Notch.Dashboard.Tiles.KeepAwakeTile(_awake),
                 Core.Notch.TileKind.Weather when _weather is not null => new Notch.Dashboard.Tiles.WeatherTile(_weather, () => _notch?.RequestSettings()),
-                Core.Notch.TileKind.Shelf => new Notch.Dashboard.Tiles.ShelfTile(new Core.Shelving.ShelfStore(DataDir), new Dock.AppIconCache()),
+                Core.Notch.TileKind.Shelf => new Notch.Dashboard.Tiles.ShelfTile(new Core.Shelving.ShelfStore(DataDir)),
                 Core.Notch.TileKind.GrabText or Core.Notch.TileKind.Color or Core.Notch.TileKind.Snip
                     or Core.Notch.TileKind.Phone or Core.Notch.TileKind.Draw or Core.Notch.TileKind.Settings
                     => new Notch.Dashboard.Tiles.ToolTile(kind, tools.Run),
@@ -373,7 +373,7 @@ public partial class App : Application
 
             // Music state: the system media session (Changed arrives on this UI thread).
             _media = new Media.MediaSessionService();
-            _media.Changed += snap => _notch?.SetMusic(snap.Playing, snap.Art, snap.Title, snap.Artist);
+            _media.Changed += snap => _notch?.SetMusic(snap);
             _ = _media.StartAsync();
 
             // Notifications: shown in the notch for 3.6 s (and listed in the panel, Task 12).
@@ -839,16 +839,6 @@ public partial class App : Application
                     if (_update?.Available is { } info)
                         Update.UpdateWindow.ShowOrActivate(info, (progress, onPhase, ct) => _update.DownloadAndRunAsync(progress, onPhase, ct));
                 }));
-    }
-
-    // Source app of a media session (AUMID or exe) as a short name for the media tile: the launcher index, else the
-    // exe name without ".exe", else "Media".
-    private string MediaAppName(string? id)
-    {
-        if (string.IsNullOrWhiteSpace(id)) return "Media";
-        if (_index?.FindApp(id) is { } app) return app.Name;
-        var file = Path.GetFileName(id);
-        return file.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? Path.GetFileNameWithoutExtension(file) : "Media";
     }
 
     // Plan 12 (renamed to NotWin): %AppData%\NothingShell is copied into %AppData%\NotWin when the new folder has no

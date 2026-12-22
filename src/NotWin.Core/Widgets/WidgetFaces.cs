@@ -233,6 +233,17 @@ public static class FileFace
         return name.Length > 0 ? name : Path.GetFileName(trimmed) is { Length: > 0 } f ? f : path;
     }
 
+    /// <summary>"0 KB", "240 KB", "1.2 MB", "3.4 GB".</summary>
+    public static string Size(long bytes)
+    {
+        double v = Math.Max(0, bytes) / 1024.0;
+        if (v < 999.5) return string.Create(CultureInfo.InvariantCulture, $"{Math.Ceiling(v):0} KB");
+        v /= 1024;
+        var unit = v < 999.5 ? "MB" : "GB";
+        if (unit == "GB") v /= 1024;
+        return string.Create(CultureInfo.InvariantCulture, $"{v.ToString(v < 9.95 ? "0.0" : "0", CultureInfo.InvariantCulture)} {unit}");
+    }
+
     /// <summary>"JUST NOW", "12 MIN AGO", "3H AGO", "YESTERDAY", "MON", "18 DEC", "18 DEC 2024".</summary>
     public static string When(DateTime changed, DateTime now)
     {

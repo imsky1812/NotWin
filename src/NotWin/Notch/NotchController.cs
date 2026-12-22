@@ -113,7 +113,7 @@ public sealed class NotchController : IDisposable, IDashboardHost
     {
         var n = new NotchNotification("", title, text);
         _machine.Notify(n, DateTimeOffset.Now);
-        if (_machine.CurrentNotification == n) _window.SetNotification(n, TileChrome.IconImage(icon));
+        if (_machine.CurrentNotification == n) _window.SetNotification(n, null, icon);
         Render();
     }
 
@@ -130,15 +130,15 @@ public sealed class NotchController : IDisposable, IDashboardHost
     private void OnTimerChanged()
     {
         if (_timer is null) return;
-        _window.SetTimer(_timer.Fraction, _timer.Text, _timer.Running, _timer.FlashOn);
+        _window.SetTimer(_timer.Fraction, _timer.Text, _timer.FlashOn);
         _machine.SetTimerRunning(_timer.Running);
         Render();
     }
 
-    public void SetMusic(bool playing, ImageSource? art, string? title = null, string? artist = null)
+    public void SetMusic(Media.MediaSnapshot m)
     {
-        _machine.SetMusicPlaying(playing);
-        _window.SetMusic(art, title, artist);
+        _machine.SetMusicPlaying(m.Playing);
+        _window.SetMusic(m);
         Render();
     }
 

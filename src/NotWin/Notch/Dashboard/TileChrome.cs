@@ -61,12 +61,13 @@ public static class TileChrome
     }
 
     /// <summary>A 24-unit line icon from <c>NotchIcons.xaml</c> drawn at <paramref name="size"/> DIP.</summary>
-    public static FrameworkElement Icon(string name, double size, Brush? stroke = null)
+    public static FrameworkElement Icon(string name, double size, Brush? stroke = null, Brush? fill = null)
     {
         var path = new Path
         {
             Data = (Geometry)Icons["Icon." + name],
             Stroke = stroke ?? Text,
+            Fill = fill,
             StrokeThickness = 1.6,
             StrokeStartLineCap = PenLineCap.Round,
             StrokeEndLineCap = PenLineCap.Round,
@@ -74,39 +75,6 @@ public static class TileChrome
         };
         var canvas = new Canvas { Width = 24, Height = 24, Children = { path } };
         return new Viewbox { Width = size, Height = size, Child = canvas, SnapsToDevicePixels = true };
-    }
-
-    /// <summary>A line icon as an image (white strokes on transparent), e.g. for the notch's own notification cards.</summary>
-    public static ImageSource IconImage(string name)
-    {
-        var pen = new Pen(Text, 1.6) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round };
-        var group = new DrawingGroup();
-        group.Children.Add(new GeometryDrawing(Brushes.Transparent, null, new RectangleGeometry(new Rect(0, 0, 24, 24))));
-        group.Children.Add(new GeometryDrawing(null, pen, (Geometry)Icons["Icon." + name]));
-        var image = new DrawingImage(group);
-        image.Freeze();
-        return image;
-    }
-
-    /// <summary>Header row: icon 16, title (Geist SemiBold 13), optional right-aligned element (mockup <c>.hd</c>).</summary>
-    public static DockPanel Header(string icon, string title, UIElement? right = null)
-    {
-        var row = new DockPanel { LastChildFill = true };
-        if (right is not null)
-        {
-            DockPanel.SetDock(right, System.Windows.Controls.Dock.Right);
-            row.Children.Add(right);
-        }
-        var ic = Icon(icon, 16);
-        ic.Margin = new Thickness(0, 0, 8, 0);
-        DockPanel.SetDock(ic, System.Windows.Controls.Dock.Left);
-        row.Children.Add(ic);
-        row.Children.Add(new TextBlock
-        {
-            Text = title, FontFamily = Font, FontWeight = FontWeights.SemiBold, FontSize = 13, Foreground = Text,
-            VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis,
-        });
-        return row;
     }
 
     /// <summary>Small uppercase label (Geist Mono 11, dim; Nothing design: labels are 11 px at the smallest).</summary>
@@ -130,21 +98,6 @@ public static class TileChrome
         Foreground = brush ?? Text,
         TextTrimming = TextTrimming.CharacterEllipsis,
     };
-
-    /// <summary>White circle with a dark play or pause glyph (mockup <c>.play</c>).</summary>
-    public static Border PlayButton(bool playing, double size)
-    {
-        var glyph = playing
-            ? Geometry.Parse("M 0 0 H 3.2 V 12 H 0 Z M 6.8 0 H 10 V 12 H 6.8 Z")
-            : Geometry.Parse("M 1 0 L 11 6 L 1 12 Z");
-        var path = new Path { Data = glyph, Fill = Dark, Width = 12, Height = 12, Stretch = Stretch.Uniform };
-        return new Border
-        {
-            Width = size, Height = size, CornerRadius = new CornerRadius(size / 2), Background = Text,
-            Child = new Viewbox { Width = size * 0.4, Height = size * 0.4, Child = path },
-            Cursor = System.Windows.Input.Cursors.Hand,
-        };
-    }
 
     /// <summary>Toggle switch 40×24 (mockup <c>.tg</c>): off #333 with a light knob; on #F2F2F2 with a dark knob.</summary>
     public static Border Toggle(bool on)

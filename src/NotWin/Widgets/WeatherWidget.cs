@@ -40,7 +40,7 @@ public sealed class WeatherWidget : IDesktopWidget
 
     private static string Deg(int t) => t.ToString(CultureInfo.InvariantCulture) + "°";
 
-    private static string Condition(WeatherKind k) => k switch
+    internal static string Condition(WeatherKind k) => k switch
     {
         WeatherKind.Clear => "Clear",
         WeatherKind.PartlyCloudy => "Partly cloudy",
@@ -133,13 +133,13 @@ public sealed class WeatherWidget : IDesktopWidget
     private static string N(int v) => v.ToString(CultureInfo.InvariantCulture);
 
     // One day's column: lit from its high down to its low on the scale all five days share; today's has now in red.
-    private static void Range(Face f, WeatherReport r, List<WeatherDay> days, int i, double x, double y, double pitch)
+    internal static void Range(Face f, WeatherReport r, List<WeatherDay> days, int i, double x, double y, double pitch, double dot = 4)
     {
         var (first, last) = WeatherScale.Rows([.. days.Select(d => (d.High, d.Low))], Rows)[i];
         (double, double) At(int k) => (x, y + k * pitch);
-        f.Field(Enumerable.Range(0, Rows).Where(k => k < first || k > last).Select(At), 4, WidgetTheme.Unlit);
-        f.Field(Enumerable.Range(first, last - first + 1).Select(At), 4, WidgetTheme.Text);
-        if (i == 0) f.Field([At(WeatherScale.Row(r.Temp, days.Max(d => d.High), days.Min(d => d.Low), Rows))], 7, TileChrome.Red);
+        f.Field(Enumerable.Range(0, Rows).Where(k => k < first || k > last).Select(At), dot, f.Inks.Unlit);
+        f.Field(Enumerable.Range(first, last - first + 1).Select(At), dot, f.Inks.Text);
+        if (i == 0) f.Field([At(WeatherScale.Row(r.Temp, days.Max(d => d.High), days.Min(d => d.Low), Rows))], dot * 1.75, TileChrome.Red);
     }
 
     public void Dispose() => _weather.Changed -= Fill;

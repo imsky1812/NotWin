@@ -45,17 +45,7 @@ public sealed class PlaceholderTile(TileKind kind) : ITileView
         _ => "settings",
     };
 
-    public FrameworkElement Build(TileSize size)
-    {
-        var stack = new System.Windows.Controls.StackPanel();
-        var icon = TileChrome.Icon(IconName(kind), 20);
-        icon.Margin = new Thickness(0, 0, 0, 6);
-        stack.Children.Add(icon);
-        var label = TileChrome.Label(Title(kind));
-        label.HorizontalAlignment = HorizontalAlignment.Center;
-        stack.Children.Add(label);
-        return TileChrome.Tile(stack, center: true);
-    }
+    public FrameworkElement Build(TileSize size) => Tiles.ToolTile.Draw(kind, size);
 
     public void Opened() { }
     public void Closed() { }

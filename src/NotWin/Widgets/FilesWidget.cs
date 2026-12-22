@@ -84,13 +84,7 @@ public sealed class FilesWidget : IDesktopWidget
         return f;
     }
 
-    private static void Page(Face f, double x, double y, Brush fill)
-    {
-        const double w = 50, h = 64;
-        var g = Geometry.Parse(string.Create(CultureInfo.InvariantCulture, $"M 6 0 H {w - 14} L {w} 14 V {h - 6} Q {w} {h} {w - 6} {h} H 6 Q 0 {h} 0 {h - 6} V 6 Q 0 0 6 0 Z"));
-        f.Put(new System.Windows.Shapes.Path { Data = g, Fill = WidgetTheme.Popup, Stroke = WidgetTheme.Popup, StrokeThickness = 5 }, x, y); // hides the page behind
-        f.Put(new System.Windows.Shapes.Path { Data = g, Fill = fill }, x, y);
-    }
+    private static void Page(Face f, double x, double y, Brush fill) => f.Sheet(x, y, 50, 64, WidgetTheme.Popup, fill);
 
     // Off the UI thread: a path on a sleeping drive or an unreachable share can take seconds to answer.
     private static void Describe(string path, TextBlock tag, TextBlock? when)

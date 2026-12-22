@@ -454,9 +454,10 @@ public sealed class DashboardView : IDisposable
     {
         tile.IsHitTestVisible = false;
         // A press on the tile body starts a drag (after 6 DIP of movement); chip and ✕ still take plain clicks.
+        var radius = tile is Border { CornerRadius.TopLeft: > 0 } b ? b.CornerRadius.TopLeft : 22; // round tiles stay round
         var outline = new Rectangle
         {
-            Stroke = DashChrome.Dim, StrokeThickness = 1.5, StrokeDashArray = [3, 2], RadiusX = 22, RadiusY = 22,
+            Stroke = DashChrome.Dim, StrokeThickness = 1.5, StrokeDashArray = [3, 2], RadiusX = radius, RadiusY = radius,
             IsHitTestVisible = false,
         };
         var (cw, ch) = TileRules.Cells(spec.Size);
@@ -526,11 +527,12 @@ public sealed class DashboardView : IDisposable
             var page = p;
             var dot = new Ellipse
             {
-                Width = 6, Height = 6, Margin = new Thickness(6, 0, 0, 0), Cursor = Cursors.Hand,
-                Fill = p == _page ? DashChrome.Text : DashChrome.Chip,
+                Width = p == _page ? 7 : 5, Height = p == _page ? 7 : 5, Cursor = Cursors.Hand, // red = where you are now
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+                Fill = p == _page ? DashChrome.Red : DashChrome.Unlit,
             };
-            // A wider transparent hit area: 6 DIP dots are hard to click.
-            var hit = new Border { Background = Brushes.Transparent, Padding = new Thickness(2, 5, 2, 5), Child = dot };
+            // A wider transparent hit area: such small dots are hard to click.
+            var hit = new Border { Background = Brushes.Transparent, Width = 14, Height = 16, Child = dot };
             hit.MouseLeftButtonUp += (_, e) => { e.Handled = true; PageRequested?.Invoke(page); };
             _dots.Children.Add(hit);
             _dotHits.Add((hit, page));

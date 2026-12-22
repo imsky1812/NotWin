@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using NotWin.Clips;
 using NotWin.Core.Forecast;
+using NotWin.Forecast;
 using NotWin.Media;
 using NotWin.Timing;
 using NotWin.Notch;
@@ -22,43 +23,20 @@ public sealed class NotchTileLayoutTests
     private static Rect Bounds(FrameworkElement e, Visual root) =>
         e.TransformToAncestor(root).TransformBounds(new Rect(0, 0, e.ActualWidth, e.ActualHeight));
 
-    [Theory]
-    [InlineData(152, 58, false)]   // a 2×1 tile's content area
-    [InlineData(152, 152, true)]   // a 2×2 tile's content area
-    public void Weather_TemperatureAndCity_DoNotOverlap(double w, double h, bool big) => OnSta(() =>
+    // Checked with a usual city name beside "-12°": both in full and apart (every size and scale: NotchGalleryTests).
+    [Fact]
+    public void Weather_TemperatureAndCity_InFullAndApart() => OnSta(() =>
     {
-        var place = new WeatherPlace("Ghaziabad Extended Name", "IN", 28.6, 77.4);
-        var view = big ? WeatherTile.Big(place, Report, false) : WeatherTile.Wide(place, Report, false);
-        var host = new Border { Width = w, Height = h, Child = view };
-        host.Measure(new Size(w, h));
-        host.Arrange(new Rect(0, 0, w, h));
-        host.UpdateLayout();
-        var temp = ClockWidgetsTests.Tree(host).OfType<DotMatrix>().First();
-        var city = ClockWidgetsTests.Tree(host).OfType<TextBlock>().First(t => t.Text.StartsWith("GHAZIABAD", StringComparison.Ordinal));
-        var a = Bounds(temp, host);
-        var b = Bounds(city, host);
-        Assert.False(a.IntersectsWith(b) && a.Right > b.Left + 0.5, $"temp {a} overlaps city {b}");
-        Assert.True(a.Right <= w + 0.5 && b.Right <= w + 0.5, "both fit the tile");
-    });
-
-    // A usual city name and the high / low read in full beside "-12°", nothing cut to "GHA…" or "↑25…".
-    [Theory]
-    [InlineData(152, 58, false)]
-    [InlineData(152, 152, true)]
-    public void Weather_CityAndRange_ShowInFull(double w, double h, bool big) => OnSta(() =>
-    {
-        var place = new WeatherPlace("Ghaziabad", "IN", 28.6, 77.4);
-        var view = big ? WeatherTile.Big(place, Report, false) : WeatherTile.Wide(place, Report, false);
-        var host = new Border { Width = w, Height = h, Child = view };
-        host.Measure(new Size(w, h));
-        host.Arrange(new Rect(0, 0, w, h));
-        host.UpdateLayout();
-        foreach (var t in ClockWidgetsTests.Tree(host).OfType<TextBlock>().Where(t => t.Text.StartsWith("GHAZIABAD", StringComparison.Ordinal) || t.Text.Contains('↑') || t.Text.Contains('↓')))
-        {
-            var full = new TextBlock { Text = t.Text, FontFamily = t.FontFamily, FontSize = t.FontSize, FontWeight = t.FontWeight };
-            full.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-            Assert.True(t.ActualWidth + 0.5 >= full.DesiredSize.Width, $"'{t.Text}' cut: {t.ActualWidth} < {full.DesiredSize.Width}");
-        }
+        var dir = Path.Combine(Path.GetTempPath(), "nw-weather-" + Guid.NewGuid().ToString("N"));
+        var weather = new WeatherService(dir);
+        WidgetGalleryTests.SetPrivate(weather, "Place", new WeatherPlace("Ghaziabad", "IN", 28.6, 77.4));
+        WidgetGalleryTests.SetPrivate(weather, "Current", Report);
+        using var tile = new WeatherTile(weather, () => { });
+        var host = Host(tile.Build(Core.Notch.TileSize.Big), 178, 178);
+        var temp = ClockWidgetsTests.Tree(host).OfType<DotMatrix>().Single(d => d.Text == "-12°");
+        var city = ClockWidgetsTests.Tree(host).OfType<TextBlock>().Single(t => t.Text == "Ghaziabad");
+        Assert.False(Bounds(temp, host).IntersectsWith(Bounds(city, host)));
+        AssertNotCut(city);
     });
 
     private static Border Host(FrameworkElement view, double w, double h)
@@ -103,7 +81,7 @@ public sealed class NotchTileLayoutTests
     public void Media_SeekDots_SpanTheTile() => OnSta(() =>
     {
         using var media = new MediaSessionService(() => Task.FromResult<NotWin.Media.ISessionManager?>(null));
-        var tile = new MediaTile(media, _ => "App");
+        var tile = new MediaTile(media);
         var host = Host(tile.Build(Core.Notch.TileSize.Big), 178, 178);
         var bar = ClockWidgetsTests.Tree(host).OfType<DotBar>().Single();
         var inner = 178 - 2 * 12; // the tile's padding

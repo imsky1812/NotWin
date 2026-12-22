@@ -90,22 +90,25 @@ public sealed class NotesWidget : IDesktopWidget
         _host.Child = f;
     }
 
-    // Checklist rows: a ring (ticked when done), the text, dotted rules between.
-    private static void Rows(Face f, IEnumerable<NoteItem> items, double x, double y, double pitch, double width, double size, bool ruleAbove)
+    /// <summary>Checklist rows: a ring (ticked when done), the text, dotted rules between. Everything follows the text's size.</summary>
+    internal static void Rows(Face f, IEnumerable<NoteItem> items, double x, double y, double pitch, double width, double size, bool ruleAbove)
     {
+        var k = Math.Min(1, size / 15);
+        var r = 7 * k;
         var first = true;
         foreach (var item in items)
         {
             if (ruleAbove || !first) f.Rule(x, y - pitch * 0.62, width, 6, 1.6);
             first = false;
+            var mid = y - 5 * k;
             if (item.Done)
             {
-                f.Circle(x + 7, y - 5, 7, WidgetTheme.Unlit);
-                f.Line(x + 4, y - 5, x + 6.4, y - 2.4, WidgetTheme.Text, 1.6);
-                f.Line(x + 6.4, y - 2.4, x + 10.4, y - 7.4, WidgetTheme.Text, 1.6);
+                f.Circle(x + r, mid, r, f.Inks.Unlit);
+                f.Line(x + 4 * k, mid, x + 6.4 * k, mid + 2.6 * k, f.Inks.Text, 1.6 * k);
+                f.Line(x + 6.4 * k, mid + 2.6 * k, x + 10.4 * k, mid - 2.4 * k, f.Inks.Text, 1.6 * k);
             }
-            else f.Circle(x + 7, y - 5, 7, null, WidgetTheme.Dim, 1.6);
-            var text = f.Text(item.Text.ReplaceLineEndings(" "), x + 24, y, size, FontWeights.Medium, item.Done ? WidgetTheme.Dim : null, max: width - 24);
+            else f.Circle(x + r, mid, r, null, f.Inks.Dim, 1.6 * k);
+            var text = f.Text(item.Text.ReplaceLineEndings(" "), x + 24 * k, y, size, FontWeights.Medium, item.Done ? f.Inks.Dim : null, max: width - 24 * k);
             if (item.Done) text.TextDecorations = TextDecorations.Strikethrough;
             y += pitch;
         }

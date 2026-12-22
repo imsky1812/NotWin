@@ -1,27 +1,27 @@
+using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
-using Rectangle = System.Windows.Shapes.Rectangle;
 using Path = System.IO.Path;
 using NotWin.Core.Notch;
 using NotWin.Core.Shelving;
-using NotWin.Dock;
+using NotWin.Core.Widgets;
+using NotWin.Widgets;
 
 namespace NotWin.Notch.Dashboard.Tiles;
 
 /// <summary>
-/// File shelf tile (mockup <c>NR.shelf</c>, spec §6.4): drop files to hold them (references, not copies); click a
-/// file to copy it (then Ctrl+V in WhatsApp, a chat or a folder), or drag it out. 1×1 icon + "SHELF · N"; 2×1 / 2×2 header with the count, then a dashed drop area when empty or the
-/// file chips (icon + name, ✕ on hover). Saved to shelf.json; missing files are dropped on load. Names never logged.
+/// File shelf tile (redesigned 2026-12-23 like the desktop Files widget, spec §6.4): drop files to hold them (references,
+/// not copies); click a file to copy it (then Ctrl+V in WhatsApp, a chat or a folder), or drag it out. 1×1 a stack of
+/// pages and the count; 2×1 the files' types; 2×2 with their names and sizes, ✕ under the pointer. Empty: a dotted drop
+/// area. Saved to shelf.json; missing files are dropped on load. Names never logged.
 /// </summary>
 public sealed class ShelfTile : ITileView, IFileDropTarget
 {
-    private static Brush ChipBrush => DashChrome.Chip;
     private readonly ShelfStore _store;
     private readonly ShelfList _shelf;
-    private readonly AppIconCache _icons;
     private TileSize _size;
     private Border? _tile;
     private Point _down;
@@ -34,10 +34,9 @@ public sealed class ShelfTile : ITileView, IFileDropTarget
         return false;
     }
 
-    public ShelfTile(ShelfStore store, AppIconCache icons)
+    public ShelfTile(ShelfStore store)
     {
         _store = store;
-        _icons = icons;
         _shelf = ShelfList.From(store.Load(), p => File.Exists(p) || Directory.Exists(p));
     }
 
@@ -48,86 +47,97 @@ public sealed class ShelfTile : ITileView, IFileDropTarget
         _size = size;
         // Drops arrive through the notch window (WM_DROPFILES, see FileDropNative), not WPF drag-and-drop: OLE drops
         // from Explorer cannot reach this High-integrity process.
-        _tile = DashChrome.Tile(new Grid(), center: size == TileSize.One);
-        Fill();
+        _tile = DashChrome.Card(Draw());
         return _tile;
     }
 
     private void Fill()
     {
-        if (_tile is null) return;
-        var count = _shelf.Paths.Count;
+        if (_tile is not null) _tile.Child = Draw();
+    }
+
+    private Face Draw()
+    {
+        var f = Face.Tile(_size);
+        var paths = _shelf.Paths;
+        var count = Math.Min(paths.Count, 99).ToString(CultureInfo.InvariantCulture);
         if (_size == TileSize.One)
         {
-            var stack = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-            var icon = DashChrome.Icon("shelf", 20);
-            icon.Margin = new Thickness(0, 0, 0, 6);
-            stack.Children.Add(icon);
-            var label = DashChrome.Label($"Shelf · {count}");
-            label.HorizontalAlignment = HorizontalAlignment.Center;
-            stack.Children.Add(label);
-            _tile.Child = stack;
-            return;
+            if (paths.Count == 0) f.Icon("shelf", 27, 17, 30, DashChrome.Dim);
+            else
+            {
+                if (paths.Count > 2) f.Sheet(34, 10, 27, 34, DashChrome.CardFill, DashChrome.Unlit);
+                if (paths.Count > 1) f.Sheet(28, 13.5, 27, 34, DashChrome.CardFill, DashChrome.Dim);
+                f.Sheet(21, 17, 27, 34, DashChrome.CardFill, DashChrome.Text);
+                Describe(paths[0], f.Text(FileFace.Tag(paths[0]), 34.5, 39, 8, FontWeights.SemiBold, DashChrome.Dark, At.Middle, font: DashChrome.Mono), null);
+            }
+            f.Label("Shelf", 12, 71, size: 9.5);
+            f.Label(count, 72, 71, DashChrome.Text, At.End, 9.5);
+            return f;
         }
-        var panel = new DockPanel();
-        var header = DashChrome.Header("shelf", "Shelf", DashChrome.Label(count == 1 ? "1 file" : $"{count} files"));
-        DockPanel.SetDock(header, System.Windows.Controls.Dock.Top);
-        panel.Children.Add(header);
-        if (count == 0) panel.Children.Add(DropArea());
-        else
+        if (paths.Count == 0)
         {
-            var wrap = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
-            for (var i = 0; i < count; i++) wrap.Children.Add(Chip(i, _shelf.Paths[i]));
-            panel.Children.Add(new ScrollViewer { Content = wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden });
+            if (_size == TileSize.Wide)
+            {
+                f.Track(8, 8, 162, 68, 14, 64, 2.2);
+                f.Icon("down", 22, 30, 24);
+                f.Text("Drop files here", 56, 40, 13, FontWeights.Medium);
+                f.Label("Click = copy", 56, 55, size: 9);
+            }
+            else
+            {
+                f.Track(12, 12, 154, 154, 14, 72, 2.4);
+                f.Icon("down", 77, 56, 24);
+                f.Text("Drop files here", 89, 103, 13, FontWeights.Medium, at: At.Middle);
+                f.Label("Click = copy", 89, 120, null, At.Middle, 9);
+            }
+            return f;
         }
-        _tile.Child = panel;
+        var big = _size == TileSize.Big;
+        f.Text("Shelf", 14, big ? 29 : 27, big ? 15 : 14, FontWeights.Medium);
+        f.Dots(count, 164, big ? 15 : 14, 2.2, 0.8, at: At.End);
+        // More files than fit are a scroll away; the count says how many there are.
+        System.Windows.Controls.Panel files = big ? new StackPanel() : new WrapPanel();
+        for (var i = 0; i < paths.Count; i++) files.Children.Add(Chip(i, paths[i], big));
+        f.Put(new ScrollViewer
+        {
+            Width = big ? 150 : 158, Height = big ? 127 : 40, Content = files, Focusable = false, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden,
+        }, 14, big ? 43 : 38);
+        return f;
     }
 
-    // Mockup .drop: dashed #3A3A3A, radius 14, "Drop files here" / "DRAG OUT TO USE".
-    private static FrameworkElement DropArea()
+    // Off the UI thread: a path on a sleeping drive or an unreachable share can take seconds to answer.
+    private static void Describe(string path, TextBlock tag, TextBlock? size)
     {
-        var text = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 10, 0) };
-        var line = DashChrome.Body("Drop files here", 12, FontWeights.Normal, DashChrome.Muted);
-        line.HorizontalAlignment = HorizontalAlignment.Center;
-        text.Children.Add(line);
-        var hint = DashChrome.Label("Click to copy · drag out");
-        hint.Margin = new Thickness(0, 4, 0, 0);
-        hint.HorizontalAlignment = HorizontalAlignment.Center;
-        // Wraps inside the dashed box instead of running past it (user 2026-11-27).
-        hint.TextTrimming = TextTrimming.None;
-        hint.TextWrapping = TextWrapping.Wrap;
-        hint.TextAlignment = TextAlignment.Center;
-        text.Children.Add(hint);
-        var dashes = new Rectangle
+        _ = Task.Run(() =>
         {
-            Stroke = DashChrome.Dim, StrokeThickness = 1.5, StrokeDashArray = [3, 2], RadiusX = 14, RadiusY = 14,
-        };
-        return new Grid { Margin = new Thickness(0, 8, 0, 0), Children = { dashes, text } };
+            try
+            {
+                if (Directory.Exists(path)) { Set(tag, "DIR"); Set(size, "FOLDER"); }
+                else if (new FileInfo(path) is { Exists: true } file) Set(size, FileFace.Size(file.Length));
+                else Set(size, "NOT FOUND");
+            }
+            catch (Exception e) { Log.Info($"shelf file details failed: {e.GetType().Name}"); } // never a path in the log
+        });
+        static void Set(TextBlock? t, string text) => t?.Dispatcher.BeginInvoke(() => t.Text = text);
     }
 
-    private FrameworkElement Chip(int index, string path)
+    // One file: its type in a chip (the first one filled), and in the 2×2 its name and size; ✕ under the pointer.
+    private FrameworkElement Chip(int index, string path, bool big)
     {
-        var name = new TextBlock
+        var chip = Face.Strip(big ? 150 : 39, big ? 43 : 42).Clickable();
+        chip.ToolTip = Path.GetFileName(path.TrimEnd('\\'));
+        chip.Box(0, 0, 32, 32, 9, index == 0 ? DashChrome.Text : DashChrome.Disc);
+        var tag = chip.Text(FileFace.Tag(path), 16, 19, 8.5, FontWeights.Medium, index == 0 ? DashChrome.Dark : null, At.Middle, font: DashChrome.Mono);
+        var name = big ? chip.Text(FileFace.Name(path), 41, 14, 12.5, FontWeights.Medium, max: 94) : tag;
+        Describe(path, tag, big ? chip.Label("", 41, 27, size: 9) : null);
+        var x = new Border
         {
-            Text = Path.GetFileName(path.TrimEnd('\\')), FontFamily = DashChrome.Font, FontSize = 11, Foreground = DashChrome.Text,
-            MaxWidth = 92, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(6, 0, 0, 0),
+            Width = 16, Height = 16, CornerRadius = new CornerRadius(8), Background = DashChrome.Red, Visibility = Visibility.Hidden, Cursor = Cursors.Hand,
+            Child = new TextBlock { Text = "✕", FontSize = 8, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
         };
-        var x = new TextBlock
-        {
-            Text = "✕", FontSize = 9, Foreground = DashChrome.Dim, Margin = new Thickness(6, 0, 0, 0), Visibility = Visibility.Hidden,
-            VerticalAlignment = VerticalAlignment.Center, Cursor = Cursors.Hand, Background = Brushes.Transparent,
-        };
+        chip.Put(x, big ? 134 : 20, big ? 8 : 0);
         x.MouseLeftButtonUp += (_, e) => { e.Handled = true; _shelf.Remove(index); Save(); };
-        var row = new StackPanel { Orientation = Orientation.Horizontal };
-        row.Children.Add(new Image { Source = _icons.Get(path, 48), Width = 24, Height = 24 });
-        row.Children.Add(name);
-        row.Children.Add(x);
-        var chip = new Border
-        {
-            Background = ChipBrush, CornerRadius = new CornerRadius(10), Padding = new Thickness(6, 4, 8, 4),
-            Margin = new Thickness(0, 0, 6, 6), Child = row, Cursor = Cursors.Hand, ToolTip = Path.GetFileName(path),
-        };
         chip.MouseEnter += (_, _) => x.Visibility = Visibility.Visible;
         chip.MouseLeave += (_, _) => x.Visibility = Visibility.Hidden;
         var pressedHere = false;
@@ -152,9 +162,11 @@ public sealed class ShelfTile : ITileView, IFileDropTarget
             if (_dragged || !wasHere) return;
             e.Handled = true;
             if (!ShelfClipboard.Copy([path])) return;
-            name.Text = "Copied ✓";
+            var was = name.Text;
+            if (was is "Copied ✓" or "✓") return; // clicked again before the first one faded
+            name.Text = big ? "Copied ✓" : "✓";
             var back = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1.4) };
-            back.Tick += (_, _) => { back.Stop(); name.Text = Path.GetFileName(path.TrimEnd('\\')); };
+            back.Tick += (_, _) => { back.Stop(); name.Text = was; };
             back.Start();
         };
         chip.MouseMove += (_, e) =>

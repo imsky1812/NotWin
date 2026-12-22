@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -6,19 +7,18 @@ using System.Windows.Media;
 using NotWin.Clips;
 using NotWin.Core.Clips;
 using NotWin.Core.Notch;
+using NotWin.Widgets;
 
 namespace NotWin.Notch.Dashboard.Tiles;
 
 /// <summary>
-/// Clipboard tile (mockup <c>NR.clip</c>, <c>.clip</c>): 1×1 icon, count in dots and label; 2×1 the newest item;
-/// 2×2 up to three items. Clicking an item copies it again. The expand icon replaces the grid with the whole list
-/// (✕ per row, CLEAR), which holds the notch open until "‹ Clipboard".
+/// Clipboard tile (redesigned 2026-12-23): 1×1 the count in dots; 2×1 the last copy large; 2×2 the last three, each with
+/// what it is (text, a colour, a picture). Clicking an item copies it again. The 1×1, or the line with the title and the
+/// count, opens the whole list over the grid (✕ per row, CLEAR) until "‹ Clipboard". The text is never logged.
 /// </summary>
 public sealed class ClipboardTile : ITileView
 {
-    private static Brush First => DashChrome.Chip;
-    private static Brush Hover => DashChrome.ChipHover;
-    private static Brush Muted => DashChrome.Muted;
+    private const double RowHeight = 43, ListWidth = 690;
     private readonly ClipboardService _clips;
     private readonly Func<IDashboardHost> _host;
     private TileSize _size;
@@ -38,128 +38,109 @@ public sealed class ClipboardTile : ITileView
     public FrameworkElement Build(TileSize size)
     {
         _size = size;
-        _tile = DashChrome.Tile(new Grid(), center: size == TileSize.One);
-        Fill();
+        _tile = DashChrome.Card(Draw());
         return _tile;
     }
 
     private void OnChanged()
     {
         if (!_open) return;
-        Fill();
+        if (_tile is not null) _tile.Child = Draw();
         if (_list is not null) FillList();
     }
 
-    private void Fill()
+    private Face Draw()
     {
-        if (_tile is null) return;
+        var f = Face.Tile(_size);
         var items = _clips.History.Items;
-        if (_size == TileSize.One)
+        var count = Math.Min(items.Count, 99).ToString(CultureInfo.InvariantCulture);
+        switch (_size)
         {
-            var stack = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-            var icon = DashChrome.Icon("clip", 20);
-            icon.Margin = new Thickness(0, 0, 0, 4);
-            stack.Children.Add(icon);
-            stack.Children.Add(new DotMatrix
-            {
-                Text = Math.Min(items.Count, 99).ToString(System.Globalization.CultureInfo.InvariantCulture),
-                Dot = 3, Gap = 1, Fill = DashChrome.Text, HorizontalAlignment = HorizontalAlignment.Center,
-            });
-            var label = DashChrome.Label("Clipboard");
-            label.Margin = new Thickness(0, 4, 0, 0);
-            label.HorizontalAlignment = HorizontalAlignment.Center;
-            stack.Children.Add(label);
-            _tile.Child = stack;
-            return;
+            case TileSize.One:
+                f.Dots(count, 14, 15, 3.4, 1.1, items.Count == 0 ? DashChrome.Dim : null);
+                f.Label("Clips", 14, 69, size: 10);
+                f.Icon("clip", 57, 57, 15, DashChrome.Dim);
+                f.Hit(0, 0, 84, 84, Expand);
+                break;
+            case TileSize.Wide:
+                f.Label(items.Count == 0 ? "Clipboard" : "Last copied", 14, 25, size: 10);
+                if (items.Count > 1) f.Label($"+{items.Count - 1}", 164, 25, DashChrome.Text, At.End, 10);
+                if (items.Count == 0) { f.Text("Nothing copied yet", 14, 50, 14, null, DashChrome.Dim); break; }
+                Hero(f, items[0]);
+                f.Hit(0, 32, 178, 52, () => _clips.Copy(items[0])).ToolTip = "Copy again";
+                f.Hit(0, 0, 178, 32, Expand).ToolTip = "Show all";
+                break;
+            default:
+                f.Text("Clipboard", 14, 29, 15, FontWeights.Medium);
+                f.Dots(count, 164, 15, 2.2, 0.8, items.Count == 0 ? DashChrome.Dim : null, At.End);
+                if (items.Count == 0) { f.Rule(14, 43.75, 150, 5, 1.5); f.Text("Nothing copied yet", 14, 69, 12.5, null, DashChrome.Dim); break; }
+                for (var i = 0; i < Math.Min(3, items.Count); i++) f.Put(Row(items[i], 150, null), 14, 43 + i * RowHeight);
+                f.Hit(0, 0, 178, 42, Expand).ToolTip = "Show all";
+                break;
         }
-        var panel = new DockPanel();
-        var expand = new Border { Background = Brushes.Transparent, Cursor = Cursors.Hand, Child = DashChrome.Icon("expand", 16, DashChrome.Dim) };
-        expand.MouseLeftButtonUp += (_, e) => { e.Handled = true; Expand(); };
-        var header = DashChrome.Header("clip", "Clipboard", expand);
-        DockPanel.SetDock(header, System.Windows.Controls.Dock.Top);
-        panel.Children.Add(header);
-        var rows = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
-        var show = items.Take(_size == TileSize.Wide ? 1 : 3).ToList();
-        if (show.Count == 0) rows.Children.Add(DashChrome.Label("Nothing copied yet"));
-        for (var i = 0; i < show.Count; i++) rows.Children.Add(Row(show[i], i == 0, null));
-        panel.Children.Add(rows);
-        _tile.Child = panel;
+        return f;
     }
 
-    // One clipboard line (mockup .clip div): mono 11, one line, newest on #222; click copies it again. Images show a
-    // small thumbnail and their size (user request 2026-11-19).
-    private Border Row(ClipItem item, bool first, Action? remove)
+    private void Hero(Face f, ClipItem item)
     {
-        FrameworkElement line;
+        if (!item.IsImage && ClipFace.Color(item.Text) is null)
+        {
+            f.Lines(ClipFace.OneLine(item.Text), 14, 48, 152, 2, 14, 18);
+            return;
+        }
+        Mark(f, item, 14, 37, 32);
+        f.Text(Says(item), 56, 58, 13, null, max: 108, font: DashChrome.Mono);
+    }
+
+    private static string Says(ClipItem item) => item.IsImage ? $"{item.Width} × {item.Height}" : ClipFace.OneLine(item.Text);
+
+    // What it is: the picture itself (user request 2026-11-19), the colour itself, or "Aa".
+    private void Mark(Face f, ClipItem item, double x, double y, double size)
+    {
+        var r = size * 0.27;
         if (item.IsImage)
         {
-            // Thumbnail and pixel size; the thumbnail already says "image", so the size gets the room
-            // (user 2026-11-27: "IMAGE · 970 ×" was cut off).
             var thumb = _clips.Thumbnail(item.ImageId!);
-            var row1 = new Grid { VerticalAlignment = VerticalAlignment.Center };
-            row1.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            row1.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 0 });
-            row1.Children.Add(new Border
-            {
-                Width = 28, Height = 20, CornerRadius = new CornerRadius(5), Margin = new Thickness(0, 0, 8, 0),
-                Background = thumb is null ? (first ? DashChrome.ChipHover : DashChrome.Chip) : new ImageBrush(thumb) { Stretch = Stretch.UniformToFill },
-            });
-            var size = new TextBlock
-            {
-                Text = $"{item.Width} × {item.Height}", FontFamily = DashChrome.Mono, FontSize = 11,
-                Foreground = first ? DashChrome.Text : Muted, VerticalAlignment = VerticalAlignment.Center,
-                TextTrimming = TextTrimming.CharacterEllipsis,
-            };
-            Grid.SetColumn(size, 1);
-            row1.Children.Add(size);
-            line = row1;
+            f.Box(x, y, size, size, r, thumb is null ? DashChrome.Disc : new ImageBrush(thumb) { Stretch = Stretch.UniformToFill });
+        }
+        else if (ClipFace.Color(item.Text) is { } c)
+        {
+            var box = f.Box(x, y, size, size, r, DashChrome.Frozen(c.R, c.G, c.B));
+            box.BorderBrush = DashChrome.Edge; // a colour like the tile's own still shows
+            box.BorderThickness = new Thickness(1);
         }
         else
         {
-            line = new TextBlock
-            {
-                Text = OneLine(item.Text ?? ""), FontFamily = DashChrome.Mono, FontSize = 11, Foreground = first ? DashChrome.Text : Muted,
-                TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center,
-            };
+            f.Box(x, y, size, size, r, DashChrome.Disc);
+            f.Text("Aa", x + size / 2, y + size * 0.65, 10.5, FontWeights.Medium, at: At.Middle);
         }
-        var content = new DockPanel();
-        if (remove is not null)
-        {
-            var x = new TextBlock
-            {
-                Text = "✕", FontSize = 10, Foreground = DashChrome.Dim, Margin = new Thickness(8, 0, 0, 0),
-                VerticalAlignment = VerticalAlignment.Center, Cursor = Cursors.Hand, Background = Brushes.Transparent,
-            };
-            x.MouseLeftButtonUp += (_, e) => { e.Handled = true; remove(); };
-            DockPanel.SetDock(x, System.Windows.Controls.Dock.Right);
-            content.Children.Add(x);
-        }
-        content.Children.Add(line);
-        var row = new Border
-        {
-            Child = content, CornerRadius = new CornerRadius(10), Padding = new Thickness(8, 6, 8, 6), Margin = new Thickness(0, 0, 0, 2),
-            Background = first ? First : Brushes.Transparent, Cursor = Cursors.Hand, ToolTip = null,
-        };
-        var normal = row.Background;
-        row.MouseEnter += (_, _) => row.Background = Hover;
-        row.MouseLeave += (_, _) => row.Background = normal;
-        row.MouseLeftButtonUp += (_, e) => { e.Handled = true; _clips.Copy(item); };
-        return row;
     }
 
-    private static string OneLine(string text)
+    // One copy: a dotted rule above, what it is, the text or the picture's size; a click copies it again.
+    private Face Row(ClipItem item, double width, Action? remove)
     {
-        var t = text.Trim();
-        var cut = t.IndexOfAny(['\r', '\n']);
-        if (cut >= 0) t = t[..cut] + " …";
-        return t.Length > 300 ? t[..300] : t;
+        var f = Face.Strip(width, RowHeight).Clickable();
+        var hover = f.Box(-5, 4, width + 10, 36, 10, Brushes.Transparent);
+        f.MouseEnter += (_, _) => hover.Background = DashChrome.DiscHover;
+        f.MouseLeave += (_, _) => hover.Background = Brushes.Transparent;
+        f.MouseLeftButtonUp += (_, e) => { e.Handled = true; _clips.Copy(item); };
+        f.Rule(0, 0.75, width, 5, 1.5);
+        Mark(f, item, 0, 9, 26);
+        var plain = !item.IsImage && ClipFace.Color(item.Text) is null;
+        f.Text(Says(item), 35, 26, plain ? 12.5 : 11.5, plain ? FontWeights.Medium : null, max: width - 35 - (remove is null ? 0 : 30), font: plain ? null : DashChrome.Mono);
+        if (remove is not null)
+        {
+            f.Text("✕", width - 8, 26, 10, null, DashChrome.Dim, At.End);
+            f.Hit(width - 28, 4, 28, 36, remove);
+        }
+        return f;
     }
 
     private void Expand()
     {
         var root = new DockPanel();
         var back = new StackPanel { Orientation = Orientation.Horizontal, Background = Brushes.Transparent, Cursor = Cursors.Hand };
-        back.Children.Add(DashChrome.Body("‹  Clipboard", 13, FontWeights.SemiBold));
+        back.Children.Add(DashChrome.Body("‹  Clipboard", 15, FontWeights.Medium));
         back.MouseLeftButtonUp += (_, e) => { e.Handled = true; _list = null; _host().CloseOverlay(); };
         var clear = DashChrome.Label("Clear");
         clear.Cursor = Cursors.Hand;
@@ -171,10 +152,14 @@ public sealed class ClipboardTile : ITileView
         head.Children.Add(back);
         DockPanel.SetDock(head, System.Windows.Controls.Dock.Top);
         root.Children.Add(head);
-        _list = new StackPanel();
+        _list = new StackPanel { Margin = new Thickness(8, 0, 8, 0) };
         var scroll = new ScrollViewer { Content = _list, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
-        if (Application.Current.TryFindResource("ScrollBar.Thin") is Style thin) scroll.Resources[typeof(ScrollBar)] = thin;
-        root.Children.Add(scroll);
+        if (Application.Current?.TryFindResource("ScrollBar.Thin") is Style thin) scroll.Resources[typeof(ScrollBar)] = thin;
+        root.Children.Add(new Border
+        {
+            Background = DashChrome.CardFill, BorderBrush = DashChrome.Edge, BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(22), Padding = new Thickness(8, 6, 6, 6), Child = scroll,
+        });
         FillList();
         _host().ShowOverlay(root);
     }
@@ -184,18 +169,23 @@ public sealed class ClipboardTile : ITileView
         if (_list is null) return;
         _list.Children.Clear();
         var items = _clips.History.Items;
-        if (items.Count == 0) _list.Children.Add(DashChrome.Label("Nothing copied yet"));
+        if (items.Count == 0)
+        {
+            var none = DashChrome.Body("Nothing copied yet", 12.5, FontWeights.Normal, DashChrome.Dim);
+            none.Margin = new Thickness(0, 12, 0, 0);
+            _list.Children.Add(none);
+        }
         for (var i = 0; i < items.Count; i++)
         {
             var index = i;
-            _list.Children.Add(Row(items[i], i == 0, () => _clips.Remove(index)));
+            _list.Children.Add(Row(items[i], ListWidth, () => _clips.Remove(index)));
         }
     }
 
     public void Opened()
     {
         _open = true;
-        Fill();
+        if (_tile is not null) _tile.Child = Draw();
     }
 
     public void Closed()

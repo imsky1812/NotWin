@@ -121,6 +121,16 @@ public sealed class WidgetFacesTests
         Assert.Equal(name, FileFace.Name(path));
     }
 
+    [Theory]
+    [InlineData(0, "0 KB")]
+    [InlineData(1, "1 KB")]
+    [InlineData(245_760, "240 KB")]
+    [InlineData(1_048_000, "1.0 MB")]
+    [InlineData(1_258_291, "1.2 MB")]
+    [InlineData(88_080_384, "84 MB")]
+    [InlineData(3_650_722_201, "3.4 GB")]
+    public void Files_Size(long bytes, string text) => Assert.Equal(text, FileFace.Size(bytes));
+
     [Fact]
     public void Files_When()
     {

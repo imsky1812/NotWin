@@ -29,16 +29,12 @@ public partial class NotchWindow : Window
     private const int WsExTransparent = 0x00000020;
     private static readonly Duration Resize = new(TimeSpan.FromMilliseconds(240)); // quicker (Plan 13 follow-up)
     private static readonly KeySpline Ease = new(0.2, 0.8, 0.2, 1);
-    private static readonly TimeSpan FillDelay = TimeSpan.FromMilliseconds(300), FillStep = TimeSpan.FromMilliseconds(70);
-    private static readonly Brush Lit = Frozen(0xE8, 0xE8, 0xE8), Red = Frozen(0xD7, 0x19, 0x21), Off = Frozen(0x22, 0x22, 0x22);
-    private static readonly Brush LitLight = Frozen(0x10, 0x10, 0x10), OffLight = Frozen(0xDD, 0xDD, 0xDD);
-    private static readonly Brush Green = Frozen(0x35, 0xD9, 0x6B); // charging: electric-green fill + bolt (user 2026-12-12)
-    private bool _batteryLow;
-    private bool _batteryCharging;
+    private static readonly TimeSpan FillDelay = TimeSpan.FromMilliseconds(300), FillStep = TimeSpan.FromMilliseconds(35);
+    private readonly PillFaces _faces = new(); // what the closed states show
     private readonly DispatcherTimer _eq;
     private readonly DispatcherTimer _fill;
-    private readonly SolidColorBrush _accent = new(Color.FromRgb(0xD7, 0x19, 0x21)); // animated: pulses while charging
-    private int _fillTarget;
+    private readonly DispatcherTimer _chase;
+    private int _ticks; // of the equalizer, to count seconds
     private bool _charging;
     private readonly Random _rng = new();
     private readonly EqualizerModel _eqModel = new();
@@ -53,7 +49,6 @@ public partial class NotchWindow : Window
     private double _openHeight = 232;
     private bool _typing;
     private nint _typingFrom; // the window that had the keyboard before Notes took it (final review #1)
-    private readonly Dashboard.GridTimerView _timerGrid = new(22, 5);
 
     /// <summary>Right-click on the open notch (spec §6.7: Settings).</summary>
     public event Action? SettingsRequested;
@@ -73,6 +68,7 @@ public partial class NotchWindow : Window
     public NotchWindow()
     {
         InitializeComponent();
+        for (var i = 0; i < _faces.Layers.Count; i++) Layers.Children.Insert(i, _faces.Layers[i]);
         Pill.RenderTransform = _pillShift; // used to slide the pill up off the top when the screen is covered
         SourceInitialized += (_, _) =>
         {
@@ -101,15 +97,14 @@ public partial class NotchWindow : Window
         // 20 fps while the music state is visible, off otherwise (spec §7).
         _eq = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(50) };
         _eq.Tick += (_, _) => StepEqualizer();
-        Equalizer.Accent = Red;
         _fill = new DispatcherTimer(DispatcherPriority.Render) { Interval = FillStep };
         _fill.Tick += (_, _) =>
         {
             _fill.Interval = FillStep;
-            if (PowerBar.Lit >= _fillTarget) { _fill.Stop(); return; }
-            PowerBar.Lit++;
+            if (!_faces.StepPower()) _fill.Stop();
         };
-        TimerGridHost.Child = _timerGrid;
+        _chase = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(110) }; // only while an app opens
+        _chase.Tick += (_, _) => _faces.StepOpening();
         _shrink.Tick += (_, _) =>
         {
             _shrink.Stop();
@@ -117,15 +112,15 @@ public partial class NotchWindow : Window
             _bigBand = false;
             Place();
         };
-        TrackClip.SizeChanged += (_, _) => UpdateMarquee();
-        PowerBar.Accent = _accent;
-        ApplyTheme();
         Theme.ShellTheme.Changed += ApplyTheme; // light / dark (user 2026-11-26)
         SystemEvents.DisplaySettingsChanged += OnDisplayChanged;
         Closed += (_, _) =>
         {
             SystemEvents.DisplaySettingsChanged -= OnDisplayChanged;
+            Theme.ShellTheme.Changed -= ApplyTheme;
             _eq.Stop();
+            _fill.Stop();
+            _chase.Stop();
             _meter.Dispose();
         };
     }
@@ -223,97 +218,35 @@ public partial class NotchWindow : Window
 
     // ---- content ----
 
-    public void SetClock(string hhmm) => Clock.Text = hhmm;
+    public void SetClock(string hhmm) => _faces.SetClock(hhmm);
 
-    public void SetBattery(bool hasBattery, int percent, bool charging)
-    {
-        BatteryPanel.Visibility = hasBattery ? Visibility.Visible : Visibility.Collapsed;
-        BatteryText.Text = $"{Math.Clamp(percent, 0, 100)}%";
-        BatteryFill.Width = 12 * Math.Clamp(percent, 0, 100) / 100.0;
-        var low = percent < 20 && !charging;
-        _batteryLow = low;
-        _batteryCharging = charging;
-        // Charging wins the colour: the fill (and the ⚡) go electric green. Else red when low, the theme's soft tone otherwise.
-        if (charging) BatteryFill.Background = Green;
-        else if (low) BatteryFill.Background = Red;
-        else BatteryFill.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, "Shell.Soft");
-        if (charging) Bolt.Foreground = Green; // only shown while charging, so green is its only visible colour
-        Bolt.Visibility = charging ? Visibility.Visible : Visibility.Collapsed;
-    }
+    public void SetBattery(bool hasBattery, int percent, bool charging) => _faces.SetBattery(hasBattery, percent, charging);
 
-    public void SetOpening(string name) => OpeningName.Text = name;
+    public void SetOpening(string name) => _faces.SetOpening(name);
 
-    /// <summary>The live Timer state's content (270x34: mini grid + dot countdown).</summary>
-    public void SetTimer(double fraction, string text, bool running, bool flash)
-    {
-        _timerGrid.Show(fraction, running, flash);
-        TimerText.Text = text;
-    }
+    /// <summary>The live Timer state's content.</summary>
+    public void SetTimer(double fraction, string text, bool flash) => _faces.SetTimer(fraction, text, flash);
 
     /// <summary>
-    /// Fills the plugged-in / unplugged card (<paramref name="charging"/> = the charger is in). Plugging in fills the
-    /// level dots one by one (the last lit dot red and pulsing); unplugging shows the level at once with a grey bolt.
+    /// Fills the plugged-in / unplugged card (<paramref name="charging"/> = the charger is in). Plugging in fills the level
+    /// dots column by column and the bolt pulses; unplugging shows the level at once.
     /// </summary>
     public void SetPower(bool charging, int percent)
     {
-        percent = Math.Clamp(percent, 0, 100);
         _charging = charging;
-        _fillTarget = percent == 0 ? 0 : (int)Math.Ceiling(percent / 10.0);
-        PowerLabel.Text = !charging ? "On battery" : percent >= 100 ? "Fully charged" : "Charging";
-        PowerBolt.Foreground = charging ? _accent : Frozen(0x6A, 0x6A, 0x6A);
-        PowerPercent.Text = percent.ToString(System.Globalization.CultureInfo.InvariantCulture);
         _fill.Stop();
-        if (charging)
-        {
-            PowerBar.Lit = 0;
-            _fill.Interval = FillDelay; // the first dot lights once the pill has widened and the card faded in
-            _fill.Start();
-        }
-        else PowerBar.Lit = _fillTarget;
+        _faces.SetPower(charging, percent);
+        if (!charging) return;
+        _faces.EmptyPower();
+        _fill.Interval = FillDelay; // the first dots light once the pill has widened and the card faded in
+        _fill.Start();
+        if (_shown == NotchState.Power) _faces.Pulse(true); // plugged in again while the card shows
     }
 
-    private static readonly Brush ArtPlaceholder = Frozen(0x3A, 0x3A, 0x3A);
+    public void SetMusic(Media.MediaSnapshot m) => _faces.SetMusic(m);
 
-    /// <summary>The music state's art (a circle; grey without art) and "title · artist" (title only if no artist).</summary>
-    public void SetMusic(ImageSource? art, string? title, string? artist)
-    {
-        ArtCircle.Fill = art is null ? ArtPlaceholder : new ImageBrush(art) { Stretch = Stretch.UniformToFill };
-        var t = title ?? "";
-        var a = artist ?? "";
-        if (TrackTitle.Text == t && TrackArtist.Text == a) return;
-        TrackTitle.Text = t;
-        TrackDot.Text = t.Length > 0 && a.Length > 0 ? "  ·  " : "";
-        TrackArtist.Text = a;
-        UpdateMarquee();
-    }
-
-    // Long "title · artist" drifts left and back with pauses, only while the music state shows (30 fps cap).
-    private void UpdateMarquee()
-    {
-        TrackShift.BeginAnimation(TranslateTransform.XProperty, null);
-        TrackShift.X = 0;
-        if (_shown != NotchState.Music) return;
-        TrackText.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-        var overflow = TrackText.DesiredSize.Width - TrackClip.ActualWidth;
-        if (overflow <= 2 || TrackClip.ActualWidth <= 0) return;
-        var travel = TimeSpan.FromSeconds(overflow / 25); // 25 DIP/s
-        var hold = TimeSpan.FromSeconds(2);
-        var anim = new DoubleAnimationUsingKeyFrames { RepeatBehavior = RepeatBehavior.Forever };
-        anim.KeyFrames.Add(new DiscreteDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.Zero)));
-        anim.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromTimeSpan(hold)));
-        anim.KeyFrames.Add(new LinearDoubleKeyFrame(-overflow, KeyTime.FromTimeSpan(hold + travel)));
-        anim.KeyFrames.Add(new LinearDoubleKeyFrame(-overflow, KeyTime.FromTimeSpan(hold + travel + hold)));
-        anim.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromTimeSpan(hold + travel + hold + travel)));
-        Timeline.SetDesiredFrameRate(anim, 30);
-        TrackShift.BeginAnimation(TranslateTransform.XProperty, anim);
-    }
-
-    public void SetNotification(NotchNotification n, ImageSource? icon)
-    {
-        NotifyApp.Text = n.AppName;
-        NotifyText.Text = n.Text;
-        NotifyIcon.Source = icon;
-    }
+    /// <param name="icon">The app's icon; without one, the line icon <paramref name="iconName"/>.</param>
+    public void SetNotification(NotchNotification n, ImageSource? icon, string? iconName = null) => _faces.SetNote(n, icon, iconName);
 
     /// <summary>Shows <paramref name="state"/>: resizes the pill and cross-fades the layers (Hidden hides the window).</summary>
     public void ShowState(NotchState state)
@@ -324,6 +257,8 @@ public partial class NotchWindow : Window
             EndTyping();
             StopEqualizer();
             StopPower();
+            _chase.Stop();
+            _faces.Scroll(false);
             if (_bigBand) { _shrink.Stop(); _shrink.Start(); } // shrink the window band back after hiding from the open dashboard
             if (!IsVisible) { _shown = state; return; } // already gone
             _shown = state;
@@ -359,13 +294,13 @@ public partial class NotchWindow : Window
 
         var (w, h, r) = state switch
         {
-            NotchState.Music => (340.0, 34.0, 20.0),
-            NotchState.Timer => (270.0, 34.0, 20.0),
-            NotchState.Opening => (300.0, 34.0, 20.0),
-            NotchState.Power => (300.0, 34.0, 20.0),
-            NotchState.Notification => (420.0, 64.0, 30.0),
+            NotchState.Music => (PillFaces.MusicWide, PillFaces.Tall, 20.0),
+            NotchState.Timer => (PillFaces.TimerWide, PillFaces.Tall, 20.0),
+            NotchState.Opening => (PillFaces.OpeningWide, PillFaces.Tall, 20.0),
+            NotchState.Power => (PillFaces.PowerWide, PillFaces.Tall, 20.0),
+            NotchState.Notification => (PillFaces.NoteWide, PillFaces.NoteTall, 30.0),
             NotchState.Open => (DashboardWidth, _openHeight, 34.0),
-            _ => (196.0, 34.0, 20.0),
+            _ => (PillFaces.RestWide, PillFaces.Tall, 20.0),
         };
         _pillW = w;
         _pillH = h;
@@ -376,25 +311,22 @@ public partial class NotchWindow : Window
         Animate(Pill, HeightProperty, h);
         Pill.CornerRadius = new CornerRadius(r);
 
-        Fade(RestLayer, state == NotchState.Resting);
-        Fade(TimerLayer, state == NotchState.Timer);
-        Fade(OpeningLayer, state == NotchState.Opening);
-        Fade(MusicLayer, state == NotchState.Music);
-        Fade(NotifyLayer, state == NotchState.Notification);
-        Fade(PowerLayer, state == NotchState.Power);
+        Fade(_faces.Rest, state == NotchState.Resting);
+        Fade(_faces.Timer, state == NotchState.Timer);
+        Fade(_faces.Opening, state == NotchState.Opening);
+        Fade(_faces.Music, state == NotchState.Music);
+        Fade(_faces.Note, state == NotchState.Notification);
+        Fade(_faces.Power, state == NotchState.Power);
         Fade(OpenLayer, state == NotchState.Open);
 
-        if (state == NotchState.Power && _charging)
-            _accent.BeginAnimation(SolidColorBrush.OpacityProperty, new DoubleAnimation(1, 0.35, new Duration(TimeSpan.FromMilliseconds(600)))
-            {
-                AutoReverse = true,
-                RepeatBehavior = RepeatBehavior.Forever,
-            });
+        if (state == NotchState.Power && _charging) _faces.Pulse(true);
         else if (state != NotchState.Power) StopPower(); // nothing animates once the card is gone (spec §7)
 
         if (state == NotchState.Music) StartEqualizer();
         else StopEqualizer(); // the equalizer and its meter only run while it is visible (spec §7)
-        UpdateMarquee();
+        if (state == NotchState.Opening) _chase.Start();
+        else _chase.Stop();
+        _faces.Scroll(state == NotchState.Music);
     }
 
     private nint DropHook(nint hwnd, int msg, nint wParam, nint lParam, ref bool handled)
@@ -437,8 +369,7 @@ public partial class NotchWindow : Window
     private void StopPower()
     {
         _fill.Stop();
-        PowerBar.Lit = _fillTarget;
-        _accent.BeginAnimation(SolidColorBrush.OpacityProperty, null);
+        _faces.Pulse(false);
     }
 
     private static void Animate(FrameworkElement el, DependencyProperty p, double to) =>
@@ -494,28 +425,15 @@ public partial class NotchWindow : Window
             peak = (float)Math.Pow(10, (_fakeLevel * 36 - 36) / 20);
         }
         _eqModel.Step(peak.Value);
-        Equalizer.Show(_eqModel);
+        _faces.ShowSound(_eqModel);
+        if (_ticks++ % 20 == 0) _faces.StepMusic(); // the progress ring, once a second
     }
 
-    // The dots that are set in code (equalizer, power bar) follow the light / dark theme; the rest of the pill uses
-    // DynamicResources (Shell.*).
+    // The faces are drawn in the theme's colours; the pill itself uses DynamicResources (Shell.*).
     private void ApplyTheme()
     {
-        var light = Theme.ShellTheme.Light;
-        Equalizer.On = light ? LitLight : Lit;
-        Equalizer.Off = light ? OffLight : Off;
-        PowerBar.On = light ? LitLight : Lit;
-        PowerBar.Off = light ? OffLight : Frozen(0x2A, 0x2A, 0x2A);
-        Equalizer.InvalidateVisual();
-        PowerBar.InvalidateVisual();
-        if (_batteryCharging) BatteryFill.Background = Green;
-        else if (!_batteryLow) BatteryFill.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, "Shell.Soft");
-    }
-
-    private static SolidColorBrush Frozen(byte r, byte g, byte b)
-    {
-        var br = new SolidColorBrush(Color.FromRgb(r, g, b));
-        br.Freeze();
-        return br;
+        _fill.Stop();
+        _faces.Redraw();
+        if (_shown == NotchState.Power && _charging) _faces.Pulse(true);
     }
 }
