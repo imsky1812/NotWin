@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Reflection.PortableExecutable;
 using System.Text;
 
 namespace NotWin.Setup;
@@ -6,6 +7,7 @@ namespace NotWin.Setup;
 /// <summary>
 /// The app rides at the end of NotWin-Setup.exe: [setup exe][payload.zip][zip length, int64 LE]["NWSETUP1"].
 /// Windows ignores bytes after a PE image, so the exe still runs; cutting the tail off gives the uninstaller.
+/// When the finished file is signed, the signature comes after all that (see <see cref="ContentEnd"/>).
 /// </summary>
 public static class Payload
 {
@@ -28,14 +30,34 @@ public static class Payload
     public static (long Offset, long Length)? Find(string exe)
     {
         using var s = File.OpenRead(exe);
-        if (s.Length < FooterLength) return null;
+        var contentEnd = ContentEnd(s);
+        // A signature starts on a multiple of 8, so up to 7 zero bytes can sit between the footer and it.
+        var padding = contentEnd < s.Length ? 7 : 0;
         Span<byte> footer = stackalloc byte[FooterLength];
-        s.Seek(-FooterLength, SeekOrigin.End);
-        s.ReadExactly(footer);
-        if (!footer[8..].SequenceEqual(Magic)) return null;
-        var length = BinaryPrimitives.ReadInt64LittleEndian(footer);
-        var offset = s.Length - FooterLength - length;
-        return length > 0 && offset > 0 ? (offset, length) : null;
+        for (var end = contentEnd; end >= FooterLength && end >= contentEnd - padding; end--)
+        {
+            s.Seek(end - FooterLength, SeekOrigin.Begin);
+            s.ReadExactly(footer);
+            if (!footer[8..].SequenceEqual(Magic)) continue;
+            var length = BinaryPrimitives.ReadInt64LittleEndian(footer);
+            var offset = end - FooterLength - length;
+            return length > 0 && offset > 0 ? (offset, length) : null;
+        }
+        return null;
+    }
+
+    /// <summary>Where the file's own bytes end: at its Authenticode signature if it has one, else at the end of the file.</summary>
+    private static long ContentEnd(FileStream s)
+    {
+        try
+        {
+            using var pe = new PEReader(s, PEStreamOptions.LeaveOpen);
+            var signature = pe.PEHeaders.PEHeader?.CertificateTableDirectory ?? default;
+            // For this one directory the "address" is a position in the file.
+            return signature.Size > 0 && signature.RelativeVirtualAddress > 0 && signature.RelativeVirtualAddress < s.Length
+                ? signature.RelativeVirtualAddress : s.Length;
+        }
+        catch (BadImageFormatException) { return s.Length; }
     }
 
     public static void Extract(string exe, (long Offset, long Length) at, string zipOut)

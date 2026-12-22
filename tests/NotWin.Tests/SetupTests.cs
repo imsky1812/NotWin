@@ -114,6 +114,74 @@ public sealed class SetupTests : IDisposable
         Assert.Equal(cert.Thumbprint, cms.SignerInfos[0].Certificate!.Thumbprint);
     }
 
+    // A signature is appended to the exe, after the payload's own footer (SignPath signs the finished setup file).
+    [Fact]
+    public void Payload_InASignedSetup_IsStillFound()
+    {
+        var stub = Path.Combine(_dir, "stub.dll");
+        File.Copy(typeof(Payload).Assembly.Location, stub);
+        foreach (var size in new[] { 1000, 1001, 1003, 1007 }) // every kind of padding before the signature
+        {
+            var bytes = Enumerable.Range(0, size).Select(i => (byte)(i * 7)).ToArray();
+            var zip = Write("payload.zip", bytes);
+            var setup = Path.Combine(_dir, $"setup{size}.exe");
+            Payload.Append(stub, zip, setup);
+            using (var cert = PerPcSigner.CreateCertificate()) PerPcSigner.Sign(setup, cert);
+
+            var found = Payload.Find(setup);
+            Assert.Equal((new FileInfo(stub).Length, (long)size), found);
+            var copy = Path.Combine(_dir, "payload-out.zip");
+            Payload.Extract(setup, found!.Value, copy);
+            Assert.Equal(bytes, File.ReadAllBytes(copy));
+        }
+    }
+
+    [Fact]
+    public void Payload_ASignedExeWithoutOne_HasNone()
+    {
+        var exe = Path.Combine(_dir, "signed.dll");
+        File.Copy(typeof(Payload).Assembly.Location, exe);
+        using var cert = PerPcSigner.CreateCertificate();
+        PerPcSigner.Sign(exe, cert);
+        Assert.Null(Payload.Find(exe));
+    }
+
+    [Fact]
+    public void TrustedSignature_OnlyForAnIntactFileFromATrustedPublisher()
+    {
+        var microsoft = Path.Combine(_dir, "corelib.dll");
+        File.Copy(typeof(object).Assembly.Location, microsoft); // signed by .NET
+        Assert.True(TrustedSignature.IsTrusted(microsoft));
+
+        var bytes = File.ReadAllBytes(microsoft);
+        bytes[bytes.Length / 2] ^= 0xFF;
+        Assert.False(TrustedSignature.IsTrusted(Write("changed.dll", bytes)));
+
+        var own = Path.Combine(_dir, "own.dll");
+        File.Copy(typeof(Payload).Assembly.Location, own);
+        Assert.False(TrustedSignature.IsTrusted(own)); // unsigned
+        using var cert = PerPcSigner.CreateCertificate();
+        PerPcSigner.Sign(own, cert);
+        Assert.False(TrustedSignature.IsTrusted(own)); // signed, but nobody trusts that certificate
+        Assert.False(TrustedSignature.IsTrusted(Path.Combine(_dir, "missing.dll")));
+    }
+
+    [Fact]
+    public void AlreadySigned_NeedsEveryNotWinFileThePackageAndTheUninstaller()
+    {
+        var app = Path.Combine(_dir, "app");
+        Directory.CreateDirectory(app);
+        foreach (var n in new[] { "NotWin.exe", "NotWin.dll", "uninstall.exe", "coreclr.dll" }) File.WriteAllBytes(Path.Combine(app, n), [0]);
+        var msix = Write("NotWin.msix", [0]);
+
+        Assert.True(Installer.AlreadySigned(app, msix, f => Path.GetFileName(f) != "coreclr.dll")); // not ours to sign
+        foreach (var unsigned in new[] { "NotWin.exe", "NotWin.dll", "uninstall.exe", "NotWin.msix" })
+            Assert.False(Installer.AlreadySigned(app, msix, f => Path.GetFileName(f) != unsigned));
+
+        File.Delete(Path.Combine(app, "uninstall.exe"));
+        Assert.False(Installer.AlreadySigned(app, msix, _ => true));
+    }
+
     [Fact]
     public void FilesToSign_AreOnlyNotWinsOwnBinaries()
     {

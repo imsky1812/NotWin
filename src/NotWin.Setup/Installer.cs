@@ -6,14 +6,16 @@ using Microsoft.Win32;
 namespace NotWin.Setup;
 
 /// <summary>
-/// What setup does on the PC, step by step (runs elevated). Mirrors build\install.ps1, minus the build: the payload is
-/// signed here with a per-PC certificate (see <see cref="PerPcSigner"/>).
+/// What setup does on the PC, step by step (runs elevated). Mirrors build\install.ps1, minus the build. A payload that a
+/// trusted publisher already signed is installed as it is; any other is signed here with a per-PC certificate (see
+/// <see cref="PerPcSigner"/>).
 /// </summary>
 public static class Installer
 {
     public static string InstallDir { get; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "NotWin");
     private static string StageDir => InstallDir + ".staging"; // under Program Files: only admins can write there
     private const string UninstallKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\NotWin";
+    private const string Uninstaller = "uninstall.exe";
     private const string StateKey = @"SOFTWARE\NotWin";
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     /// <summary>The release version, from Directory.Build.props.</summary>
@@ -33,14 +35,19 @@ public static class Installer
         if (!File.Exists(Path.Combine(app, "NotWin.exe")) || !File.Exists(msix)) throw new InvalidDataException("the setup file is damaged");
         log("unpacked");
 
-        // 2. Sign with a certificate made for this PC, then trust only its public part.
-        using var cert = PerPcSigner.CreateCertificate();
-        var files = PerPcSigner.FilesToSign(app).ToList();
-        foreach (var f in files) PerPcSigner.Sign(f, cert);
-        PerPcSigner.Sign(msix, cert);
-        log($"signed {files.Count} files and the package");
-        Trust(cert);
-        log("certificate trusted on this PC");
+        // 2. Unless a trusted publisher already signed everything: sign with a certificate made for this PC, then trust
+        // only its public part.
+        using var cert = AlreadySigned(app, msix, TrustedSignature.IsTrusted) ? null : PerPcSigner.CreateCertificate();
+        if (cert is null) log("already signed by a trusted publisher; no certificate made");
+        else
+        {
+            var files = PerPcSigner.FilesToSign(app).ToList();
+            foreach (var f in files) PerPcSigner.Sign(f, cert);
+            PerPcSigner.Sign(msix, cert);
+            log($"signed {files.Count} files and the package");
+            Trust(cert);
+            log("certificate trusted on this PC");
+        }
 
         // 3. Stop a running copy and give the taskbar back (with the new, signed watchdog).
         StopRunning(Path.Combine(app, "NotWin.Watchdog.exe"), log);
@@ -48,7 +55,9 @@ public static class Installer
         // 4. Replace the files.
         if (Directory.Exists(InstallDir)) DeleteWithRetry(InstallDir);
         Directory.Move(app, InstallDir);
-        Payload.WriteStub(setupExe, Path.Combine(InstallDir, "uninstall.exe"));
+        // A signed build brings its own signed uninstaller; cutting one out of the setup file would lose the signature.
+        var uninstaller = Path.Combine(InstallDir, Uninstaller);
+        if (!File.Exists(uninstaller)) Payload.WriteStub(setupExe, uninstaller);
         log("installed");
 
         // 5. Package identity (notifications). Optional: without it NotWin runs without notification access.
@@ -58,8 +67,9 @@ public static class Installer
         // 6. Forget the certificate of an earlier setup run, and add the Settings > Apps entry.
         using (var state = Registry.LocalMachine.CreateSubKey(StateKey))
         {
-            if (state.GetValue("Certificate") is string old && !old.Equals(cert.Thumbprint, StringComparison.OrdinalIgnoreCase)) Untrust(old);
-            state.SetValue("Certificate", cert.Thumbprint);
+            if (state.GetValue("Certificate") is string old && !old.Equals(cert?.Thumbprint, StringComparison.OrdinalIgnoreCase)) Untrust(old);
+            if (cert is null) state.DeleteValue("Certificate", throwOnMissingValue: false);
+            else state.SetValue("Certificate", cert.Thumbprint);
         }
         using (var u = Registry.LocalMachine.CreateSubKey(UninstallKey))
         {
@@ -68,7 +78,7 @@ public static class Installer
             u.SetValue("Publisher", "imSKY");
             u.SetValue("DisplayIcon", Path.Combine(InstallDir, "NotWin.exe"));
             u.SetValue("InstallLocation", InstallDir);
-            u.SetValue("UninstallString", $"\"{Path.Combine(InstallDir, "uninstall.exe")}\" --uninstall");
+            u.SetValue("UninstallString", $"\"{Path.Combine(InstallDir, Uninstaller)}\" --uninstall");
             u.SetValue("NoModify", 1, RegistryValueKind.DWord);
             u.SetValue("NoRepair", 1, RegistryValueKind.DWord);
             u.SetValue("EstimatedSize", (int)(DirectorySize(InstallDir) / 1024), RegistryValueKind.DWord);
@@ -78,6 +88,16 @@ public static class Installer
         // 7. Start NotWin as the signed-in user, not as admin (explorer.exe hands it to the user's own Explorer).
         Process.Start(new ProcessStartInfo("explorer.exe", $"\"{Path.Combine(InstallDir, "NotWin.exe")}\"") { UseShellExecute = false })?.Dispose();
         log("started");
+    }
+
+    /// <summary>
+    /// Whether everything of NotWin's own (its exes and dlls, the uninstaller and the package) is signed and trusted
+    /// already. One file short and the whole payload gets the per-PC certificate instead.
+    /// </summary>
+    public static bool AlreadySigned(string app, string msix, Func<string, bool> isTrusted)
+    {
+        var uninstaller = Path.Combine(app, Uninstaller);
+        return File.Exists(uninstaller) && PerPcSigner.FilesToSign(app).Append(uninstaller).Append(msix).All(isTrusted);
     }
 
     public static void Uninstall(Action<string> log)
