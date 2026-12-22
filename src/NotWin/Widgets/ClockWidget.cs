@@ -91,7 +91,7 @@ public sealed class ClockWidget : IDesktopWidget
                 break;
             case 2:
                 f.Label($"{F("ddd")} {day} {F("MMM")}", 0, 17, ink, size: 13);
-                f.Dots(time, 0, 32, 8.4, 3, ink);
+                f.Dots(time, 0, 32, 8.2, 3.1, ink); // fits its tile after snapping to pixels at every display scale
                 Hour(f, now, 126, 282, 40, 3.2, ink);
                 break;
             default:

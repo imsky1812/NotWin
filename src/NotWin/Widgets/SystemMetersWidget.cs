@@ -85,8 +85,13 @@ public sealed class SystemMetersWidget : IDesktopWidget
         var ink = hot ? WidgetTheme.RedText : WidgetTheme.Text;
         f.Label(name, x, 33);
         var room = percentSign ? 60.0 : 71;
-        f.Dots(value, x, 50, 3.2, 1.1, ink, max: room);
-        if (percentSign) f.Label("%", x + Math.Min(room, Face.DotsWidth(value, 3.2, 1.1)) + 5, 79, ink);
+        var number = f.Dots(value, x, 50, 3.2, 1.1, ink, max: room);
+        if (percentSign)
+        {
+            var sign = f.Label("%", x + Math.Min(room, Face.DotsWidth(value, 3.2, 1.1)) + 5, 79, ink);
+            // The dots snap to whole pixels, so on a 100% display "100" is wider than asked: follow its real width.
+            number.SizeChanged += (_, e) => Canvas.SetLeft(sign, x + e.NewSize.Width + 5);
+        }
         Meter(f, x, 106, 8, percent, 5.8, 3.6, hot);
     }
 

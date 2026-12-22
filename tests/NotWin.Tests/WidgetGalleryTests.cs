@@ -41,9 +41,14 @@ public sealed class WidgetGalleryTests : IDisposable
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void EveryFace_TextStaysInsideAndApart(bool light) => OnSta(() =>
+    // Dots snap to whole pixels, so their width depends on the display's scale (GitHub's 100% found what 125% hid).
+    [InlineData(false, 1.0)]
+    [InlineData(true, 1.0)]
+    [InlineData(false, 1.25)]
+    [InlineData(true, 1.25)]
+    [InlineData(false, 1.5)]
+    [InlineData(false, 2.0)]
+    public void EveryFace_TextStaysInsideAndApart(bool light, double scale) => OnSta(() =>
     {
         var output = Environment.GetEnvironmentVariable("NOTWIN_GALLERY");
         if (output is not null && Application.Current is null)
@@ -62,11 +67,12 @@ public sealed class WidgetGalleryTests : IDisposable
                     var placement = new WidgetPlacement(widget.Kind, size, 0, 0, "", config);
                     var card = WidgetCard.Wrap(widget.Build(size), widget.Surface, WidgetRules.IsRound(placement), size, widget.Bare);
                     var root = WidgetRoots.Fill(null, card, size, 1); // exactly as on the desktop
+                    VisualTreeHelper.SetRootDpi(root, new DpiScale(scale, scale));
                     root.Measure(new Size(root.Width, root.Height));
                     root.Arrange(new Rect(0, 0, root.Width, root.Height));
                     Pump();
                     root.UpdateLayout();
-                    problems.AddRange(Problems(card, size).Select(p => $"{name} {size.W}x{size.H}: {p}"));
+                    problems.AddRange(Problems(card, size).Select(p => $"{name} {size.W}x{size.H} at {scale:P0}: {p}"));
                     if (output is not null) Save(card, size, Path.Combine(output, $"{(light ? "light" : "dark")}-{name}-{size.W}x{size.H}.png"));
                 }
                 widget.Dispose();
@@ -74,7 +80,7 @@ public sealed class WidgetGalleryTests : IDisposable
         }
         finally { WidgetTheme.Apply(before); }
         if (output is not null) File.WriteAllLines(Path.Combine(output, $"problems-{(light ? "light" : "dark")}.txt"), problems);
-        Assert.Empty(problems);
+        Assert.True(problems.Count == 0, string.Join("\n", problems));
     });
 
     // Runs what the faces queued on the dispatcher (file details, icons).
