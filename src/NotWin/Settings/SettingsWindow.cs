@@ -167,7 +167,7 @@ public sealed class SettingsWindow : Window
                 host.Children.Clear();
                 var has = wallpaper.HasCustom();
                 var about = DashChrome.Body(
-                    "Pick any picture. NotWin blurs it and lays the dot grid over it, matched to light and dark.",
+                    "Pick any picture here or in Windows. NotWin blurs it and lays the dot grid over it, matched to light and dark.",
                     12, FontWeights.Normal, DashChrome.Dim);
                 about.TextWrapping = TextWrapping.Wrap;
                 host.Children.Add(about);

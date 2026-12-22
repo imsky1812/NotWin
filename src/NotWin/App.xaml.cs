@@ -33,17 +33,20 @@ public partial class App : Application
 
     // Light / dark switches NotWin's wallpaper too, with a cross-fade (Plan 13 follow-up; the Dark mode tile and
     // Settings › Theme): the user's custom wallpaper per theme when one is set (Plan 15), otherwise the soft Lucent pair.
+    // The tile outlives a wallpaper change, so which file to show is decided at the click, not when the tile is built.
     private Widgets.DarkModeWallpaperHost BuildDarkWallpaper()
     {
-        void Apply(string p) => Native.WallpaperNative.ApplyFaded(p);
-        if (_controller?.Settings is { CustomWallpaper.Length: > 0 } s)
-        {
-            var dark = CustomWallpaperFile(false, s.CustomWallpaperGen);
-            var light = CustomWallpaperFile(true, s.CustomWallpaperGen);
-            if (File.Exists(dark) && File.Exists(light)) return new Widgets.DarkModeWallpaperHost(Apply, dark, light, File.Exists);
-        }
         var walls = Path.Combine(AppContext.BaseDirectory, "Wallpapers");
-        return new Widgets.DarkModeWallpaperHost(Apply, Path.Combine(walls, "nothing_lucent_dark.png"), Path.Combine(walls, "nothing_lucent_light.png"), File.Exists);
+        string dark = Path.Combine(walls, "nothing_lucent_dark.png"), light = Path.Combine(walls, "nothing_lucent_light.png");
+        return new Widgets.DarkModeWallpaperHost(p => Native.WallpaperNative.ApplyFaded(CustomWallpaperNow(p == light) ?? p), dark, light, File.Exists);
+    }
+
+    // The custom wallpaper for that theme, or null when none is set (or its file is gone).
+    private string? CustomWallpaperNow(bool light)
+    {
+        if (_controller?.Settings is not { CustomWallpaper.Length: > 0 } s) return null;
+        var file = CustomWallpaperFile(light, s.CustomWallpaperGen);
+        return File.Exists(file) ? file : null;
     }
 
     private string WallpaperDir => Path.Combine(DataDir, "wallpaper");
@@ -54,17 +57,72 @@ public partial class App : Application
     {
         if (_controller is not { } ctl) return;
         var gen = ctl.Settings.CustomWallpaperGen + 1;
-        if (!Widgets.CustomWallpaper.Generate(source, false, CustomWallpaperFile(false, gen))
-            || !Widgets.CustomWallpaper.Generate(source, true, CustomWallpaperFile(true, gen)))
-        {
-            Log.Error("custom wallpaper: could not generate", null);
-            return;
-        }
+        if (GenerateWallpapers(source, gen)) UseCustomWallpaper(source, gen);
+        else Log.Error("custom wallpaper: could not generate", null);
+    }
+
+    private bool GenerateWallpapers(string source, int gen)
+    {
+        var screen = Native.DockWindowNative.GetPrimaryMonitor().Bounds;
+        int w = screen.Right - screen.Left, h = screen.Bottom - screen.Top;
+        if (w <= 0 || h <= 0) (w, h) = (1600, 900);
+        return Widgets.CustomWallpaper.Generate(source, false, CustomWallpaperFile(false, gen), w, h)
+               && Widgets.CustomWallpaper.Generate(source, true, CustomWallpaperFile(true, gen), w, h);
+    }
+
+    private void UseCustomWallpaper(string source, int gen)
+    {
+        if (_controller is not { } ctl) return;
         ctl.UpdateSettings(s => s with { CustomWallpaper = source, CustomWallpaperGen = gen });
         CleanOldWallpapers(gen);
         Log.Info("custom wallpaper set"); // never the path
         var file = CustomWallpaperFile(Widgets.WidgetTheme.Light, gen);
         Task.Run(() => Native.WallpaperNative.ApplyFaded(file));
+    }
+
+    // A wallpaper applied in Windows (Settings, a photo's "Set as background", another app) gets the blur and dots by itself
+    // (user 2026-12-22). Windows announces one change several times, so wait for it to settle.
+    private readonly System.Windows.Threading.DispatcherTimer _wallpaperSettled = new() { Interval = TimeSpan.FromSeconds(1) };
+    private bool _adoptingWallpaper;
+
+    private void FollowWindowsWallpaper()
+    {
+        _wallpaperSettled.Tick += (_, _) => { _wallpaperSettled.Stop(); AdoptWallpaper(); };
+        Microsoft.Win32.SystemEvents.UserPreferenceChanged += OnWallpaperPreference;
+        AdoptWallpaper(); // one applied while NotWin was not running
+    }
+
+    private void OnWallpaperPreference(object? sender, Microsoft.Win32.UserPreferenceChangedEventArgs e)
+    {
+        if (e.Category is not (Microsoft.Win32.UserPreferenceCategory.Desktop or Microsoft.Win32.UserPreferenceCategory.General)) return;
+        Dispatcher.BeginInvoke(() => { _wallpaperSettled.Stop(); _wallpaperSettled.Start(); });
+    }
+
+    private void AdoptWallpaper()
+    {
+        if (_adoptingWallpaper || _controller is not { } ctl) return;
+        var source = Native.WallpaperNative.CurrentPicture();
+        if (!Core.Widgets.WallpaperAdoption.ShouldAdopt(source, WallpaperDir) || !File.Exists(source)) return;
+        _adoptingWallpaper = true;
+        var gen = ctl.Settings.CustomWallpaperGen + 1;
+        // Off the UI thread: a screen-sized picture takes a moment. WPF drawing wants an STA thread.
+        var t = new Thread(() =>
+        {
+            var made = GenerateWallpapers(source, gen);
+            System.Windows.Threading.Dispatcher.CurrentDispatcher.InvokeShutdown();
+            Dispatcher.BeginInvoke(() =>
+            {
+                _adoptingWallpaper = false;
+                if (!made) return; // already logged; the user's own picture stays
+                // Changed again, or one picked in Settings, while this one was being made: that one wins.
+                var stale = _controller?.Settings.CustomWallpaperGen != gen - 1
+                            || !string.Equals(Native.WallpaperNative.CurrentPicture(), source, StringComparison.OrdinalIgnoreCase);
+                if (stale) AdoptWallpaper();
+                else UseCustomWallpaper(source, gen);
+            });
+        }) { IsBackground = true, Name = "wallpaper" };
+        t.SetApartmentState(ApartmentState.STA);
+        t.Start();
     }
 
     private void ClearCustomWallpaper()
@@ -97,23 +155,6 @@ public partial class App : Application
         catch (Exception e) { Log.Error("cleaning old wallpapers failed", e); }
     }
 
-    // First run only: adopt whatever wallpaper the user already has on their desktop as NotWin's wallpaper, run through the
-    // blur + dot-matrix pipeline (user 2026-12-04). Tried once (WallpaperSeeded), skipped if they already picked one or if
-    // the desktop is already showing a NotWin-made wallpaper, so we never re-process our own output.
-    private void SeedWallpaperFromWindows()
-    {
-        if (_controller is not { } ctl) return;
-        var s = ctl.Settings;
-        if (s.WallpaperSeeded) return;
-        ctl.UpdateSettings(x => x with { WallpaperSeeded = true }); // try once, whatever happens below
-        if (!string.IsNullOrEmpty(s.CustomWallpaper)) return; // the user already chose a wallpaper
-        var src = Native.WallpaperNative.CurrentSource();
-        if (string.IsNullOrEmpty(src) || !File.Exists(src)) return; // solid colour / slideshow / unreadable
-        var name = Path.GetFileName(src);
-        if (Core.Widgets.LucentWallpaper.Owns(src) || name.StartsWith("custom_", StringComparison.OrdinalIgnoreCase)) return; // our own
-        SetCustomWallpaper(src);
-    }
-
     // On startup, regenerate the custom wallpaper files if they went missing (e.g. after a reinstall), so theme toggles work.
     private void EnsureCustomWallpaper()
     {
@@ -121,8 +162,7 @@ public partial class App : Application
         var dark = CustomWallpaperFile(false, s.CustomWallpaperGen);
         var light = CustomWallpaperFile(true, s.CustomWallpaperGen);
         if (File.Exists(dark) && File.Exists(light)) return;
-        Widgets.CustomWallpaper.Generate(s.CustomWallpaper, false, dark);
-        Widgets.CustomWallpaper.Generate(s.CustomWallpaper, true, light);
+        GenerateWallpapers(s.CustomWallpaper, s.CustomWallpaperGen);
     }
     private Forecast.WeatherService? _weather;
     private GoogleCalendar.GoogleCalendarService? _calendar;
@@ -455,8 +495,8 @@ public partial class App : Application
             Widgets.WidgetTheme.FollowWindows();
             Theme.ShellTheme.Apply(Resources, Widgets.WidgetTheme.Light);
             Widgets.WidgetTheme.Changed += ApplyCustomWallpaperForTheme; // the wallpaper follows the theme (Plan 15)
-            SeedWallpaperFromWindows(); // first run: adopt the user's own wallpaper, blurred + dotted
             EnsureCustomWallpaper(); // regenerate the custom wallpaper files if they went missing
+            FollowWindowsWallpaper(); // blur and dot whatever picture the user applies in Windows
         }
         catch (Exception e) { Log.Error("widget theme failed to start", e); }
         try { StartWidgets(); }
@@ -1046,6 +1086,7 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         if (_secondInstance) { base.OnExit(e); return; }
+        Microsoft.Win32.SystemEvents.UserPreferenceChanged -= OnWallpaperPreference;
         try
         {
             _appBar?.Dispose();

@@ -23,22 +23,23 @@ public static class WallpaperNative
     }
 
     /// <summary>
-    /// The file the wallpaper was set from: Active Desktop's <c>WallpaperSource</c> when present (after
-    /// <see cref="ApplyFaded"/> Windows may report its cached TranscodedWallpaper copy instead), else <see cref="Current"/>.
+    /// The picture on the desktop now, from Windows' own wallpaper object: the file that was applied, whichever program did
+    /// it. Null for a solid colour, a slideshow, a different picture per monitor, or when it can't be read.
     /// </summary>
-    public static string? CurrentSource()
+    public static string? CurrentPicture()
     {
-        var current = Current();
         try
         {
-            using var k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Internet Explorer\Desktop\General");
-            if (k?.GetValue("WallpaperSource") is string source && !string.IsNullOrWhiteSpace(source)
-                && (current is null || Path.GetFileName(current).StartsWith("TranscodedWallpaper", StringComparison.OrdinalIgnoreCase)
-                    || string.Equals(Path.GetFileName(current), Path.GetFileName(source), StringComparison.OrdinalIgnoreCase)))
-                return source;
+            var desktop = (IDesktopWallpaper)new DesktopWallpaperClass();
+            try
+            {
+                const int slideshowConfigured = 0x2;
+                if (desktop.GetStatus(out var status) == 0 && (status & slideshowConfigured) != 0) return null;
+                return desktop.GetWallpaper(null, out var path) == 0 && !string.IsNullOrWhiteSpace(path) ? path : null;
+            }
+            finally { Marshal.ReleaseComObject(desktop); }
         }
-        catch (Exception) { }
-        return current;
+        catch (Exception) { return null; }
     }
 
     /// <summary>Sets <paramref name="path"/> as the wallpaper, stretched to fill (WallpaperStyle 10, no tiling).</summary>
@@ -93,6 +94,30 @@ public static class WallpaperNative
     }
 
     private const int AdApplyAll = 0x7, AdApplyForce = 0x8, AdApplyBufferedRefresh = 0x10;
+
+    [ComImport, Guid("C2CF3110-460E-4fc1-B9D0-8A1C0C9CC4BD")]
+    private class DesktopWallpaperClass;
+
+    // Only GetWallpaper and GetStatus are called; the others hold their places in the vtable (shobjidl_core.h).
+    [ComImport, Guid("B92B56A9-8B55-4E14-9A89-0199BBB6F93B"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IDesktopWallpaper
+    {
+        void SetWallpaper();
+        [PreserveSig] int GetWallpaper([MarshalAs(UnmanagedType.LPWStr)] string? monitor, [MarshalAs(UnmanagedType.LPWStr)] out string? path);
+        void GetMonitorDevicePathAt();
+        void GetMonitorDevicePathCount();
+        void GetMonitorRect();
+        void SetBackgroundColor();
+        void GetBackgroundColor();
+        void SetPosition();
+        void GetPosition();
+        void SetSlideshow();
+        void GetSlideshow();
+        void SetSlideshowOptions();
+        void GetSlideshowOptions();
+        void AdvanceSlideshow();
+        [PreserveSig] int GetStatus(out int state);
+    }
 
     [ComImport, Guid("75048700-EF1F-11D0-9888-006097DEACF9")]
     private class ActiveDesktopClass;
