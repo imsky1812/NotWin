@@ -16,7 +16,8 @@ public static class Installer
     private const string UninstallKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\NotWin";
     private const string StateKey = @"SOFTWARE\NotWin";
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    public const string Version = "1.5.6.2";
+    /// <summary>The release version, from Directory.Build.props.</summary>
+    public static readonly string Version = typeof(Installer).Assembly.GetName().Version?.ToString() ?? "";
 
     public static void Install(string setupExe, (long Offset, long Length) payload, Action<string> log)
     {
