@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Round 1 of a signed build: NotWin's own files. Paste into SignPath as the artifact configuration "files". -->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <zip-file>
+    <msix-file path="NotWin.msix">
+      <authenticode-sign description="NotWin" description-url="https://github.com/imsky1812/NotWin" />
+    </msix-file>
+    <directory path="app">
+      <pe-file-set product-name="NotWin">
+        <include path="NotWin*.exe" max-matches="unbounded" />
+        <include path="NotWin*.dll" max-matches="unbounded" />
+        <include path="uninstall.exe" />
+        <for-each>
+          <authenticode-sign description="NotWin" description-url="https://github.com/imsky1812/NotWin" />
+        </for-each>
+      </pe-file-set>
+    </directory>
+  </zip-file>
+</artifact-configuration>

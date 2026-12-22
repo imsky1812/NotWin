@@ -7,7 +7,9 @@
     <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
     <TieredPGO>true</TieredPGO>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <ApplicationManifest Condition="'$(UiAccess)' == 'true'">app.uiaccess.manifest</ApplicationManifest>
+    <!-- make-setup.ps1 passes its own copy when the package publisher is not the default CN=NotWin Dev. -->
+    <UiAccessManifest Condition="'$(UiAccessManifest)' == ''">app.uiaccess.manifest</UiAccessManifest>
+    <ApplicationManifest Condition="'$(UiAccess)' == 'true'">$(UiAccessManifest)</ApplicationManifest>
     <ApplicationManifest Condition="'$(UiAccess)' != 'true'">app.manifest</ApplicationManifest>
     <ApplicationIcon>app.ico</ApplicationIcon>
   </PropertyGroup>

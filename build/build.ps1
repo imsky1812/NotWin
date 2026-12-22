@@ -81,6 +81,8 @@ try {
 $wallOut = Join-Path $outApp 'Wallpapers'
 New-Item -ItemType Directory -Force -Path $wallOut | Out-Null
 Copy-Item (Join-Path $repo 'wallpapers/*.png'), (Join-Path $repo 'wallpapers/*_preview.jpg') $wallOut -Force
+Copy-Item (Join-Path $repo 'LICENSE') (Join-Path $outApp 'LICENSE.txt') -Force
+Copy-Item (Join-Path $repo 'THIRD-PARTY-NOTICES.md') $outApp -Force
 
 # 3. Sign every exe/dll (signtool from the Microsoft.Windows.SDK.BuildTools NuGet package; runs as the normal user)
 Invoke-Native $dotnet @('restore', (Join-Path $repo 'build/tools/tools.csproj'), '--verbosity', 'quiet')

@@ -1,0 +1,157 @@
+# Tests NotWin and builds its installer from this repository, on GitHub's own machine.
+#
+# Every push and pull request: tests, then an unsigned NotWin-Setup.exe as a build artifact.
+# "Run workflow" with "sign" ticked: the same build, signed by SignPath in two rounds (first NotWin's own files, then the
+# finished installer). Each round waits until an approver approves it at SignPath; see CODE_SIGNING_POLICY.md. This needs
+#   repository variables  SIGNPATH_ORGANIZATION_ID, SIGNPATH_PROJECT_SLUG, SIGNPATH_POLICY_SLUG, SIGNPATH_PUBLISHER
+#   repository secret     SIGNPATH_API_TOKEN
+# SIGNPATH_PUBLISHER is the exact subject of the signing certificate. Nothing here publishes a release.
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      sign:
+        description: Sign the installer with SignPath
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: read # SignPath's action reads this run's details and downloads the artifact to sign
+
+defaults:
+  run:
+    shell: pwsh
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 350
+    env:
+      SIGN: ${{ github.event_name == 'workflow_dispatch' && inputs.sign }}
+      DOTNET_NOLOGO: 'true'
+      DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+    steps:
+      - name: Check the signing settings
+        if: env.SIGN == 'true'
+        env:
+          ORGANIZATION: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          PROJECT: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          POLICY: ${{ vars.SIGNPATH_POLICY_SLUG }}
+          PUBLISHER: ${{ vars.SIGNPATH_PUBLISHER }}
+          TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+        run: |
+          $missing = 'ORGANIZATION', 'PROJECT', 'POLICY', 'PUBLISHER', 'TOKEN' | Where-Object { -not [Environment]::GetEnvironmentVariable($_) }
+          if ($missing) { throw "SignPath is not set up yet. Missing: $($missing -join ', ')" }
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Test
+        run: |
+          dotnet restore build/tools/tools.csproj # makeappx, which a setup test uses
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet test tests/NotWin.Core.Tests
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet test tests/NotWin.Tests
+          exit $LASTEXITCODE
+
+      - name: Build the unsigned installer
+        if: env.SIGN != 'true'
+        run: ./build/make-setup.ps1 -AllowAdmin
+
+      - name: Keep the unsigned installer
+        if: env.SIGN != 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: NotWin-Setup-unsigned
+          path: out/NotWin-Setup.exe
+          if-no-files-found: error
+          retention-days: 14
+
+      # Signing, round 1: NotWin's own files. Microsoft's files in the payload already carry Microsoft's signature.
+      - name: Build the files to sign
+        if: env.SIGN == 'true'
+        env:
+          PUBLISHER: ${{ vars.SIGNPATH_PUBLISHER }}
+        run: ./build/make-setup.ps1 -Stage Payload -Publisher $env:PUBLISHER -AllowAdmin
+
+      - name: Upload the files to sign
+        if: env.SIGN == 'true'
+        id: files
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: files-to-sign
+          path: |
+            out/setup/payload/NotWin.msix
+            out/setup/payload/app/NotWin*.exe
+            out/setup/payload/app/NotWin*.dll
+            out/setup/payload/app/uninstall.exe
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Sign the files
+        if: env.SIGN == 'true'
+        uses: signpath/github-action-submit-signing-request@c92b958760219087e01f8d67a1669ed57afe2627 # v2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG }}
+          artifact-configuration-slug: files
+          github-artifact-id: ${{ steps.files.outputs.artifact-id }}
+          wait-for-completion-timeout-in-seconds: 7200
+          output-artifact-directory: out/setup/payload
+
+      # Round 2: the installer around them. This stops if any of the files above came back without a valid signature.
+      - name: Build the installer from the signed files
+        if: env.SIGN == 'true'
+        run: ./build/make-setup.ps1 -Stage Package -AllowAdmin
+
+      - name: Upload the installer to sign
+        if: env.SIGN == 'true'
+        id: installer
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installer-to-sign
+          path: out/NotWin-Setup.exe
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Sign the installer
+        if: env.SIGN == 'true'
+        uses: signpath/github-action-submit-signing-request@c92b958760219087e01f8d67a1669ed57afe2627 # v2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG }}
+          artifact-configuration-slug: installer
+          github-artifact-id: ${{ steps.installer.outputs.artifact-id }}
+          wait-for-completion-timeout-in-seconds: 7200
+          output-artifact-directory: out/signed
+
+      - name: Check the signed installer
+        if: env.SIGN == 'true'
+        run: |
+          $signature = Get-AuthenticodeSignature out/signed/NotWin-Setup.exe
+          $signature | Format-List Status, StatusMessage, SignerCertificate
+          if ($signature.Status -ne 'Valid') { throw 'The installer is not validly signed.' }
+
+      - name: Keep the signed installer
+        if: env.SIGN == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: NotWin-Setup-signed
+          path: out/signed/NotWin-Setup.exe
+          if-no-files-found: error
+          retention-days: 30

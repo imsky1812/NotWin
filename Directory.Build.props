@@ -7,6 +7,8 @@
     <!-- Publisher/author shown in the exe's file properties and anywhere Windows reads the assembly's Company. -->
     <Company>imSKY</Company>
     <Authors>imSKY</Authors>
+    <!-- One product name on every file: SignPath only signs files that carry the project's own. -->
+    <Product>NotWin</Product>
     <!-- The release version (one place for every project; setup and the sparse package carry it too). -->
     <Version>1.5.12.0</Version>
   </PropertyGroup>
