@@ -73,7 +73,17 @@ public sealed class AppIconCacheTests
         Assert.Equal(@"C:\Program Files\Google\Chrome\Application\chrome.exe", AppIconCache.ParsingName(@"C:\Program Files\Google\Chrome\Application\chrome.exe", _ => null));
         Assert.Equal(@"shell:AppsFolder\Claude_pzs8sxrjxfjjc!Claude", AppIconCache.ParsingName("Claude_pzs8sxrjxfjjc!Claude", _ => null));
         // A Store exe whose manifest cannot be read keeps the exe (the old behaviour).
-        var exe = @"C:\Program Files\WindowsApps\A.B_1.0_x64__pub.exe";
+        var exe = @"C:\Program Files\WindowsApps\A.B_1.0_x64__pub.exe";
         Assert.Equal(exe, AppIconCache.ParsingName(exe, _ => null));
+    }
+
+    // A pinned PWA / AppsFolder app stores its launch path as shell:AppsFolder\<id>; when the dock asks for its icon it
+    // passes that path, so ParsingName must use it as-is rather than prepending a second shell:AppsFolder\ (user
+    // 2026-12-19: Gemini pinned to the taskbar showed a generic glyph).
+    [Fact]
+    public void ParsingName_ShellMoniker_IsUsedAsIs()
+    {
+        Assert.Equal(@"shell:AppsFolder\com.google.Gemini", AppIconCache.ParsingName(@"shell:AppsFolder\com.google.Gemini", _ => null));
+        Assert.Equal(@"shell:AppsFolder\Microsoft.WindowsCalculator_8wekyb3d8bbwe!App", AppIconCache.ParsingName(@"shell:AppsFolder\Microsoft.WindowsCalculator_8wekyb3d8bbwe!App", _ => null));
     }
 }

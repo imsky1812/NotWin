@@ -48,4 +48,28 @@ public sealed class PinRulesTests
         Assert.Equal("Google Chrome", PinRules.Name(@"c:\chrome\chrome.exe", null, "Google Chrome", "chrome"));
         Assert.Equal("chrome", PinRules.Name(@"c:\chrome\chrome.exe", null, "  ", "chrome"));
     }
+
+    [Fact]
+    public void ClassifyPin_PackagedAumid_IsPackaged()
+        => Assert.Equal(PinRules.PinKind.Packaged,
+            PinRules.ClassifyPin("Microsoft.WindowsCalculator_8wekyb3d8bbwe!App", @"shell:AppsFolder\Microsoft.WindowsCalculator_8wekyb3d8bbwe!App", exeExists: false));
+
+    // The Gemini bug (user 2026-12-19): a PWA / Store app whose AUMID has no '!' still launches through its
+    // shell:AppsFolder moniker, so it must be pinnable — the old code treated it as "nothing to launch".
+    [Fact]
+    public void ClassifyPin_AppsFolderMonikerWithoutBang_IsAppsFolder()
+        => Assert.Equal(PinRules.PinKind.AppsFolder,
+            PinRules.ClassifyPin("com.google.Gemini", @"shell:AppsFolder\com.google.Gemini", exeExists: false));
+
+    [Fact]
+    public void ClassifyPin_DesktopExeThatExists_IsProgram()
+        => Assert.Equal(PinRules.PinKind.Program, PinRules.ClassifyPin(@"c:\apps\thing.exe", @"c:\apps\thing.exe", exeExists: true));
+
+    [Fact]
+    public void ClassifyPin_NonShellTargetWithNoExe_IsNone()
+        => Assert.Equal(PinRules.PinKind.None, PinRules.ClassifyPin(@"c:\apps\gone.exe", @"c:\apps\gone.exe", exeExists: false));
+
+    [Fact]
+    public void ClassifyPin_EmptyAppId_IsNone()
+        => Assert.Equal(PinRules.PinKind.None, PinRules.ClassifyPin("", @"shell:AppsFolder\whatever", exeExists: false));
 }

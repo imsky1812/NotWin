@@ -337,13 +337,21 @@ public sealed class DockController : IDisposable
     {
         if (string.IsNullOrWhiteSpace(appId)) return;
         if (_settings.PinnedApps.Any(p => DockItemsBuilder.SameApp(p.AppId, appId))) { Rebuild(); return; }
-        var isUwp = IsUwpId(appId);
-        var exe = isUwp ? "" : (System.IO.Path.IsPathRooted(target) ? target : appId);
+        // A desktop program is pinned by its exe; a packaged app, a PWA, or any other shell:AppsFolder entry (Store apps
+        // whose AUMID has no '!') is pinned by the same moniker the launcher opens it with.
+        var exe = System.IO.Path.IsPathRooted(target) ? target : appId;
         var hasExe = !string.IsNullOrEmpty(exe) && System.IO.File.Exists(exe);
-        if (!isUwp && !hasExe) { Log.Info("pin to taskbar: nothing to launch"); return; } // never the id (privacy)
-        var launch = isUwp ? @"shell:AppsFolder\" + appId : PackagedApps.Resolve(exe, StoreApps.ReadText, StoreApps.CurrentRoot) ?? exe;
-        var name = PinRules.Name(appId, _indexedName?.Invoke(appId), hasExe ? ExeDescription(exe) : null, displayName);
-        var pinned = _settings.PinnedApps.Append(new PinnedApp(appId, name, launch, hasExe && !isUwp ? exe.ToLowerInvariant() : null)).ToList();
+        var kind = PinRules.ClassifyPin(appId, target, hasExe);
+        if (kind == PinRules.PinKind.None) { Log.Info("pin to taskbar: nothing to launch"); return; } // never the id (privacy)
+        var isProgram = kind == PinRules.PinKind.Program;
+        var launch = kind switch
+        {
+            PinRules.PinKind.Packaged => @"shell:AppsFolder\" + appId,
+            PinRules.PinKind.AppsFolder => target,
+            _ => PackagedApps.Resolve(exe, StoreApps.ReadText, StoreApps.CurrentRoot) ?? exe,
+        };
+        var name = PinRules.Name(appId, _indexedName?.Invoke(appId), isProgram ? ExeDescription(exe) : null, displayName);
+        var pinned = _settings.PinnedApps.Append(new PinnedApp(appId, name, launch, isProgram ? exe.ToLowerInvariant() : null)).ToList();
         SavePins(pinned);
     }
 

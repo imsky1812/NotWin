@@ -109,6 +109,9 @@ public sealed class AppIconCache
     /// </summary>
     public static string ParsingName(string exePathOrAumid, Func<string, string?> readText, Func<string, string?>? currentRoot = null)
     {
+        // Already a shell moniker (e.g. a pinned PWA/AppsFolder app's shell:AppsFolder\<id> launch path): use it as it
+        // is — prepending a second shell:AppsFolder\ would ask the shell for an icon that doesn't exist.
+        if (exePathOrAumid.StartsWith("shell:", StringComparison.OrdinalIgnoreCase)) return exePathOrAumid;
         if (!Path.IsPathRooted(exePathOrAumid)) return @"shell:AppsFolder\" + exePathOrAumid;
         return NotWin.Core.PackagedApps.Resolve(exePathOrAumid, readText, currentRoot) ?? exePathOrAumid;
     }

@@ -32,4 +32,32 @@ public static class PinRules
 
     /// <summary>Packaged-app AUMID "family!app": has '!' and is not a path.</summary>
     public static bool IsPackagedAppId(string id) => id.Contains('!') && !id.Contains('\\') && !id.Contains(':');
+
+    /// <summary>How the dock should pin an app chosen in the launcher.</summary>
+    public enum PinKind
+    {
+        /// <summary>Nothing launchable (an unrooted id that isn't an AppsFolder moniker, or a missing exe).</summary>
+        None,
+        /// <summary>A classic packaged app (AUMID "family!app"); launches through <c>shell:AppsFolder\&lt;id&gt;</c>.</summary>
+        Packaged,
+        /// <summary>An app whose launch target is already a shell moniker — a PWA, or a Store app whose AUMID has no
+        /// '!'; launches through that moniker as it is.</summary>
+        AppsFolder,
+        /// <summary>A desktop program with an existing exe; launches by its path.</summary>
+        Program,
+    }
+
+    /// <summary>
+    /// Classifies a "Pin to taskbar" request from the launcher (or dock). Every launcher app opens through its
+    /// <paramref name="target"/>, which is a <c>shell:AppsFolder\&lt;id&gt;</c> moniker; the old rule only accepted a
+    /// '!'-AUMID or a rooted existing exe, so PWAs and Store apps whose AUMID has no '!' (e.g. Gemini) were rejected as
+    /// "nothing to launch". Recognising the shell moniker makes any launchable app pinnable.
+    /// </summary>
+    public static PinKind ClassifyPin(string appId, string target, bool exeExists)
+    {
+        if (string.IsNullOrWhiteSpace(appId)) return PinKind.None;
+        if (IsPackagedAppId(appId)) return PinKind.Packaged;
+        if (!string.IsNullOrEmpty(target) && target.StartsWith("shell:", StringComparison.OrdinalIgnoreCase)) return PinKind.AppsFolder;
+        return exeExists ? PinKind.Program : PinKind.None;
+    }
 }
