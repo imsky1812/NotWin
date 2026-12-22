@@ -17,6 +17,9 @@ public sealed class DotChartView : FrameworkElement
     public int ColumnCount { get; set; } = 7;
     public double Dot { get; set; } = 4;
     public double Gap { get; set; } = 2;
+    /// <summary>Dots side by side in each column (2 = the wide columns of the screen-time week), <see cref="Gap"/> apart.</summary>
+    public int Across { get; set; } = 1;
+
     public double ColumnGap { get; set; } = 2;
     public Brush On { get; set; } = TileChrome.Text;
     public Brush Off { get; set; } = TileChrome.FrozenArgb(0x26, 0xE8, 0xE8, 0xE8);
@@ -33,7 +36,7 @@ public sealed class DotChartView : FrameworkElement
         }
     }
 
-    private double ColumnPitch => Dot + ColumnGap;
+    private double ColumnPitch => Across * (Dot + Gap) - Gap + ColumnGap;
 
     protected override Size MeasureOverride(Size availableSize) =>
         new(ColumnCount * ColumnPitch - ColumnGap, Rows * (Dot + Gap) - Gap);
@@ -50,9 +53,9 @@ public sealed class DotChartView : FrameworkElement
             for (var row = 0; row < Rows; row++)
             {
                 var fromBottom = Rows - 1 - row;
-                var x = col * ColumnPitch + Dot / 2;
                 var y = row * (Dot + Gap) + Dot / 2;
-                dc.DrawEllipse(fromBottom < lit ? brush : Off, null, new Point(x, y), Dot / 2, Dot / 2);
+                for (var k = 0; k < Across; k++)
+                    dc.DrawEllipse(fromBottom < lit ? brush : Off, null, new Point(col * ColumnPitch + k * (Dot + Gap) + Dot / 2, y), Dot / 2, Dot / 2);
             }
         }
     }

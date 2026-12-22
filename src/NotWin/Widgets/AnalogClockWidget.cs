@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
 using NotWin.Core.Widgets;
@@ -7,41 +9,59 @@ using NotWin.Notch.Dashboard;
 namespace NotWin.Widgets;
 
 /// <summary>
-/// Analogue clock (Plan 13, 1×1 / 2×2 circle), no numerals: 12 ticks, the 12 / 3 / 6 / 9 ticks longer. Light face: light
-/// card, ink hour and minute hands, a thin red seconds hand, ticking once a second. Dark face: dark card, chunky light
-/// hands with round ends, a red centre dot, no seconds hand, ticking once a minute. Stops while paused.
+/// Analogue clock (Plan 13, redesigned 2026-12-22; 1×1 / 2×2 circle), no numerals: long marks at 12 / 3 / 6 / 9, chunky
+/// round hands, a thin red seconds hand; the 2×2 adds a dot for every minute and a date window. The light face is a light
+/// card with ink, the dark face the theme's card. Ticks once a second; stops while paused.
 /// </summary>
 public sealed class AnalogClockWidget : IDesktopWidget
 {
     private readonly Func<DateTime> _now;
     private readonly DispatcherTimer _second = new();
-    private readonly MinuteTicker _minute;
-    private Face? _face;
+    private Hands? _hands;
+    private TextBlock? _date;
     private bool _light = true, _paused, _disposed;
 
     public AnalogClockWidget(Func<DateTime> now)
     {
         _now = now;
         _second.Tick += (_, _) => { Redraw(); ScheduleSecond(); };
-        _minute = new MinuteTicker(Redraw);
     }
 
     public WidgetKind Kind => WidgetKind.AnalogClock;
     public Surface Surface => _light ? Surface.Light : Surface.Dark;
 
-    /// <summary>The light face has a seconds hand (and ticks every second).</summary>
-    internal bool ShowsSeconds => _light;
-
-    internal bool Ticking => _second.IsEnabled || _minute.Running;
+    internal bool Ticking => _second.IsEnabled;
 
     public void Configure(WidgetConfig? config) => _light = WidgetChoices.Normalize(WidgetKind.AnalogClock, config?.Choice) != "dark";
 
     public FrameworkElement Build(WidgetSize size)
     {
-        _face = new Face(_light) { Time = TimeOnly.FromDateTime(_now()) };
+        var f = Face.Round(size, Surface);
+        var r = size.PxW / 2.0;
+        var big = size.W > 1;
+        Brush ink = WidgetCard.Ink(Surface), dim = WidgetCard.Dim(Surface);
+        if (big) f.Field(Enumerable.Range(0, 60).Where(i => i % 5 != 0).Select(i => Face.Polar(r, r, r * 0.87, i * 6)), 2.6, dim);
+        else f.Field(Enumerable.Range(0, 12).Where(i => i % 3 != 0).Select(i => Face.Polar(r, r, r * 0.84, i * 30)), 2.6, dim);
+        for (var i = 0; i < 12; i++)
+        {
+            var major = i % 3 == 0;
+            if (!big && !major) continue;
+            var (a, b) = (Face.Polar(r, r, r * 0.9, i * 30), Face.Polar(r, r, r * (major ? 0.74 : 0.82), i * 30));
+            f.Line(a.X, a.Y, b.X, b.Y, ink, r * (major ? 0.042 : 0.024));
+        }
+        _date = null;
+        if (big)
+        {
+            f.Box(r + 46, r - 12, 36, 24, 12, _light ? DateOnLight : WidgetTheme.Unlit);
+            _date = f.Text("", r + 64, r + 5, 14, FontWeights.Medium, ink, At.Middle, font: TileChrome.Mono);
+        }
+        _hands = f.Put(new Hands(r, ink), 0, 0);
+        Redraw();
         Restart();
-        return _face;
+        return f;
     }
+
+    private static readonly Brush DateOnLight = TileChrome.FrozenArgb(0x1F, 0x10, 0x10, 0x10);
 
     public void SetPaused(bool paused)
     {
@@ -52,11 +72,9 @@ public sealed class AnalogClockWidget : IDesktopWidget
     private void Restart()
     {
         _second.Stop();
-        _minute.Stop();
-        if (_paused || _disposed || _face is null) return;
+        if (_paused || _disposed || _hands is null) return;
         Redraw();
-        if (_light) ScheduleSecond();
-        else _minute.Start();
+        ScheduleSecond();
     }
 
     private void ScheduleSecond()
@@ -68,25 +86,33 @@ public sealed class AnalogClockWidget : IDesktopWidget
 
     private void Redraw()
     {
-        if (_face is not null) _face.Time = TimeOnly.FromDateTime(_now());
+        var now = _now();
+        if (_hands is not null) _hands.Time = TimeOnly.FromDateTime(now);
+        if (_date is not null) _date.Text = now.Day.ToString(CultureInfo.InvariantCulture);
     }
 
     public void Dispose()
     {
         _disposed = true;
         _second.Stop();
-        _minute.Dispose();
     }
 
-    /// <summary>The face, drawn to fit the smaller side of the space it gets.</summary>
-    private sealed class Face(bool light) : FrameworkElement
+    /// <summary>The three hands over the dial: the only part drawn again each second.</summary>
+    private sealed class Hands : FrameworkElement
     {
-        private static readonly Brush Ink = TileChrome.Frozen(0x10, 0x10, 0x10);
+        private readonly double _r;
+        private readonly Brush _ink;
         private TimeOnly _time;
+
+        public Hands(double r, Brush ink)
+        {
+            _r = r;
+            _ink = ink;
+            Width = Height = 2 * r;
+        }
 
         public TimeOnly Time
         {
-            get => _time;
             set
             {
                 if (_time == value) return;
@@ -95,56 +121,19 @@ public sealed class AnalogClockWidget : IDesktopWidget
             }
         }
 
-        protected override Size MeasureOverride(Size available) =>
-            new(double.IsInfinity(available.Width) ? 100 : available.Width, double.IsInfinity(available.Height) ? 100 : available.Height);
-
         protected override void OnRender(DrawingContext dc)
         {
-            var r = Math.Min(ActualWidth, ActualHeight) / 2;
-            if (r <= 0) return;
-            var c = new Point(ActualWidth / 2, ActualHeight / 2);
-            var hand = light ? Ink : WidgetTheme.Text; // the dark face is the theme's card (light grey in light mode)
-            var tickBrush = light ? Ink : TileChrome.Frozen(0xA6, 0xA6, 0xA6); // brighter ticks read on the dark wallpaper (user 2026-11-28)
-            // The dark face draws its own dial — a touch lighter than the card, with a thin ring — so the clock is a
-            // distinct object on the near-black wallpaper rather than faint hands floating on black.
-            if (!light)
-            {
-                var dial = TileChrome.Frozen(0x24, 0x24, 0x24);
-                var ring = new Pen(TileChrome.Frozen(0x3E, 0x3E, 0x3E), Math.Max(1, r * 0.018));
-                dc.DrawEllipse(dial, ring, c, r * 0.97, r * 0.97);
-            }
-            for (var i = 0; i < 12; i++)
-            {
-                var major = i % 3 == 0;
-                var pen = new Pen(tickBrush, r * (major ? 0.035 : 0.02)) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
-                dc.DrawLine(pen, At(c, i * 30, r * (major ? 0.74 : 0.82)), At(c, i * 30, r * 0.9));
-            }
             var (h, m, s) = ClockHands.Angles(_time);
-            var thick = light ? 0.06 : 0.1;
-            Hand(dc, c, h, r * 0.5, r * thick, hand);
-            Hand(dc, c, m, r * 0.74, r * thick * 0.8, hand);
-            if (light)
-            {
-                var red = new Pen(TileChrome.Red, Math.Max(1, r * 0.018)) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
-                dc.DrawLine(red, At(c, s + 180, r * 0.16), At(c, s, r * 0.82));
-                dc.DrawEllipse(TileChrome.Red, null, c, r * 0.045, r * 0.045);
-            }
-            else
-            {
-                dc.DrawEllipse(TileChrome.Red, null, c, r * 0.07, r * 0.07);
-            }
+            Hand(dc, h, _r * 0.48, _r * 0.095, _ink);
+            Hand(dc, m, _r * 0.7, _r * 0.07, _ink);
+            Hand(dc, s, _r * 0.78, Math.Max(1.6, _r * 0.016), TileChrome.Red);
+            dc.DrawEllipse(TileChrome.Red, null, new Point(_r, _r), _r * 0.055, _r * 0.055);
         }
 
-        private static void Hand(DrawingContext dc, Point c, double angle, double length, double width, Brush brush)
+        private void Hand(DrawingContext dc, double angle, double length, double width, Brush brush)
         {
-            var pen = new Pen(brush, width) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
-            dc.DrawLine(pen, c, At(c, angle, length));
-        }
-
-        private static Point At(Point c, double degrees, double length)
-        {
-            var a = degrees * Math.PI / 180;
-            return new Point(c.X + length * Math.Sin(a), c.Y - length * Math.Cos(a));
+            var (tail, tip) = (Face.Polar(_r, _r, -length * 0.16, angle), Face.Polar(_r, _r, length, angle));
+            dc.DrawLine(new Pen(brush, width) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }, new Point(tail.X, tail.Y), new Point(tip.X, tip.Y));
         }
     }
 }

@@ -31,7 +31,10 @@ public sealed class WidgetRootTests
         var again = WidgetRoots.Fill(root, second, new WidgetSize(4, 2), 0.8);
         Assert.Same(root, again);
         Assert.Same(second, Assert.Single(again.Children.OfType<Border>()));
-        Assert.Equal(WidgetSize.Px(4), again.Width);
+        // The window has room for the hover lift around a card of exactly the tile's size.
+        Assert.Equal(WidgetSize.Px(4) + 2 * WidgetRoots.Room(new WidgetSize(4, 2)), again.Width);
+        Assert.Equal(new System.Windows.Thickness(WidgetRoots.Room(new WidgetSize(4, 2))), second.Margin);
+        Assert.InRange(WidgetRoots.Room(new WidgetSize(4, 2)), WidgetSize.Px(4) * 0.01, 6); // two neighbours share a 12 px gap
         Assert.Equal(0.8, ((ScaleTransform)again.LayoutTransform).ScaleX);
     });
 }

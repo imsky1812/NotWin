@@ -139,13 +139,13 @@ public sealed class StopwatchAndMetersTests
     });
 
     [Fact]
-    public void Meters_History_KeepsTwenty() => OnSta(() =>
+    public void Meters_History_KeepsTheLastMinute() => OnSta(() =>
     {
         var src = new FakeSource();
-        for (var i = 0; i < 25; i++) src.Readings.Enqueue(R((ulong)i * 10, (ulong)i * 20, (ulong)i * 20, 10, 0, 0, i * 2));
+        for (var i = 0; i < 35; i++) src.Readings.Enqueue(R((ulong)i * 10, (ulong)i * 20, (ulong)i * 20, 10, 0, 0, i * 2));
         using var sampler = new MeterSampler(src.Next);
-        for (var i = 0; i < 25; i++) sampler.Sample();
-        Assert.Equal(20, sampler.CpuHistory.Count);
+        for (var i = 0; i < 35; i++) sampler.Sample();
+        Assert.Equal(30, sampler.CpuHistory.Count);
     });
 
     // Read-only: GetSystemTimes / GlobalMemoryStatusEx / interface counters on this PC.
@@ -186,7 +186,7 @@ public sealed class StopwatchAndMetersTests
             w.SampleNow();
             w.SampleNow();
             var texts = Tree(view).OfType<TextBlock>().Select(t => t.Text).ToList();
-            Assert.All(texts, t => Assert.Matches(@"^(CPU|RAM|NET|DOWN|UP|[0-9.]+ ?(%|KB/s|MB/s))$", t));
+            Assert.All(texts, t => Assert.Matches(@"^(CPU|RAM|NET|DOWN|UP|LAST MIN|%|KB/S|MB/S|[0-9.]+[%KM])$", t));
             Assert.Contains(Tree(view).OfType<DotBar>(), b => b.On == NotWin.Notch.Dashboard.TileChrome.Red);
         }
         w.Dispose();

@@ -1,3 +1,4 @@
+using System.Windows.Shapes;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
@@ -96,12 +97,17 @@ public sealed class AlarmWidget : IDesktopWidget
     private WidgetSize _size;
     private RectI _screen;
     private AlarmEditorPopup? _popup;
+    private string? _held; // the alarm just switched off here: it stays shown so it can be switched on again
 
     public AlarmWidget(AlarmService alarms)
     {
         _alarms = alarms;
         _alarms.Changed += Fill;
-        _minute.Tick += (_, _) => Fill();
+        _minute.Tick += (_, _) =>
+        {
+            if (_alarms.Alarms.Any(a => a.On)) _held = null;
+            Fill();
+        };
         _flash.Tick += (_, _) => { if (_glow is not null) _glow.Opacity = _glow.Opacity > 0.5 ? 0.15 : 0.9; };
     }
 
@@ -115,6 +121,7 @@ public sealed class AlarmWidget : IDesktopWidget
         {
             e.Handled = true;
             if (_alarms.RingingNow is not null) { _alarms.Stop(); return; }
+            _held = null;
             _popup?.CloseIfOpen();
             _popup = new AlarmEditorPopup(_alarms);
             _popup.ShowNextTo(_screen);
@@ -136,34 +143,62 @@ public sealed class AlarmWidget : IDesktopWidget
     {
         if (_host is null) return;
         var now = DateTime.Now;
-        var next = AlarmRules.Next(_alarms.Alarms, now);
-        var big = Widgets.WidgetTheme.Body(next is { } n ? AlarmLook.Time(n.Alarm) : "--:--", _size.W == 1 ? 30 : 34, FontWeights.SemiBold,
-            next is null ? Widgets.WidgetTheme.Dim : Widgets.WidgetTheme.Text);
-        FrameworkElement content;
+        var alarm = AlarmFace.Pick(_alarms.Alarms, now, _held);
+        var ringing = _alarms.RingingNow;
+        if (ringing is not null) alarm = ringing;
+        var on = alarm is { On: true } || ringing is not null;
+        var ink = on ? WidgetTheme.Text : WidgetTheme.Dim;
+        var time = alarm is null ? "--:--" : AlarmLook.Time(alarm);
+        var when = ringing is not null ? "TAP TO STOP"
+            : _alarms.SnoozedUntil is { } z ? "SNOOZED " + AlarmFace.In(z, now)["IN ".Length..]
+            : alarm is null ? "TAP TO ADD"
+            : AlarmRules.NextRing(alarm, now) is { } at ? AlarmFace.In(at, now) : "OFF";
+        var whenInk = ringing is not null ? WidgetTheme.RedText : null;
+        var f = Face.Card(_size);
         if (_size.W == 1)
         {
-            big.HorizontalAlignment = HorizontalAlignment.Center;
-            big.VerticalAlignment = VerticalAlignment.Center;
-            content = big;
+            f.Icon("bell", 15, 15, 20);
+            if (on) f.Dot(117, 25, 8, TileChrome.Red);
+            f.Dots(time, 16, 56, 3, 1.15, ink);
+            f.Label(when, 16, 118, whenInk);
         }
         else
         {
-            var stack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            stack.Children.Add(Widgets.WidgetTheme.Label(_alarms.RingingNow is not null ? "ALARM · TAP TO STOP" : "ALARM",
-                _alarms.RingingNow is not null ? TileChrome.Red : null));
-            big.Margin = new Thickness(0, 4, 0, 2);
-            stack.Children.Add(big);
-            var snoozed = _alarms.SnoozedUntil;
-            stack.Children.Add(Widgets.WidgetTheme.Label(
-                snoozed is { } z ? "SNOOZED · " + AlarmRules.Until(z, now)
-                : next is { } x ? $"{AlarmRules.Until(x.At, now)} · {AlarmRules.DaysLabel(x.Alarm.Days)}"
-                : "NO ALARMS · TAP TO ADD"));
-            content = stack;
+            f.Dots(time, 20, 22, 5.2, 1.8, ink);
+            if (alarm is not null && ringing is null) Switch(f, alarm);
+            f.Label(when, 264, 72, whenInk, At.End);
+            for (var i = 0; i < 7; i++)
+            {
+                var rings = alarm is not null && (alarm.Days & (1 << i)) != 0;
+                if (rings) f.Circle(31 + i * 25, 104, 10.5, ink);
+                f.Text("SMTWTFS"[i].ToString(), 31 + i * 25, 107.8, 11, null, rings ? WidgetTheme.Popup : WidgetTheme.Dim, At.Middle, font: TileChrome.Mono);
+            }
         }
-        _glow = new Border { BorderBrush = TileChrome.Red, BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(18), Margin = new Thickness(-10), Opacity = 0 };
-        _host.Child = new Grid { Children = { content, _glow } };
-        if (_alarms.RingingNow is not null) { _glow.Opacity = 0.9; _flash.Start(); }
+        _glow = new Border { BorderBrush = TileChrome.Red, BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(18), Margin = new Thickness(-10), Opacity = 0, IsHitTestVisible = false };
+        _host.Child = new Grid { Children = { f, _glow } };
+        if (ringing is not null) { _glow.Opacity = 0.9; _flash.Start(); }
         else _flash.Stop();
+    }
+
+    // The on / off switch: only this part of the tile changes the alarm, the rest opens the editor.
+    private void Switch(Face f, Alarm alarm)
+    {
+        var knob = new Ellipse
+        {
+            Width = 19, Height = 19, Fill = alarm.On ? Brushes.White : WidgetTheme.Text, Margin = new Thickness(3.5),
+            HorizontalAlignment = alarm.On ? HorizontalAlignment.Right : HorizontalAlignment.Left,
+        };
+        var hit = f.Put(new Border { Background = Brushes.Transparent, Padding = new Thickness(8), Tag = "switch", ToolTip = alarm.On ? "Turn off" : "Turn on" }, 210, 16);
+        hit.Child = new Border { Width = 46, Height = 26, CornerRadius = new CornerRadius(13), Background = alarm.On ? TileChrome.Red : WidgetTheme.Unlit, Child = knob };
+        hit.MouseLeftButtonUp += (_, e) => { e.Handled = true; Flip(alarm.Id); };
+    }
+
+    internal void Flip(string id)
+    {
+        if (_alarms.Alarms.FirstOrDefault(a => a.Id == id) is not { } alarm) return;
+        _held = alarm.On ? id : null;
+        _alarms.Set([.. _alarms.Alarms.Select(a => a.Id == id ? a with { On = !a.On } : a)]);
+        Fill();
     }
 
     public void Dispose()

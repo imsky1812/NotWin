@@ -1,3 +1,4 @@
+using System.Windows.Media;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
@@ -8,8 +9,9 @@ using NotWin.Notch.Dashboard;
 namespace NotWin.Widgets;
 
 /// <summary>
-/// World clock (Plan 13, repeatable; 1×1 circle, 2×1 pill): the time in the chosen zone in dots, its offset label
-/// ("GMT+5:30") and day; the 2×1 adds the difference from local time ("+4H 30M"). No city is shown. Ticks once a minute.
+/// World clock (Plan 13, redesigned 2026-12-22; repeatable; 1×1 circle, 2×1 pill): the time in the chosen zone in dots,
+/// the zone's city and the difference from local time (with the day when it is another one). The 1×1 has a 24-hour ring,
+/// midnight at the bottom: lit = daylight there today, red = now. The 2×1 marks the city on a dot map. Ticks once a minute.
 /// </summary>
 public sealed class WorldClockWidget : IDesktopWidget
 {
@@ -64,52 +66,46 @@ public sealed class WorldClockWidget : IDesktopWidget
         var utc = DateTime.SpecifyKind(_utcNow(), DateTimeKind.Utc);
         var there = TimeZoneInfo.ConvertTimeFromUtc(utc, _zone);
         var offset = ZoneLabels.Offset(_zone, utc);
+        var localOffset = ZoneLabels.Offset(_local, utc);
         var time = there.ToString("HH:mm", CultureInfo.InvariantCulture);
-        var label = ZoneLabels.GmtLabel(offset);
+        var gmt = ZoneLabels.GmtLabel(offset);
+        var city = ZoneCity.For(_zone.Id);
+        var name = city?.Name ?? gmt;
+        var difference = ZoneLabels.Difference(localOffset, offset);
+        if (there.Date != (utc + localOffset).Date) difference = there.ToString("ddd", CultureInfo.InvariantCulture).ToUpperInvariant() + " " + difference;
+        var f = Face.Round(_size);
+        f.ToolTip = $"{_zone.DisplayName}\n{there.ToString("dddd d MMMM", CultureInfo.CurrentCulture)}";
+        f.Background = Brushes.Transparent; // the tooltip shows anywhere on the tile
         if (_size.W == 1)
         {
-            _host.Child = new StackPanel
-            {
-                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-                Children =
-                {
-                    new DotMatrix { Text = time, Dot = 2.4, Gap = 1, Fill = WidgetTheme.Text, HorizontalAlignment = HorizontalAlignment.Center },
-                    Centered(WidgetTheme.Label($"{label} · {Day(there, "ddd")}"), 8),
-                },
-            };
-            return;
+            var hours = Enumerable.Range(0, 48).Select(i => i / 2.0).ToList();
+            var sun = city is { } p ? SolarPosition.SunTimes(DateOnly.FromDateTime(there), p.Lat, p.Lon, _zone) : null;
+            bool Day(double h) => sun is { } s && (s.Rise <= s.Set ? h >= Hour(s.Rise) && h <= Hour(s.Set) : h >= Hour(s.Rise) || h <= Hour(s.Set));
+            (double, double) At24(double h) => Face.Polar(68, 68, 57, h * 15 + 180);
+            f.Field(hours.Where(h => !Day(h)).Select(At24), 2.6, WidgetTheme.Unlit);
+            f.Field(hours.Where(Day).Select(At24), 2.6, WidgetTheme.Text);
+            f.Field([At24(there.TimeOfDay.TotalHours)], 6.2, TileChrome.Red);
+            f.Label(name, 68, 50, WidgetTheme.Text, At.Middle, name.Length > 9 ? 10 : 11);
+            f.Dots(time, 68, 59, 2.5, 1, at: At.Middle);
+            f.Label(difference, 68, 97, at: At.Middle, size: 10);
         }
-        var right = new StackPanel
+        else
         {
-            VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16, 0, 0, 0),
-            Children =
+            f.Dots(time, 24, 37, 3.5, 1.1);
+            f.Label(name, 25, 90, WidgetTheme.Text, size: 12);
+            f.Label(difference, 25, 107);
+            f.Field(DotMap.Dots(126, 4.2).Select(d => (142 + d.X, 44 + d.Y)), 2.8, WidgetTheme.Dash);
+            if (city is { } p)
             {
-                WidgetTheme.Label(Day(there, "dddd"), WidgetTheme.Text),
-                Spaced(WidgetTheme.Label(label)),
-                Spaced(WidgetTheme.Label(ZoneLabels.Difference(ZoneLabels.Offset(_local, utc), offset))),
-            },
-        };
-        _host.Child = new StackPanel
-        {
-            Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 0, 0),
-            Children = { new DotMatrix { Text = time, Dot = 4.2, Gap = 1.5, Fill = WidgetTheme.Text, VerticalAlignment = VerticalAlignment.Center }, right },
-        };
+                var (x, y) = DotMap.At(p.Lon, p.Lat, 126);
+                f.Circle(142 + x, 44 + y, 7, null, TileChrome.Red, 1.2);
+                f.Dot(142 + x, 44 + y, 5.5, TileChrome.Red);
+            }
+        }
+        _host.Child = f;
     }
 
-    private static string Day(DateTime t, string format) => t.ToString(format, CultureInfo.InvariantCulture).ToUpperInvariant();
-
-    private static TextBlock Centered(TextBlock t, double top)
-    {
-        t.HorizontalAlignment = HorizontalAlignment.Center;
-        t.Margin = new Thickness(0, top, 0, 0);
-        return t;
-    }
-
-    private static TextBlock Spaced(TextBlock t)
-    {
-        t.Margin = new Thickness(0, 3, 0, 0);
-        return t;
-    }
+    private static double Hour(TimeOnly t) => t.Hour + t.Minute / 60.0;
 
     public void Dispose() => _minute.Dispose();
 }

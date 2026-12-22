@@ -1,3 +1,4 @@
+using System.IO;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
@@ -12,8 +13,8 @@ using NotWin.Notch.Dashboard;
 namespace NotWin.Widgets;
 
 /// <summary>
-/// Files folder (user 2026-12-05): like the app folder, but holding file and folder shortcuts. The card shows the items'
-/// real Windows icons, the folder's name and how many it holds; a click opens a popup with each item (icon + name) —
+/// Files folder (user 2026-12-05, redesigned 2026-12-22): like the app folder, but holding file and folder shortcuts. The
+/// card shows a stack of pages (1×1) or the first four items with type and age (2×2), the name and how many; a click opens a popup with each item (icon + name) —
 /// click one to open it (a file in its default app, a folder in Explorer), right-click → Remove, ＋ → "Add file…" /
 /// "Add folder…" (native pickers). Icons come from the shell (<see cref="AppIconCache"/>). Paths are never logged.
 /// </summary>
@@ -50,89 +51,69 @@ public sealed class FilesWidget : IDesktopWidget
 
     private IReadOnlyList<string> Items => Shortcuts.Parse(_config.Paths);
 
-    // "Peek + name" like the app folder: icon circles (1×1 shows three, 2×2 six; the last becomes "+N"), then the
-    // folder's name and how many items it holds.
+    // 1×1 a stack of pages with the first item's type; 2×2 the first four items with their type, name and age.
     public FrameworkElement Build(WidgetSize size)
     {
-        var big = size.W >= 2;
         var items = Items;
-        var (shown, more) = FolderFace.Slots(items.Count, big);
-        var circle = big ? 64.0 : 28.0;
-        var gap = big ? 12.0 : 4.0;
-        System.Windows.Controls.Panel icons = big
-            ? new WrapPanel { Orientation = Orientation.Horizontal, MaxWidth = 3 * (circle + gap) }
-            : new StackPanel { Orientation = Orientation.Horizontal };
-        for (var i = 0; i < shown; i++) icons.Children.Add(FileCircle(items[i], circle, gap));
-        if (more > 0) icons.Children.Add(MoreCircle(more, circle, gap));
-        if (items.Count == 0) icons.Children.Add(AddCircle(circle, gap));
-
-        var name = new TextBlock
+        var name = string.IsNullOrWhiteSpace(_config.Title) ? "Files" : _config.Title.Trim();
+        var f = Face.Card(size).Clickable();
+        f.MouseLeftButtonUp += (_, e) => { e.Handled = true; FolderWidget.Guard(Open); };
+        if (items.Count == 0) return PeekFace.Empty(f, size.W >= 2, name, "Add files");
+        if (size.W == 1)
         {
-            Text = Name(_config.Title), FontFamily = TileChrome.Mono, FontSize = big ? 15 : 11, Foreground = WidgetTheme.Text,
-            TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(2, 0, 0, 0),
-        };
-        var count = WidgetTheme.Label(CountLabel(items.Count));
-        count.Margin = new Thickness(2, 2, 0, 0);
-        var label = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, Children = { name, count } };
-        var layout = new Grid();
-        layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        layout.RowDefinitions.Add(new RowDefinition());
-        layout.Children.Add(icons);
-        Grid.SetRow(label, 1);
-        layout.Children.Add(label);
-        var root = new Grid { Background = Brushes.Transparent, Cursor = Cursors.Hand, Children = { layout } };
-        root.MouseLeftButtonUp += (_, e) => { e.Handled = true; FolderWidget.Guard(Open); };
-        return root;
+            if (items.Count > 2) Page(f, 56, 16, WidgetTheme.Unlit);
+            if (items.Count > 1) Page(f, 43, 22, WidgetTheme.Dim);
+            Page(f, 28, 28, WidgetTheme.Text);
+            var tag = f.Text(FileFace.Tag(items[0]), 53, 78, 13, FontWeights.Bold, WidgetTheme.Popup, At.Middle, font: TileChrome.Mono);
+            Describe(items[0], tag, null);
+            var count = items.Count.ToString(CultureInfo.InvariantCulture);
+            f.Label(name, 17, 119, WidgetTheme.Text, max: 78);
+            f.Label(count, 119, 119, WidgetTheme.Text, At.End);
+            return f;
+        }
+        PeekFace.Head(f, name, items.Count);
+        for (var i = 0; i < Math.Min(4, items.Count); i++)
+        {
+            var y = 62 + i * 52.0;
+            var first = i == 0;
+            f.Box(20, y, 42, 42, 12, first ? WidgetTheme.Text : WidgetTheme.Hover);
+            var tag = f.Text(FileFace.Tag(items[i]), 41, y + 25, 12, FontWeights.Bold, first ? WidgetTheme.Popup : null, At.Middle, font: TileChrome.Mono);
+            f.Text(FileFace.Name(items[i]), 76, y + 18, 15, FontWeights.Medium, max: 188);
+            Describe(items[i], tag, f.Label("", 76, y + 36));
+        }
+        return f;
     }
 
-    private static string Name(string? title)
+    private static void Page(Face f, double x, double y, Brush fill)
     {
-        var t = title?.Trim();
-        if (string.IsNullOrEmpty(t)) return "FILES";
-        t = t.ToUpperInvariant();
-        return t.Length > FolderFace.MaxName ? t[..FolderFace.MaxName] : t;
+        const double w = 50, h = 64;
+        var g = Geometry.Parse(string.Create(CultureInfo.InvariantCulture, $"M 6 0 H {w - 14} L {w} 14 V {h - 6} Q {w} {h} {w - 6} {h} H 6 Q 0 {h} 0 {h - 6} V 6 Q 0 0 6 0 Z"));
+        f.Put(new System.Windows.Shapes.Path { Data = g, Fill = WidgetTheme.Popup, Stroke = WidgetTheme.Popup, StrokeThickness = 5 }, x, y); // hides the page behind
+        f.Put(new System.Windows.Shapes.Path { Data = g, Fill = fill }, x, y);
     }
 
-    private static string CountLabel(int n) => n switch
+    // Off the UI thread: a path on a sleeping drive or an unreachable share can take seconds to answer.
+    private static void Describe(string path, TextBlock tag, TextBlock? when)
     {
-        0 => "ADD FILES",
-        1 => "1 ITEM",
-        _ => n.ToString(CultureInfo.InvariantCulture) + " ITEMS",
-    };
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                var folder = Directory.Exists(path);
+                if (!folder && !File.Exists(path)) { Set(when, "NOT FOUND"); return; }
+                if (folder) Set(tag, "DIR");
+                Set(when, FileFace.When(Directory.GetLastWriteTime(path), DateTime.Now));
+            }
+            catch (Exception e) { Log.Info($"file details failed: {e.GetType().Name}"); } // never a path in the log
+        });
+        static void Set(TextBlock? t, string text) => t?.Dispatcher.BeginInvoke(() => t.Text = text);
+    }
 
     private ImageSource? Icon(string path, int px)
     {
         try { return _icons.Get(path, px); }
         catch (Exception e) { Log.Info($"files icon failed: {e.GetType().Name}"); return null; } // never a path in the log
     }
-
-    private Border FileCircle(string path, double size, double gap) => new()
-    {
-        Width = size, Height = size, CornerRadius = new CornerRadius(size / 2), Background = WidgetTheme.Hover,
-        Margin = new Thickness(0, 0, gap, gap), ClipToBounds = true,
-        Child = new Image
-        {
-            Source = Icon(path, (int)Math.Ceiling(size * 1.25)), Width = size * 0.62, Height = size * 0.62,
-            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-        },
-    };
-
-    private static Border MoreCircle(int more, double size, double gap) => new()
-    {
-        Width = size, Height = size, CornerRadius = new CornerRadius(size / 2), Background = WidgetTheme.Text, Margin = new Thickness(0, 0, gap, gap),
-        Child = new TextBlock
-        {
-            Text = "+" + more.ToString(CultureInfo.InvariantCulture), FontFamily = TileChrome.Mono,
-            FontSize = size > 40 ? 16 : 11, Foreground = WidgetTheme.Popup, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-        },
-    };
-
-    private static Border AddCircle(double size, double gap) => new()
-    {
-        Width = size, Height = size, CornerRadius = new CornerRadius(size / 2), BorderBrush = WidgetTheme.Dash, BorderThickness = new Thickness(1.5),
-        Margin = new Thickness(0, 0, gap, gap),
-        Child = new TextBlock { Text = "＋", FontSize = size > 40 ? 22 : 13, Foreground = WidgetTheme.Text, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
-    };
 
     private void Open()
     {

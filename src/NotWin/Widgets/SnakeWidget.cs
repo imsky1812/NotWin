@@ -14,8 +14,8 @@ namespace NotWin.Widgets;
 /// <summary>
 /// Snake widget (spec §6.5, mockup <c>drawSnake</c>): playable on a 14×14 (2×2) or 20×20 (3×3) board. Click to take the
 /// keys; arrows / WASD steer, Space pauses or restarts. Keys arrive through the shell's keyboard hook only while armed
-/// (<see cref="SnakeKeyGate"/>); switching to any window, a click outside the board, or Esc disarms and pauses. White snake, red food, the score in
-/// dots, the best score saved. The tick (120 ms, quicker as you score, never under 70 ms) runs only while playing.
+/// (<see cref="SnakeKeyGate"/>); switching to any window, a click outside the board, or Esc disarms and pauses. One continuous body on a field of small dots, red food,
+/// the score in dots over the board, the best score saved. The tick (120 ms, quicker as you score, never under 70 ms) runs only while playing.
 /// </summary>
 public sealed class SnakeWidget : IDesktopWidget
 {
@@ -27,6 +27,8 @@ public sealed class SnakeWidget : IDesktopWidget
     private ForegroundChangeHook? _focus;
     private Board? _board;
     private Grid? _overlay;
+    private Border? _head; // score and best, above the board
+    private WidgetSize _size;
     private Border? _ring;
     private Grid? _root;
     private Action<int, int>? _clickWatch;
@@ -52,10 +54,20 @@ public sealed class SnakeWidget : IDesktopWidget
     {
         var n = size.W >= 3 ? 20 : 14;
         if (_game.Size != n) _game.Resize(n);
+        // The board in tile pixels: a square under the score line.
+        var (x, y, side) = n == 20 ? (46.0, 75.5, 340.0) : (37.0, 58.5, 210.0);
+        Thickness At(double grow) => new(x - grow, y - grow, 0, 0);
+        _size = size;
+        _head = new Border { IsHitTestVisible = false };
         _board = new Board(_game);
-        _overlay = new Grid();
-        _ring = new Border { BorderBrush = WidgetTheme.Text, BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(14), Margin = new Thickness(-6), Visibility = Visibility.Collapsed, IsHitTestVisible = false };
-        var root = _root = new Grid { Background = Brushes.Transparent, Cursor = Cursors.Hand, Children = { _board, _overlay, _ring } };
+        var board = new Grid { Width = side, Height = side, Margin = At(0), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Children = { _board } };
+        _overlay = new Grid { Width = side + 8, Height = side + 8, Margin = At(4), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
+        _ring = new Border
+        {
+            Width = side + 12, Height = side + 12, Margin = At(6), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top,
+            BorderBrush = WidgetTheme.Text, BorderThickness = new Thickness(1.5), CornerRadius = new CornerRadius(14), Visibility = Visibility.Collapsed, IsHitTestVisible = false,
+        };
+        var root = _root = new Grid { Margin = new Thickness(-17.5), Background = Brushes.Transparent, Cursor = Cursors.Hand, Children = { board, _overlay, _ring, _head } };
         root.MouseLeftButtonUp += (_, e) => { e.Handled = true; Click(); };
         Sync();
         return root;
@@ -161,15 +173,16 @@ public sealed class SnakeWidget : IDesktopWidget
     {
         _board?.InvalidateVisual();
         if (_overlay is null) return;
+        DrawHead();
         _overlay.Children.Clear();
-        _overlay.Background = _game.State is SnakeState.Idle or SnakeState.Paused or SnakeState.Over ? Shade : Brushes.Transparent;
+        // Between games the board itself fades (no shade over it: its square showed on the card, user 2026-12-22).
+        if (_board is not null) _board.Opacity = _game.State is SnakeState.Play ? 1 : 0.3;
         var center = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         switch (_game.State)
         {
             case SnakeState.Idle:
                 center.Children.Add(Centered(WidgetTheme.Body("Snake", 18, FontWeights.SemiBold)));
                 center.Children.Add(Centered(WidgetTheme.Label("Click · arrows / WASD", WidgetTheme.Soft), 6));
-                center.Children.Add(Centered(WidgetTheme.Label("Best " + _game.Best.ToString(CultureInfo.InvariantCulture)), 4));
                 break;
             case SnakeState.Paused:
                 center.Children.Add(Centered(WidgetTheme.Label("Paused · click to resume", WidgetTheme.Soft)));
@@ -178,20 +191,29 @@ public sealed class SnakeWidget : IDesktopWidget
                 DrawOver(center, _game.Score, _game.Best, _newBest);
                 break;
             default:
-                _overlay.Children.Add(new DotMatrix
-                {
-                    Text = _game.Score.ToString(CultureInfo.InvariantCulture), Dot = 2.4, Gap = 1, Fill = WidgetTheme.Text,
-                    HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 0, 2, 0),
-                });
-                return;
+                return; // the score is above the board
         }
         _overlay.Children.Add(center);
     }
 
-    // A frosted shade over the board between games: white in light mode, black in dark mode (not a grey slab).
-    private static Brush Shade => WidgetTheme.Light
-        ? TileChrome.FrozenArgb(0xB3, 0xFF, 0xFF, 0xFF)
-        : TileChrome.FrozenArgb(0x8C, 0x0A, 0x0A, 0x0A);
+    private void DrawHead()
+    {
+        if (_head is null) return;
+        var f = Face.Bare(_size);
+        var (score, best) = (_game.Score.ToString(CultureInfo.InvariantCulture), "Best " + _game.Best.ToString(CultureInfo.InvariantCulture));
+        if (_size.W >= 3)
+        {
+            f.Dots(score, 24, 22, 4.4, 1.5);
+            f.Label(best, 408, 36, null, At.End, 13);
+            if (Gate.Armed) f.Label("Esc to pause", 408, 55, null, At.End);
+        }
+        else
+        {
+            f.Dots(score, 20, 20, 3, 1.1);
+            f.Label(best, 264, 32, null, At.End);
+        }
+        _head.Child = f;
+    }
 
     private static void DrawOver(StackPanel center, int score, int best, bool newBest)
     {
@@ -207,7 +229,7 @@ public sealed class SnakeWidget : IDesktopWidget
     {
         if (_overlay is null) return;
         _overlay.Children.Clear();
-        _overlay.Background = Shade;
+        if (_board is not null) _board.Opacity = 0.3;
         var center = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         DrawOver(center, score, best, newBest);
         _overlay.Children.Add(center);
@@ -229,8 +251,8 @@ public sealed class SnakeWidget : IDesktopWidget
         Gate.Disarm();
     }
 
-    // The board (Plan 13 follow-up polish): small quiet empty dots so the snake stands out; the body fades towards the
-    // tail; the head is a little larger; the food pulses gently; dimmed body and red head when the game is over.
+    // The board: small quiet dots, the snake one continuous rounded line (cut where it leaves one edge and enters at the
+    // other), an eye on its head; the food pulses gently; dimmed body and red head when the game is over.
     private sealed class Board(SnakeGame game) : FrameworkElement
     {
         /// <summary>Advanced every step: drives the food's pulse.</summary>
@@ -252,19 +274,28 @@ public sealed class SnakeWidget : IDesktopWidget
             Point At((int X, int Y) p) => new(ox + p.X * pitch + pitch / 2, oy + p.Y * pitch + pitch / 2);
             var over = game.State == SnakeState.Over;
             var body = game.BodyVisible ? game.Body : [];
-            var taken = body.ToHashSet();
+            var grid = Math.Min(1.2, pitch * 0.1);
             for (var y = 0; y < n; y++)
                 for (var x = 0; x < n; x++)
-                    if (!taken.Contains((x, y)) && (x, y) != game.Food)
-                        dc.DrawEllipse(Unlit, null, At((x, y)), pitch * 0.2, pitch * 0.2);
-            for (var i = body.Count - 1; i >= 0; i--)
+                    if ((x, y) != game.Food) dc.DrawEllipse(Unlit, null, At((x, y)), grid, grid);
+            if (body.Count > 0)
             {
-                var head = i == 0;
-                var brush = over ? (head ? TileChrome.Red : Dead) : WidgetTheme.Text;
-                var fade = body.Count <= 1 ? 1 : 1 - 0.55 * i / (body.Count - 1);
-                dc.PushOpacity(head || over ? 1 : fade);
-                dc.DrawEllipse(brush, null, At(body[i]), pitch * (head ? 0.44 : 0.38), pitch * (head ? 0.44 : 0.38));
-                dc.Pop();
+                var line = new StreamGeometry();
+                using (var g = line.Open())
+                {
+                    g.BeginFigure(At(body[0]), false, false);
+                    for (var i = 1; i < body.Count; i++)
+                    {
+                        if (Math.Abs(body[i].X - body[i - 1].X) + Math.Abs(body[i].Y - body[i - 1].Y) == 1) g.LineTo(At(body[i]), true, true);
+                        else g.BeginFigure(At(body[i]), false, false);
+                    }
+                }
+                line.Freeze();
+                var ink = over ? Dead : WidgetTheme.Text;
+                dc.DrawGeometry(null, new Pen(ink, pitch * 0.66) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round }, line);
+                if (over) dc.DrawEllipse(TileChrome.Red, null, At(body[0]), pitch * 0.4, pitch * 0.4);
+                else dc.DrawEllipse(ink, null, At(body[0]), pitch * 0.36, pitch * 0.36);
+                dc.DrawEllipse(WidgetTheme.Popup, null, At(body[0]), pitch * 0.13, pitch * 0.13);
             }
             var pulse = 0.36 + 0.06 * Math.Sin(Pulse * 0.6);
             dc.DrawEllipse(TileChrome.Red, null, At(game.Food), pitch * pulse, pitch * pulse);

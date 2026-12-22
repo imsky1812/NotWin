@@ -1,19 +1,20 @@
+using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
-using System.Windows.Shapes;
 using NotWin.Core.Widgets;
 using NotWin.Notch.Dashboard;
 
 namespace NotWin.Widgets;
 
 /// <summary>
-/// Battery widget (spec §6.5, mockup <c>renderBattery</c> / <c>bRing</c>): a ring and the device's icon, no number.
-/// One device fills the tile; with more, page dots on the right (click a dot or scroll), pages slide vertically, and a
-/// newly connected device is jumped to. Ring and icon turn red under 20 %; ⚡ when charging; the tooltip shows the
-/// exact %. A device that reports no level shows its icon only.
+/// Battery widget (spec §6.5, redesigned 2026-12-22): 1×1 a ring of ticks around the device's icon, no number (user
+/// 2026-12-14); 2×1 and 2×2 the level in dots over a field of 100 dots, one a percent, with the time left where Windows
+/// knows it; the 2×2 also lists the other devices. With more devices than one, page dots (click one or scroll), pages
+/// slide vertically, and a newly connected device is jumped to. Green while charging, red under 20 %; the tooltip shows
+/// the exact %. A device that reports no level shows its name and icon only.
 /// </summary>
 public sealed class BatteryWidget : IDesktopWidget
 {
@@ -22,11 +23,14 @@ public sealed class BatteryWidget : IDesktopWidget
     private readonly BatteryPages _pages = new();
     private Grid? _host;
     private WidgetSize _size;
+    private readonly Func<int?> _minutesLeft;
     private int _shown = -1;
 
     /// <param name="ownsSource">True: the widget disposes <paramref name="devices"/> with itself (Plan 5b).</param>
-    public BatteryWidget(IBatterySource devices, bool ownsSource = false)
+    /// <param name="minutesLeft">The laptop battery's time left in minutes, null when unknown.</param>
+    public BatteryWidget(IBatterySource devices, bool ownsSource = false, Func<int?>? minutesLeft = null)
     {
+        _minutesLeft = minutesLeft ?? BatteryTime.MinutesLeft;
         _devices = devices;
         _ownsSource = ownsSource;
         _devices.Changed += OnChanged;
@@ -39,7 +43,7 @@ public sealed class BatteryWidget : IDesktopWidget
     {
         _size = size;
         _shown = -1;
-        _host = new Grid { Margin = new Thickness(-16), Background = Brushes.Transparent, ClipToBounds = true }; // mockup: padding 0
+        _host = new Grid { Margin = new Thickness(-17.5), Background = Brushes.Transparent, ClipToBounds = true }; // the whole tile
         _host.MouseWheel += (_, e) => { e.Handled = true; _pages.Scroll(e.Delta < 0 ? 1 : -1); Fill(); };
         Fill();
         return _host;
@@ -77,98 +81,97 @@ public sealed class BatteryWidget : IDesktopWidget
                 KeyFrames = { new SplineDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(320)), new KeySpline(0.2, 0.8, 0.2, 1)) },
             });
         }
-        if (list.Count > 1) _host.Children.Add(Dots(list.Count));
     }
 
     private FrameworkElement Page(BatteryDevice d)
     {
-        var big = _size == new WidgetSize(2, 2);
-        var small = _size == new WidgetSize(1, 1); // the 1x1 face is the ring and the device icon only — no % number (user 2026-12-14)
-        var ringSize = big ? 220.0 : 100.0;
-        var iconSize = big ? 60.0 : 32.0;
+        var f = Face.Bare(_size);
         var low = d.Percent is < 20;
-        // Plugged in wins the colour (user 2026-12-12): the ring, icon, number and bolt all turn electric green while the
-        // charger is in, even under 20 % — charging is the "recovering" state, so green reads over the low-battery red.
-        var accent = d.Charging ? TileChrome.Green : low ? TileChrome.Red : WidgetTheme.Text;
-        var ring = new Grid { Width = ringSize, Height = ringSize, ToolTip = d.Percent is { } p ? $"{d.Name} · {p}%" : d.Name };
-        if (d.Percent is { } pct) ring.Children.Add(Ring(ringSize, pct, accent));
-        // Icon above the battery % (a mono numeral) — the number is the information the ring only hints at. A charging
-        // bolt sits just before the %. A device that reports no level shows its icon alone.
-        var center = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        var icon = TileChrome.Icon(d.Icon, iconSize, accent);
-        icon.HorizontalAlignment = HorizontalAlignment.Center;
-        center.Children.Add(icon);
-        // The 1x1 face stays number-free (ring + icon only): the ring colour already carries charge/low/charging, so no % and no bolt.
-        if (!small && d.Percent is { } level)
+        // Charging wins the colour (user 2026-12-12): green even under 20 %, since the level is recovering.
+        var accent = d.Charging ? WidgetTheme.GreenText : low ? WidgetTheme.RedText : WidgetTheme.Text;
+        var several = _pages.Devices.Count > 1;
+        f.Background = Brushes.Transparent; // the tooltip answers anywhere on the tile
+        f.ToolTip = d.Percent is { } p ? $"{d.Name} · {p}%" : d.Name;
+        if (_size.W == 1)
         {
-            var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, big ? 8 : 3, 0, 0) };
-            if (d.Charging)
-                row.Children.Add(new TextBlock { Text = "⚡", FontSize = big ? 18 : 10, Foreground = accent, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 2, 0) });
-            row.Children.Add(new TextBlock
-            {
-                Text = $"{level}%", FontFamily = TileChrome.Mono, FontSize = big ? 28 : 15, FontWeight = FontWeights.Medium,
-                Foreground = accent, VerticalAlignment = VerticalAlignment.Center,
-            });
-            center.Children.Add(row);
+            var y = several ? 63.0 : 68.0;
+            if (d.Percent is { } level) f.Ticks(68, y, 45, 55, 40, MeterMath.Lit(level, 40), 3.2, accent);
+            f.Icon(d.Icon, 50, y - 19, 36, accent);
+            if (several) Pager(f, 68, 128, At.Middle);
+            return f;
         }
-        else if (!small && d.Charging)
-            center.Children.Add(new TextBlock { Text = "⚡", FontSize = big ? 22 : 13, Foreground = accent, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, big ? 6 : 2, 0, 0) });
-        ring.Children.Add(center);
-        if (_size != new WidgetSize(2, 1))
-            return new Grid { Children = { ring }, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        // 2×1 (user, 2026-11-21: "pace the content better"): two equal halves — the ring centred on the left, the name and
-        // state centred vertically on the right.
-        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 16, 0) };
-        var name = WidgetTheme.Body(d.Name, 17, FontWeights.SemiBold);
-        name.TextTrimming = TextTrimming.CharacterEllipsis;
-        text.Children.Add(name);
-        var state = WidgetTheme.Label(low && !d.Charging ? "Low · charge soon" : d.Charging ? "Charging" : d.Percent is null ? "Connected" : "OK", d.Charging ? TileChrome.Green : low ? TileChrome.Red : null);
-        state.Margin = new Thickness(0, 6, 0, 0);
-        text.Children.Add(state);
-        ring.HorizontalAlignment = HorizontalAlignment.Center;
-        ring.VerticalAlignment = VerticalAlignment.Center;
-        var grid = new Grid { ColumnDefinitions = { new ColumnDefinition(), new ColumnDefinition() } };
-        grid.Children.Add(ring);
-        Grid.SetColumn(text, 1);
-        grid.Children.Add(text);
-        return grid;
-    }
-
-    // mockup bRing: stroke = size × 0.09, track #2C2C2C, level #F2F2F2 (red under 20 %, green while charging), round cap, from 12 o'clock.
-    private static FrameworkElement Ring(double size, int percent, Brush color)
-    {
-        var stroke = size * 0.09;
-        var r = (size - stroke) / 2 - 1;
-        var c = size / 2;
-        var track = new Ellipse { Width = r * 2, Height = r * 2, Stroke = WidgetTheme.Unlit, StrokeThickness = stroke, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        var grid = new Grid { Width = size, Height = size, Children = { track } };
-        var pct = Math.Clamp(percent, 0, 100);
-        if (pct <= 0) return grid;
-        var angle = Math.Min(pct, 99.9) / 100 * 2 * Math.PI;
-        var end = new Point(c + r * Math.Sin(angle), c - r * Math.Cos(angle));
-        var figure = new PathFigure { StartPoint = new Point(c, c - r), IsClosed = false };
-        figure.Segments.Add(new ArcSegment(end, new Size(r, r), 0, pct > 50, SweepDirection.Clockwise, true));
-        grid.Children.Add(new Path
+        var state = State(d, low);
+        var stateInk = d.Charging || low ? accent : null;
+        if (_size.H == 1)
         {
-            Data = new PathGeometry([figure]), Stroke = color, StrokeThickness = stroke,
-            StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round,
-        });
-        return grid;
+            f.Text(d.Name, 264, 35, 15, FontWeights.Medium, at: At.End, max: d.Percent is null ? 200 : 138);
+            f.Label(state, 264, 53, stateInk, At.End);
+            if (d.Percent is { } level)
+            {
+                var n = N(level);
+                f.Dots(n, 20, 20, 5.4, 1.8, accent);
+                f.Label("%", 20 + Face.DotsWidth(n, 5.4, 1.8) + 7, 67, accent, size: 15);
+                Hundred(f, 20, 84, 25, 9.95, 5.2, level, accent);
+            }
+            else f.Icon(d.Icon, 20, 20, 40, accent);
+            if (several) Pager(f, 142, 128, At.Middle);
+            return f;
+        }
+        f.Icon(d.Icon, 236, 20, 28, accent);
+        f.Label(state, 264, 86, stateInk, At.End);
+        if (d.Percent is { } pct)
+        {
+            f.Dots(N(pct) + "%", 20, 22, 7.4, 2.4, accent, max: 172);
+            Hundred(f, 20, 110, 20, 12.45, 7.4, pct, accent);
+        }
+        else f.Label("No level reported", 20, 140, size: 12);
+        f.Text(d.Name, 20, 201, 17, FontWeights.Medium, max: several ? 150 : 244);
+        if (!several) return f;
+        Pager(f, 264, 196, At.End);
+        // The other devices: icon and level; a click shows that one.
+        var x = 20.0;
+        foreach (var (other, index) in _pages.Devices.Select((o, k) => (o, k)).Where(o => o.k != _pages.Current).Take(3))
+        {
+            var ink = other.Charging ? WidgetTheme.GreenText : other.Percent is < 20 ? WidgetTheme.RedText : WidgetTheme.Text;
+            f.Circle(x + 17, 243, 17, WidgetTheme.Hover);
+            f.Icon(other.Icon, x + 8.5, 234.5, 17, ink);
+            f.Text(other.Percent is { } v ? N(v) : "–", x + 42, 247.5, 14, null, ink, font: TileChrome.Mono);
+            f.Hit(x, 226, 78, 34, () => { _pages.Go(index); Fill(); }).ToolTip = other.Percent is { } o ? $"{other.Name} · {o}%" : other.Name;
+            x += 86;
+        }
+        return f;
     }
 
-    // Page dots sit along the bottom edge, centred (user 2026-12-05 polish): a device per dot, the current one lit.
-    private FrameworkElement Dots(int count)
+    private string State(BatteryDevice d, bool low)
     {
-        var stack = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 9) };
+        if (d.Charging) return "CHARGING";
+        if (d.IsLaptop && _minutesLeft() is { } minutes) return ScreenTimeLog.Format(minutes) + " LEFT";
+        return low ? "CHARGE SOON" : d.IsLaptop ? "ON BATTERY" : "CONNECTED";
+    }
+
+    private static string N(int v) => v.ToString(CultureInfo.InvariantCulture);
+
+    // One dot a percent, filled column by column from the bottom left.
+    private static void Hundred(Face f, double x, double y, int columns, double pitch, double dot, int percent, Brush on)
+    {
+        var rows = 100 / columns;
+        (double, double) At(int i) => (x + i / rows * pitch + dot / 2, y + (rows - 1 - i % rows) * pitch + dot / 2);
+        percent = Math.Clamp(percent, 0, 100);
+        f.Field(Enumerable.Range(percent, 100 - percent).Select(At), dot, WidgetTheme.Unlit);
+        f.Field(Enumerable.Range(0, percent).Select(At), dot, on);
+    }
+
+    // A dot per device, the shown one lit; a click goes there.
+    private void Pager(Face f, double x, double y, At at)
+    {
+        var count = _pages.Devices.Count;
+        var left = at == At.End ? x - (count - 1) * 11 - 3 : x - (count - 1) * 5.5;
         for (var i = 0; i < count; i++)
         {
             var index = i;
-            var dot = new Ellipse { Width = 6, Height = 6, Fill = i == _pages.Current ? WidgetTheme.Text : WidgetTheme.Unlit };
-            var hit = new Border { Padding = new Thickness(3.5, 3, 3.5, 3), Background = Brushes.Transparent, Cursor = Cursors.Hand, Child = dot };
-            hit.MouseLeftButtonUp += (_, e) => { e.Handled = true; _pages.Go(index); Fill(); };
-            stack.Children.Add(hit);
+            f.Dot(left + i * 11, y, 6, i == _pages.Current ? WidgetTheme.Text : WidgetTheme.Unlit);
+            f.Hit(left + i * 11 - 5.5, y - 7, 11, 14, () => { _pages.Go(index); Fill(); });
         }
-        return stack;
     }
 
     public void Dispose()

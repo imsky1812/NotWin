@@ -23,7 +23,9 @@ public sealed class TicTacToeWidget : IDesktopWidget
     private readonly DispatcherTimer _think = new() { Interval = TimeSpan.FromMilliseconds(350) };
     private readonly DispatcherTimer _blink = new() { Interval = TimeSpan.FromMilliseconds(200) };
     private TicTacToeBoard? _board;
-    private TextBlock? _status, _tally;
+    private Border? _host;
+    private Face? _face;
+    private WidgetSize _size;
     private bool _shellOpensNext = true; // you open the first game
     private string _mode = "ai";          // "ai" = vs Nothing, "two" = two players on this PC (user 2026-11-27)
     private char _turn = 'X';             // whose turn in two-player mode
@@ -63,19 +65,11 @@ public sealed class TicTacToeWidget : IDesktopWidget
     {
         _board = new TicTacToeBoard(_game) { Cursor = Cursors.Hand };
         _board.CellClicked += OnCell;
-        _status = WidgetTheme.Label("");
-        _status.Margin = new Thickness(0, 0, 0, 6);
-        _tally = WidgetTheme.Label("");
-        _tally.HorizontalAlignment = HorizontalAlignment.Center;
-        _tally.Margin = new Thickness(0, 6, 0, 0);
-        var panel = new DockPanel();
-        DockPanel.SetDock(_status, System.Windows.Controls.Dock.Top);
-        panel.Children.Add(_status);
-        DockPanel.SetDock(_tally, System.Windows.Controls.Dock.Bottom);
-        panel.Children.Add(_tally);
-        panel.Children.Add(_board);
+        _host = new Border();
+        _face = null;
+        _size = size;
         Paint();
-        return panel;
+        return _host;
     }
 
     private void OnCell(int cell)
@@ -133,23 +127,42 @@ public sealed class TicTacToeWidget : IDesktopWidget
 
     private void Paint()
     {
-        _board?.InvalidateVisual();
-        if (_status is not null)
-            _status.Text = !_game.Over
-                ? _mode == "two" ? $"{_turn} TO PLAY" : _think.IsEnabled ? "THINKING…" : "YOUR TURN"
-                : _game.Winner switch
-                {
-                    'X' => _mode == "two" ? "X WINS · TAP" : "YOU WIN · TAP",
-                    'O' => _mode == "two" ? "O WINS · TAP" : "NOTHING WINS · TAP",
-                    _ => "DRAW · TAP",
-                };
-        if (_tally is not null)
+        if (_host is null || _board is null) return;
+        _board.InvalidateVisual();
+        _face?.Children.Remove(_board); // the board stays the same element: it takes the clicks and blinks
+        var two = _mode == "two";
+        var status = !_game.Over
+            ? two ? $"{_turn} to play" : _think.IsEnabled ? "Thinking…" : "Your turn"
+            : _game.Winner switch
+            {
+                'X' => two ? "X wins · tap" : "You win · tap",
+                'O' => two ? "O wins · tap" : "Nothing wins · tap",
+                _ => "Draw · tap",
+            };
+        var s = _score();
+        string x = s.You.ToString(CultureInfo.InvariantCulture), o = s.Shell.ToString(CultureInfo.InvariantCulture);
+        var (left, right) = two ? ("X", "O") : ("You", "PC");
+        var f = _face = Face.Card(_size);
+        TextBlock tally;
+        if (_size.W >= 3)
         {
-            var s = _score();
-            _tally.Text = _mode == "two"
-                ? string.Create(CultureInfo.InvariantCulture, $"X {s.You} · DRAW {s.Draws} · O {s.Shell}")
-                : string.Create(CultureInfo.InvariantCulture, $"YOU {s.You} · DRAW {s.Draws} · NOTHING {s.Shell}");
+            f.Dots(x, 24, 22, 4.4, 1.5, max: 74);
+            f.Label(left, 24 + Math.Min(74, Face.DotsWidth(x, 4.4, 1.5)) + 11, 58, size: 13);
+            f.Dots(o, 408, 22, 4.4, 1.5, at: At.End, max: 74);
+            tally = f.Label(right, 408 - Math.Min(74, Face.DotsWidth(o, 4.4, 1.5)) - 11, 58, null, At.End, 13);
+            f.Text(status, 216, 47, 20, FontWeights.Medium, at: At.Middle);
+            (_board.Width, _board.Height) = (330, 330);
+            f.Put(_board, 51, 80);
         }
+        else
+        {
+            f.Label(status, 20, 34, WidgetTheme.Text, size: 12);
+            tally = f.Label($"{left} {x}  {right} {o}", 264, 34, null, At.End, 12);
+            (_board.Width, _board.Height) = (214, 214);
+            f.Put(_board, 35, 52);
+        }
+        tally.ToolTip = string.Create(CultureInfo.InvariantCulture, $"{s.Draws} drawn");
+        _host.Child = f;
     }
 
     public void Dispose()
@@ -159,11 +172,9 @@ public sealed class TicTacToeWidget : IDesktopWidget
     }
 }
 
-/// <summary>The board: dotted grid lines, X as a red dot cross, O as a white dot ring (5×5 dot pictures).</summary>
+/// <summary>The board: dotted grid lines, X a cross of dots and O a ring of dots in the text colour; the winning line is red.</summary>
 public sealed class TicTacToeBoard(TicTacToe game) : FrameworkElement
 {
-    private static readonly string[] XArt = ["#...#", ".#.#.", "..#..", ".#.#.", "#...#"];
-    private static readonly string[] OArt = [".###.", "#...#", "#...#", "#...#", ".###."];
     private static Brush GridBrush => WidgetTheme.Unlit;
     private bool _dim;
 
@@ -200,27 +211,34 @@ public sealed class TicTacToeBoard(TicTacToe game) : FrameworkElement
         if (size <= 0) return;
         dc.DrawRectangle(Brushes.Transparent, null, new Rect(0, 0, ActualWidth, ActualHeight)); // the whole area takes clicks
         var cell = size / 3;
-        var r = Math.Max(1.2, cell / 26);
         // Dotted grid lines between the squares.
         for (var k = 1; k <= 2; k++)
-            for (var t = cell / 8; t < size; t += cell / 4)
+            for (var i = 0; i <= 26; i++)
             {
-                dc.DrawEllipse(GridBrush, null, new Point(left + k * cell, top + t), r * 0.8, r * 0.8);
-                dc.DrawEllipse(GridBrush, null, new Point(left + t, top + k * cell), r * 0.8, r * 0.8);
+                var t = i * size / 26;
+                dc.DrawEllipse(GridBrush, null, new Point(left + k * cell, top + t), 1.1, 1.1);
+                dc.DrawEllipse(GridBrush, null, new Point(left + t, top + k * cell), 1.1, 1.1);
             }
         var line = game.Line ?? [];
         for (var i = 0; i < 9; i++)
         {
             var c = game.Cells[i];
             if (c == '.') continue;
-            var art = c == 'X' ? XArt : OArt;
-            Brush brush = c == 'X' ? TileChrome.Red : WidgetTheme.Text;
-            if (_dim && line.Contains(i)) brush = GridBrush;
-            var pitch = cell * 0.56 / 4;
-            double ox = left + (i % 3) * cell + cell / 2 - 2 * pitch, oy = top + (i / 3) * cell + cell / 2 - 2 * pitch;
-            for (var y = 0; y < 5; y++)
-                for (var x = 0; x < 5; x++)
-                    if (art[y][x] == '#') dc.DrawEllipse(brush, null, new Point(ox + x * pitch, oy + y * pitch), r * 1.5, r * 1.5);
+            var brush = !line.Contains(i) ? WidgetTheme.Text : _dim ? GridBrush : TileChrome.Red;
+            double cx = left + (i % 3 + 0.5) * cell, cy = top + (i / 3 + 0.5) * cell, p = cell * 0.118, r = cell * 0.045;
+            void Mark(double x, double y) => dc.DrawEllipse(brush, null, new Point(x, y), r, r);
+            if (c == 'X')
+                for (var k = -2; k <= 2; k++)
+                {
+                    Mark(cx + k * p, cy + k * p);
+                    if (k != 0) Mark(cx + k * p, cy - k * p);
+                }
+            else
+                for (var k = 0; k < 12; k++)
+                {
+                    var (x, y) = Face.Polar(cx, cy, p * 2.2, k * 30);
+                    Mark(x, y);
+                }
         }
     }
 }

@@ -55,6 +55,15 @@ public static class WidgetTheme
     /// <summary>A tile under the pointer inside a card.</summary>
     public static Brush Hover => Light ? LightHover : DarkHover;
 
+    private static readonly Brush DarkRed = TileChrome.Frozen(0xFF, 0x5A, 0x60), LightRed = TileChrome.Frozen(0xC8, 0x14, 0x1C);
+    private static readonly Brush DarkGreen = TileChrome.Frozen(0x6C, 0xC4, 0x80), LightGreen = TileChrome.Frozen(0x2E, 0x7A, 0x41);
+
+    /// <summary>Red for small text and digits: Nothing red itself is too dark to read on a dark card.</summary>
+    public static Brush RedText => Light ? LightRed : DarkRed;
+
+    /// <summary>Green for small text (less screen time than usual).</summary>
+    public static Brush GreenText => Light ? LightGreen : DarkGreen;
+
     /// <summary>The theme changed: every widget card is built again.</summary>
     public static event Action? Changed;
 

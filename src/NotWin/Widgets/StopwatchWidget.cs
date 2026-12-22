@@ -10,8 +10,8 @@ using NotWin.Notch.Dashboard;
 namespace NotWin.Widgets;
 
 /// <summary>
-/// Stopwatch (Plan 13, 1×1 circle / 2×1 pill): a ring of 60 dots with the seconds of the current minute lit red and the
-/// time in dots ("MM:SS", "H:MM" past an hour). A click starts / pauses; a double-click while paused resets. In memory
+/// Stopwatch (Plan 13, 1×1 circle / 2×1 pill): 60 dots around the edge lit for the seconds of the current minute
+/// (redesigned 2026-12-22), the newest red, and the time in dots ("MM:SS", "H:MM" past an hour). A click starts / pauses; a double-click while paused resets. In memory
 /// only. Redraws on each whole elapsed second, only while running and not paused.
 /// </summary>
 public sealed class StopwatchWidget : IDesktopWidget
@@ -19,9 +19,10 @@ public sealed class StopwatchWidget : IDesktopWidget
     private readonly StopwatchModel _model;
     private readonly DispatcherTimer _timer = new();
     private DotRingView? _ring;
+    private DotTrackView? _track;
     private DotMatrix? _time;
-    private TextBlock? _state;
-    private Grid? _glyph; // the play / pause mark in the centre of the 2×1 ring
+    private TextBlock? _state, _hint;
+    private PlayMark? _mark;
     private bool _paused, _wasRunning;
 
     public StopwatchWidget(Func<TimeSpan> clock)
@@ -38,39 +39,23 @@ public sealed class StopwatchWidget : IDesktopWidget
 
     public FrameworkElement Build(WidgetSize size)
     {
-        FrameworkElement content;
+        (_ring, _track, _state, _hint) = (null, null, null, null);
+        var f = Face.Round(size).Clickable();
         if (size.W == 1)
         {
-            _ring = new DotRingView { Count = 60, Radius = 54, Dot = 3, DimFill = WidgetTheme.Unlit, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-            _time = new DotMatrix { Dot = 2.4, Gap = 1, Fill = WidgetTheme.Text, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-            _state = null;
-            _glyph = null;
-            content = new Grid { Children = { _ring, _time } };
+            _ring = f.Ring(68, 68, 57, 60, 3, 0, head: TileChrome.Red);
+            _time = f.Dots("", 68, 58, 2.7, 1.1, at: At.Middle);
+            _mark = f.Play(68, 102, 11, _model.Running, Brushes.Transparent, WidgetTheme.Dim);
         }
         else
         {
-            _ring = new DotRingView { Count = 60, Radius = 50, Dot = 3, DimFill = WidgetTheme.Unlit, VerticalAlignment = VerticalAlignment.Center };
-            _glyph = new Grid { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-            var dial = new Grid { VerticalAlignment = VerticalAlignment.Center, Children = { _ring, _glyph } };
-            _time = new DotMatrix { Dot = 3.4, Gap = 1.2, Fill = WidgetTheme.Text, Margin = new Thickness(0, 6, 0, 6) };
-            // The hint sits in a narrow column beside the dial, so it wraps instead of clipping at the card edge.
-            _state = WidgetTheme.Label("");
-            _state.TextWrapping = TextWrapping.Wrap;
-            _state.MaxWidth = 126;
-            _state.LineHeight = 14;
-            _state.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
-            content = new StackPanel
-            {
-                Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center,
-                Children =
-                {
-                    dial,
-                    new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(18, 0, 0, 0), Children = { WidgetTheme.Label("Stopwatch"), _time, _state } },
-                },
-            };
+            _track = f.Track(11, 11, 262, 114, 57, 60, 3.4);
+            _state = f.Label("", 40, 46);
+            _time = f.Dots("", 40, 57, 4.2, 1.5);
+            _hint = f.Label("", 40, 111, size: 10);
+            _mark = f.Play(224, 68, 24, _model.Running);
         }
-        var hit = new Grid { Background = Brushes.Transparent, Cursor = Cursors.Hand, Children = { content } };
-        hit.MouseLeftButtonDown += (_, e) =>
+        f.MouseLeftButtonDown += (_, e) =>
         {
             e.Handled = true;
             if (e.ClickCount == 2) DoubleClick();
@@ -78,7 +63,7 @@ public sealed class StopwatchWidget : IDesktopWidget
         };
         Update();
         Restart();
-        return hit;
+        return f;
     }
 
     /// <summary>Start / pause.</summary>
@@ -126,29 +111,13 @@ public sealed class StopwatchWidget : IDesktopWidget
     private void Update()
     {
         var e = _model.Elapsed;
-        if (_ring is not null) _ring.Lit = (int)e.TotalSeconds % 60;
+        var seconds = (int)e.TotalSeconds % 60;
+        if (_ring is not null) _ring.Lit = seconds;
+        _track?.Show(seconds);
         if (_time is not null) _time.Text = StopwatchModel.Format(e);
-        if (_state is not null)
-            _state.Text = _model.Running ? "RUNNING" : e == TimeSpan.Zero ? "TAP TO START" : "PAUSED\nDBL-CLICK TO RESET";
-        if (_glyph is not null)
-        {
-            _glyph.Children.Clear();
-            _glyph.Children.Add(_model.Running ? PauseGlyph() : PlayGlyph());
-        }
-    }
-
-    // A faint play triangle (stopped) or pause bars (running) in the ring's centre, so the dial never reads as empty.
-    private static FrameworkElement PlayGlyph() => new System.Windows.Shapes.Polygon
-    {
-        Points = [new Point(0, 0), new Point(0, 20), new Point(17, 10)],
-        Fill = WidgetTheme.Soft, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-        Margin = new Thickness(3, 0, 0, 0), // nudge right so the triangle looks optically centred
-    };
-
-    private static FrameworkElement PauseGlyph()
-    {
-        FrameworkElement Bar() => new Border { Width = 5, Height = 18, CornerRadius = new CornerRadius(1.5), Background = WidgetTheme.Soft, Margin = new Thickness(3, 0, 3, 0) };
-        return new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Children = { Bar(), Bar() } };
+        if (_state is not null) _state.Text = _model.Running ? "RUNNING" : e == TimeSpan.Zero ? "TAP TO START" : "PAUSED";
+        if (_hint is not null) _hint.Text = _model.Running || e == TimeSpan.Zero ? "" : "DOUBLE-CLICK RESETS";
+        if (_mark is not null) _mark.Playing = _model.Running;
     }
 
     public void Dispose() => _timer.Stop();

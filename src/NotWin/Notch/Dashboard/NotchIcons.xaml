@@ -42,4 +42,8 @@
     <!-- "notifs" toggle = notification privacy: an eye with a slash (the body is hidden, the app still shows). -->
     <Geometry x:Key="Icon.eyeoff">M 3 12 C 5 8 8 6 12 6 C 16 6 19 8 21 12 C 19 16 16 18 12 18 C 8 18 5 16 3 12 Z M 9.5 12 A 2.5 2.5 0 1 0 14.5 12 A 2.5 2.5 0 1 0 9.5 12 Z M 4 4 L 20 20</Geometry>
     <Geometry x:Key="Icon.speaker">M 8 3 H 16 A 2 2 0 0 1 18 5 V 19 A 2 2 0 0 1 16 21 H 8 A 2 2 0 0 1 6 19 V 5 A 2 2 0 0 1 8 3 Z M 9 14 A 3 3 0 1 0 15 14 A 3 3 0 1 0 9 14 Z M 11 7 A 1 1 0 1 0 13 7 A 1 1 0 1 0 11 7 Z</Geometry>
+    <!-- Widget redesign, 2026-12-22 -->
+    <Geometry x:Key="Icon.pin">M 12 21 C 7 15 6 12 6 10 A 6 6 0 0 1 18 10 C 18 12 17 15 12 21 Z</Geometry>
+    <Geometry x:Key="Icon.up">M 12 19 V 5 M 6 11 L 12 5 L 18 11</Geometry>
+    <Geometry x:Key="Icon.down">M 12 5 V 19 M 6 13 L 12 19 L 18 13</Geometry>
 </ResourceDictionary>

@@ -27,6 +27,9 @@ public sealed class DotMatrix : FrameworkElement
     /// <summary>Requested gap between dots in DIPs (rounded to whole device pixels, at least 1).</summary>
     public double Gap { get; set; } = 1;
 
+    /// <summary>The colon's own colour (red on the big clocks); null = like the rest.</summary>
+    public Brush? ColonFill { get; set; }
+
     public DotMatrix() => SnapsToDevicePixels = true;
 
     protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
@@ -57,7 +60,15 @@ public sealed class DotMatrix : FrameworkElement
     {
         var (dot, pitch) = Grid();
         var r = dot / 2;
-        foreach (var (col, row) in DotFont.LitDots(Text ?? ""))
-            dc.DrawEllipse(Fill, null, new Point(col * pitch + r, row * pitch + r), r, r);
+        var text = Text ?? "";
+        var start = 0;
+        foreach (var c in text)
+        {
+            if (DotFont.GlyphRows(c) is not { } glyph) continue;
+            var brush = c == ':' ? ColonFill ?? Fill : Fill;
+            foreach (var (col, row) in DotFont.LitDots(c.ToString()))
+                dc.DrawEllipse(brush, null, new Point((start + col) * pitch + r, row * pitch + r), r, r);
+            start += glyph[0].Length + 1;
+        }
     }
 }

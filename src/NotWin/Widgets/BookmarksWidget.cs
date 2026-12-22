@@ -45,65 +45,14 @@ public sealed class BookmarksWidget : IDesktopWidget
     private IReadOnlyList<string> Links => _config.Links ?? [];
     private IReadOnlyList<Bookmark> Items => Bookmarks.Parse(Links);
 
-    // "Peek + name" like the app folder: favicon circles (1×1 shows three, 2×2 six; the last becomes "+N"), then the
-    // folder's name and how many links it holds.
+    // "Peek + name" like the app folder, with the sites' names under their icons at 2×2.
     public FrameworkElement Build(WidgetSize size)
     {
-        var big = size.W >= 2;
         var items = Items;
-        var (shown, more) = FolderFace.Slots(items.Count, big);
-        var circle = big ? 64.0 : 28.0;
-        var gap = big ? 12.0 : 4.0;
-        System.Windows.Controls.Panel icons = big
-            ? new WrapPanel { Orientation = Orientation.Horizontal, MaxWidth = 3 * (circle + gap) }
-            : new StackPanel { Orientation = Orientation.Horizontal };
-        for (var i = 0; i < shown; i++) icons.Children.Add(FaviconCircle(items[i], circle, gap));
-        if (more > 0) icons.Children.Add(MoreCircle(more, circle, gap));
-        if (items.Count == 0) icons.Children.Add(AddCircle(circle, gap));
-
-        var name = new TextBlock
-        {
-            Text = Name(_config.Title), FontFamily = TileChrome.Mono, FontSize = big ? 15 : 11, Foreground = WidgetTheme.Text,
-            TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(2, 0, 0, 0),
-        };
-        var count = WidgetTheme.Label(CountLabel(items.Count));
-        count.Margin = new Thickness(2, 2, 0, 0);
-        var label = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, Children = { name, count } };
-        var layout = new Grid();
-        layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        layout.RowDefinitions.Add(new RowDefinition());
-        layout.Children.Add(icons);
-        Grid.SetRow(label, 1);
-        layout.Children.Add(label);
-        var root = new Grid { Background = Brushes.Transparent, Cursor = Cursors.Hand, Children = { layout } };
-        root.MouseLeftButtonUp += (_, e) => { e.Handled = true; FolderWidget.Guard(Open); };
-        return root;
-    }
-
-    private static string Name(string? title)
-    {
-        var t = title?.Trim();
-        if (string.IsNullOrEmpty(t)) return "LINKS";
-        t = t.ToUpperInvariant();
-        return t.Length > FolderFace.MaxName ? t[..FolderFace.MaxName] : t;
-    }
-
-    private static string CountLabel(int n) => n switch
-    {
-        0 => "ADD LINKS",
-        1 => "1 LINK",
-        _ => n.ToString(CultureInfo.InvariantCulture) + " LINKS",
-    };
-
-    // A round chip with the site's favicon over a letter fallback: the letter shows until (and if) the favicon loads.
-    private Border FaviconCircle(Bookmark bm, double size, double gap)
-    {
-        var chip = new Border
-        {
-            Width = size, Height = size, CornerRadius = new CornerRadius(size / 2), Background = WidgetTheme.Hover,
-            Margin = new Thickness(0, 0, gap, gap), ClipToBounds = true, Child = FaviconFace(bm, size * 0.62),
-        };
-        return chip;
+        var name = string.IsNullOrWhiteSpace(_config.Title) ? "Links" : _config.Title.Trim();
+        var f = PeekFace.Build(size, name, "Add links", items.Count, (i, r) => PeekFace.Chip(r, FaviconFace(items[i], r * 1.2)), i => items[i].Name);
+        f.MouseLeftButtonUp += (_, e) => { e.Handled = true; FolderWidget.Guard(Open); };
+        return f;
     }
 
     // A grid of the first letter (fallback) with the favicon image on top; the image is loaded asynchronously.
@@ -123,30 +72,15 @@ public sealed class BookmarksWidget : IDesktopWidget
     {
         try
         {
-            if (await _favicons.GetAsync(url) is { } icon) image.Source = icon; // resumes on the UI thread (caller is UI)
+            if (await _favicons.GetAsync(url) is not { } icon) return; // resumes on the UI thread (caller is UI)
+            image.Source = icon;
+            if (image.Parent is Grid face && face.Children[0] is TextBlock letter) letter.Visibility = Visibility.Collapsed; // icons are see-through
         }
         catch (Exception e) { Log.Info($"favicon apply failed: {e.GetType().Name}"); }
     }
 
     private static string Initial(string name) =>
         name.Length > 0 ? name[..1].ToUpperInvariant() : "?";
-
-    private static Border MoreCircle(int more, double size, double gap) => new()
-    {
-        Width = size, Height = size, CornerRadius = new CornerRadius(size / 2), Background = WidgetTheme.Text, Margin = new Thickness(0, 0, gap, gap),
-        Child = new TextBlock
-        {
-            Text = "+" + more.ToString(CultureInfo.InvariantCulture), FontFamily = TileChrome.Mono,
-            FontSize = size > 40 ? 16 : 11, Foreground = WidgetTheme.Popup, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-        },
-    };
-
-    private static Border AddCircle(double size, double gap) => new()
-    {
-        Width = size, Height = size, CornerRadius = new CornerRadius(size / 2), BorderBrush = WidgetTheme.Dash, BorderThickness = new Thickness(1.5),
-        Margin = new Thickness(0, 0, gap, gap),
-        Child = new TextBlock { Text = "＋", FontSize = size > 40 ? 22 : 13, Foreground = WidgetTheme.Text, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
-    };
 
     private void Open()
     {

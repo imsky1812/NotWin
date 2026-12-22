@@ -69,7 +69,7 @@ public sealed class ToggleWidgetTests
     {
         var (w, _, _) = Make("camera", ToggleState.Off);
         Assert.Equal(Surface.Dark, w.Surface);
-        Assert.Equal(["Camera access", "Blocked"], Rendered(w.Build(new WidgetSize(2, 1))));
+        Assert.Equal(["Camera access", "BLOCKED"], Rendered(w.Build(new WidgetSize(2, 1))));
     });
 
     [Fact]
@@ -77,9 +77,10 @@ public sealed class ToggleWidgetTests
     {
         var (w, _, _) = Make("wifi", ToggleState.On);
         Assert.DoesNotContain(Rendered(w.Build(new WidgetSize(1, 1))), s => s.Length > 0);
-        Assert.Equal(["Wi-Fi", "On"], Rendered(w.Build(new WidgetSize(2, 1))));
+        Assert.Equal(["Wi-Fi", "ON"], Rendered(w.Build(new WidgetSize(2, 1))));
+        Assert.Equal(Surface.Dark, w.Surface); // the 2×1 is a switch: its knob is red, not the card
         var (mic, _, _) = Make("mic", ToggleState.Blocked);
-        Assert.Equal(["Mic access", "Blocked"], Rendered(mic.Build(new WidgetSize(2, 1))));
+        Assert.Equal(["Mic access", "BLOCKED"], Rendered(mic.Build(new WidgetSize(2, 1))));
     });
 
     [Fact]

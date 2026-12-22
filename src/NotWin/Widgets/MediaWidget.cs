@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -8,28 +9,32 @@ using NotWin.Core.Widgets;
 using NotWin.Media;
 using NotWin.Notch;
 using NotWin.Notch.Dashboard;
-using WpfDock = System.Windows.Controls.Dock;
 
 namespace NotWin.Widgets;
 
 /// <summary>
-/// Media widget (album-cover-as-background redesign, 2026-12-05, Kawsar Ahmed / Geex Arts direction): the same system
-/// media session as the notch. The cover art fills the whole card; a red equalizer glyph marks "now playing" top-left,
-/// and the title, artist, a draggable dot-bar and the transport controls float over a bottom scrim so they stay legible
-/// over any cover. 1×1 is art with play/pause; 2×1 and 2×2 add the overlaid titles + bar + controls. Progress ticks
-/// once a second only while playing. Nothing playing shows the flat placeholder with the same overlay. Titles never logged.
+/// Media widget (cover as background 2026-12-05, redesigned 2026-12-22): the same system media session as the notch. The
+/// cover fills the whole card, an equalizer glyph marks "now playing" top-left. 2×1 and 2×2: title, artist, a draggable
+/// waveform of dots (its shape is decoration) and the controls over a scrim, so they stay legible over any cover; the 2×2
+/// adds the times. 1×1: the play button inside a ring that shows the progress. Progress ticks once a second only while
+/// playing. Nothing playing shows a flat placeholder with the same overlay. Titles never logged.
 /// </summary>
 public sealed class MediaWidget : IDesktopWidget
 {
-    private static readonly Brush Placeholder = MakePlaceholder();
-    private static readonly Brush OnArt = TileChrome.Frozen(0xF4, 0xF4, 0xF4);          // text/icons over art (always light)
-    private static readonly Brush OnArtDim = TileChrome.FrozenArgb(0xCC, 0xFF, 0xFF, 0xFF);
-    private static readonly Brush OnArtFaint = TileChrome.FrozenArgb(0x3A, 0xFF, 0xFF, 0xFF); // unlit progress dots
-    private const double ArtRadius = 24.5; // the card's inner corner radius (outer 26 − 1.5 px edge)
+    private static readonly Brush Placeholder = TileChrome.Frozen(0x22, 0x22, 0x22);
+    private static readonly Brush OnArt = Brushes.White; // text and icons over the cover, in both themes
+    private static readonly Brush OnArtDim = TileChrome.Frozen(0xE0, 0xE0, 0xE0);
+    private static readonly Brush OnArtFaint = TileChrome.FrozenArgb(0x66, 0xFF, 0xFF, 0xFF); // the part not played yet
+    private static readonly Brush OnButton = TileChrome.Frozen(0x10, 0x10, 0x10);
+    private static readonly Brush Backing = TileChrome.FrozenArgb(0x8C, 0, 0, 0);
+    private const double Radius = 26; // the card's corner
     private readonly MediaSessionService _media;
     private readonly DispatcherTimer _progress = new() { Interval = TimeSpan.FromSeconds(1) };
     private Border? _host;
-    private DotBar? _progressBar; // updated in place each second so the equalizer animation is never rebuilt
+    // Updated in place each second, so the equalizer animation is never rebuilt.
+    private DotBar? _progressBar;
+    private DotRingView? _progressRing;
+    private TextBlock? _elapsed;
     private WidgetSize _size;
     private bool _seeking; // no redraw while the dots are being dragged
 
@@ -45,7 +50,7 @@ public sealed class MediaWidget : IDesktopWidget
     public FrameworkElement Build(WidgetSize size)
     {
         _size = size;
-        _host = new Border { Margin = new Thickness(-16), ClipToBounds = true }; // cancel the card's 16px padding so art bleeds
+        _host = new Border { Margin = new Thickness(-17.5) }; // the whole tile: the cover runs to the card's corners
         Fill();
         Arm();
         return _host;
@@ -61,11 +66,13 @@ public sealed class MediaWidget : IDesktopWidget
     // equalizer animation) untouched. DotBar.Lit is an AffectsRender property, so this repaints without a rebuild.
     private void TickProgress()
     {
-        if (_host is null || _seeking || _progressBar is null) return;
+        if (_host is null || _seeking) return;
         var m = _media.Current;
         if (!m.Playing || m.Duration <= TimeSpan.Zero) return;
         var now = MediaProgress.Position(m.Position, m.Duration, m.PositionAt, m.Playing, DateTimeOffset.Now);
-        _progressBar.Lit = MediaProgress.Dots(now, m.Duration, _progressBar.Count);
+        if (_progressBar is not null) _progressBar.Lit = MediaProgress.Dots(now, m.Duration, _progressBar.Count);
+        if (_progressRing is not null) _progressRing.Lit = MediaProgress.Dots(now, m.Duration, _progressRing.Count);
+        if (_elapsed is not null) _elapsed.Text = Clock(now);
     }
 
     private void Arm()
@@ -79,129 +86,98 @@ public sealed class MediaWidget : IDesktopWidget
         if (_host is null || _seeking) return;
         var m = _media.Current;
         var has = m.Title is not null || m.SourceAppId is not null;
-        _host.Child = _size switch
-        {
-            { W: 1 } => One(m),
-            { H: 2 } => ArtFace(m, has, 24, 17),
-            _ => ArtFace(m, has, 18, 15),
-        };
-    }
-
-    private Border Play(MediaSnapshot m, double size = 36)
-    {
-        var b = TileChrome.PlayButton(m.Playing, size);
-        b.MouseLeftButtonUp += (_, e) => { e.Handled = true; _ = _media.PlayPauseAsync(); };
-        return b;
-    }
-
-    private FrameworkElement Controls(MediaSnapshot m, bool has)
-    {
-        var row = new DockPanel { Opacity = has ? 1 : 0.4 };
-        var prev = Button("prev", () => _media.PreviousAsync());
-        DockPanel.SetDock(prev, WpfDock.Left);
-        var next = Button("next", () => _media.NextAsync());
-        DockPanel.SetDock(next, WpfDock.Right);
-        row.Children.Add(prev);
-        row.Children.Add(next);
-        var play = Play(m);
-        play.HorizontalAlignment = HorizontalAlignment.Center;
-        row.Children.Add(play);
-        return row;
-    }
-
-    private static FrameworkElement Button(string icon, Func<Task<bool>> act)
-    {
-        var b = new Border { Background = Brushes.Transparent, Padding = new Thickness(4), Cursor = Cursors.Hand, VerticalAlignment = VerticalAlignment.Center, Child = TileChrome.Icon(icon, 18, OnArt) };
-        b.MouseLeftButtonUp += (_, e) => { e.Handled = true; _ = act(); };
-        return b;
-    }
-
-    private FrameworkElement Bar(MediaSnapshot m, bool has, int count)
-    {
+        _progressBar = null;
+        _progressRing = null;
+        _elapsed = null;
         var now = MediaProgress.Position(m.Position, m.Duration, m.PositionAt, m.Playing, DateTimeOffset.Now);
+        var f = Face.Bare(_size);
+        f.Box(0, 0, _size.PxW, _size.PxH, Radius, m.Art is null ? Placeholder : new ImageBrush(m.Art) { Stretch = Stretch.UniformToFill });
+        if (_size.W == 1)
+        {
+            f.Circle(99, 99, 27, Backing);
+            _progressRing = f.Ring(99, 99, 23, 24, 2.6, has ? MediaProgress.Dots(now, m.Duration, 24) : 0, OnArt, off: OnArtFaint);
+            Play(f, m, 99, 99, 16);
+            if (m.Playing) f.Put(MediaArtDecor.EqGlyph(OnArt, 12), 16, 16);
+        }
+        else if (_size.H == 1)
+        {
+            Scrim(f, 10);
+            Titles(f, m, has, 18, 72, 19, 90, 13, 248, 140);
+            Wave(f, m, has, now, 18, 114, 134, 24);
+            Controls(f, m, has, (166, 91), 18, (212, 100, 19), (242, 91));
+            if (m.Playing) f.Put(MediaArtDecor.EqGlyph(OnArt, 12), 18, 18);
+        }
+        else
+        {
+            Scrim(f, 96);
+            Titles(f, m, has, 20, 176, 25, 197, 14, 244, 244);
+            Wave(f, m, has, now, 20, 220, 244, 43);
+            if (has && m.Duration > TimeSpan.Zero)
+            {
+                _elapsed = f.Text(Clock(now), 20, 258, 12, null, OnArt, font: TileChrome.Mono);
+                f.Text(Clock(m.Duration), 264, 258, 12, null, OnArt, At.End, font: TileChrome.Mono);
+            }
+            Controls(f, m, has, (84, 243), 20, (142, 253, 20), (180, 243));
+            if (m.Playing) f.Put(MediaArtDecor.EqGlyph(OnArt, 12), 20, 20);
+        }
+        _host.Child = f;
+    }
+
+    private static string Clock(TimeSpan t) => t.ToString(t >= TimeSpan.FromHours(1) ? @"h\:mm\:ss" : @"m\:ss", CultureInfo.InvariantCulture);
+
+    private void Play(Face f, MediaSnapshot m, double cx, double cy, double r)
+    {
+        var play = f.Play(cx, cy, r, m.Playing, OnArt, OnButton);
+        play.Cursor = Cursors.Hand;
+        play.MouseLeftButtonUp += (_, e) => { e.Handled = true; _ = _media.PlayPauseAsync(); };
+    }
+
+    private void Controls(Face f, MediaSnapshot m, bool has, (double X, double Y) prev, double size, (double X, double Y, double R) play, (double X, double Y) next)
+    {
+        var from = f.Children.Count;
+        Play(f, m, play.X, play.Y, play.R);
+        f.Icon("prev", prev.X, prev.Y, size, OnArt);
+        f.Icon("next", next.X, next.Y, size, OnArt);
+        if (!has) foreach (UIElement e in f.Children.Cast<UIElement>().Skip(from)) e.Opacity = 0.4;
+        f.Hit(prev.X - 6, prev.Y - 7, size + 12, size + 14, () => _ = _media.PreviousAsync());
+        f.Hit(next.X - 6, next.Y - 7, size + 12, size + 14, () => _ = _media.NextAsync());
+    }
+
+    private void Wave(Face f, MediaSnapshot m, bool has, TimeSpan now, double x, double y, double width, int count)
+    {
         var dots = new DotBar
         {
-            Count = count, Dot = 4, Gap = 3, On = OnArt, Off = OnArtFaint, Accent = TileChrome.Red,
-            Lit = has ? MediaProgress.Dots(now, m.Duration, count) : 0,
-            HorizontalAlignment = HorizontalAlignment.Stretch, Spread = true,
+            Count = count, Dot = 3, Gap = 2, Wave = 2, HeadScale = 2.1, On = OnArt, Off = OnArtFaint, Accent = TileChrome.Red,
+            Lit = has ? MediaProgress.Dots(now, m.Duration, count) : 0, Width = width, Spread = true,
         };
         _progressBar = dots;
-        if (!has) return dots;
-        return SeekBar.Wrap(dots, count, m.Duration, _media.SeekAsync, on =>
+        var tall = 3 + 2 * 2 * 5.0;
+        if (!has || m.Duration <= TimeSpan.Zero) { f.Put(dots, x, y - tall / 2); return; }
+        f.Put(SeekBar.Wrap(dots, count, m.Duration, _media.SeekAsync, on =>
         {
             _seeking = on;
             if (!on) Fill();
-        });
+        }), x, y - tall / 2 - 5); // the wrap adds 5 px above and below
     }
 
-    private static Brush ArtBrush(MediaSnapshot m) => m.Art is null ? Placeholder : new ImageBrush(m.Art) { Stretch = Stretch.UniformToFill };
-
-    // The whole-card art faces (2×1, 2×2): art fills, a scrim darkens the lower half, titles + bar + controls float on top.
-    private FrameworkElement ArtFace(MediaSnapshot m, bool has, int barCount, double titleSize)
+    private static void Titles(Face f, MediaSnapshot m, bool has, double x, double y, double size, double y2, double size2, double max, double max2)
     {
-        var content = new Grid { Margin = new Thickness(14) };
-        if (m.Playing)
-        {
-            var eq = MediaArtDecor.EqGlyph(TileChrome.Red, 12);
-            eq.HorizontalAlignment = HorizontalAlignment.Left;
-            eq.VerticalAlignment = VerticalAlignment.Top;
-            content.Children.Add(eq);
-        }
+        f.Text(has ? m.Title ?? "" : "Nothing playing", x, y, size, FontWeights.Medium, has ? OnArt : OnArtDim, max: max);
+        if (has && !string.IsNullOrEmpty(m.Artist)) f.Text(m.Artist, x, y2, size2, null, OnArtDim, max: max2);
+    }
 
-        var bottom = new DockPanel { VerticalAlignment = VerticalAlignment.Bottom };
-        var controls = Controls(m, has);
-        DockPanel.SetDock(controls, WpfDock.Bottom);
-        bottom.Children.Add(controls);
-        var bar = Bar(m, has, barCount);
-        bar.Margin = bar is Border ? new Thickness(0, -5, 0, 7) : new Thickness(0, 0, 0, 10);
-        DockPanel.SetDock(bar, WpfDock.Bottom);
-        bottom.Children.Add(bar);
-        bottom.Children.Add(Titles(m, has, titleSize));
-        content.Children.Add(bottom);
-
-        return new Grid
+    // Darkens the cover from y down, so the text on it can be read over any picture.
+    private static void Scrim(Face f, double y)
+    {
+        var brush = new LinearGradientBrush
         {
-            Children =
-            {
-                new Border { Background = ArtBrush(m), CornerRadius = new CornerRadius(ArtRadius) },
-                MediaArtDecor.BottomScrim(radius: ArtRadius),
-                content,
-            },
+            StartPoint = new Point(0, 0), EndPoint = new Point(0, 1),
+            GradientStops = { new(Color.FromArgb(0, 0, 0, 0), 0), new(Color.FromArgb(0xC7, 0, 0, 0), 0.55), new(Color.FromArgb(0xE6, 0, 0, 0), 1) },
         };
-    }
-
-    private FrameworkElement One(MediaSnapshot m)
-    {
-        var play = Play(m);
-        play.HorizontalAlignment = HorizontalAlignment.Right;
-        play.VerticalAlignment = VerticalAlignment.Bottom;
-        play.Margin = new Thickness(10);
-        var children = new Grid { Children = { new Border { Background = ArtBrush(m), CornerRadius = new CornerRadius(24.5) } } };
-        if (m.Playing)
-        {
-            var eq = MediaArtDecor.EqGlyph(TileChrome.Red, 12);
-            eq.HorizontalAlignment = HorizontalAlignment.Left;
-            eq.VerticalAlignment = VerticalAlignment.Top;
-            eq.Margin = new Thickness(12, 12, 0, 0);
-            children.Children.Add(eq);
-        }
-        children.Children.Add(play);
-        return children;
-    }
-
-    private static FrameworkElement Titles(MediaSnapshot m, bool has, double titleSize)
-    {
-        var stack = new StackPanel();
-        stack.Children.Add(TileChrome.Body(has ? m.Title ?? "" : "Nothing playing", titleSize, FontWeights.SemiBold, has ? OnArt : OnArtDim));
-        if (has && !string.IsNullOrEmpty(m.Artist)) stack.Children.Add(TileChrome.Body(m.Artist, 12, FontWeights.Normal, OnArtDim));
-        return stack;
-    }
-
-    private static Brush MakePlaceholder()
-    {
-        var b = new SolidColorBrush(Color.FromRgb(0x22, 0x22, 0x22)); // flat, no gradient (Nothing design pass)
-        b.Freeze();
-        return b;
+        brush.Freeze();
+        var scrim = f.Box(0, y, f.Width, f.Height - y, 0, brush);
+        scrim.CornerRadius = new CornerRadius(y < Radius ? Radius - y : 0, y < Radius ? Radius - y : 0, Radius, Radius);
+        scrim.IsHitTestVisible = false;
     }
 
     public void Dispose()

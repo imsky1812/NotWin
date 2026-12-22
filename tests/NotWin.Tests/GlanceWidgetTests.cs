@@ -24,9 +24,8 @@ public sealed class GlanceWidgetTests
         host.Arrange(new Rect(0, 0, 600, 300));
         host.UpdateLayout();
         var texts = ClockWidgetsTests.Tree(host).OfType<TextBlock>().Select(t => t.Text).ToList();
-        // Compact shows the time as one "10:20"; the 4×2 Hero layout splits it "10" : "20" for the red colon.
-        Assert.True(texts.Contains("10:20") || (texts.Contains("10") && texts.Contains("20")), "time");
+        Assert.True(ClockWidgetsTests.Tree(host).OfType<NotWin.Notch.DotMatrix>().Any(d => d.Text == "10:20"), "time");
         Assert.Contains("9", texts);     // the date number (red)
-        Assert.Contains("AUG", texts);   // the month
+        if (w == 4) Assert.Contains("AUG", texts); // the month
     });
 }

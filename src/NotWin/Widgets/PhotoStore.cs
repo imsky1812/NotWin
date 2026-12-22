@@ -68,14 +68,17 @@ public sealed class PhotoStore(string framesRoot)
     {
         BitmapSource source;
         DateTime taken;
+        DateTime? exif;
         using (var fs = File.OpenRead(file))
         {
             var frame = BitmapDecoder.Create(fs, BitmapCreateOptions.IgnoreColorProfile | BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad).Frames[0];
             source = Oriented(frame, Orientation(frame));
-            taken = DateTaken(frame) ?? File.GetLastWriteTime(file);
+            exif = DateTaken(frame);
+            taken = exif ?? File.GetLastWriteTime(file);
         }
         var name = RandomName() + ".jpg";
         Save(Scale(source, LongSide), Path.Combine(dir, name));
+        if (exif is { } date) File.SetLastWriteTime(Path.Combine(dir, name), date); // the copy keeps no metadata: see TakenOn
         Save(Scale(source, ThumbSide), Path.Combine(dir, Path.GetFileNameWithoutExtension(name) + ".thumb.jpg"));
         return (name, taken);
     }
@@ -135,6 +138,21 @@ public sealed class PhotoStore(string framesRoot)
         enc.Frames.Add(BitmapFrame.Create(image));
         using var fs = File.Create(path);
         enc.Save(fs);
+    }
+
+    /// <summary>
+    /// The day the photo was taken, kept as its copy's modified time; null when the photo did not say (the copy was then
+    /// modified when it was made, as all copies from before 2026-12-22 were).
+    /// </summary>
+    public DateOnly? TakenOn(string frameId, string name)
+    {
+        try
+        {
+            if (PhotoPath(frameId, name) is not { } path || !File.Exists(path)) return null;
+            DateTime taken = File.GetLastWriteTime(path), made = File.GetCreationTime(path);
+            return made - taken > TimeSpan.FromMinutes(5) ? DateOnly.FromDateTime(taken) : null;
+        }
+        catch (Exception) { return null; }
     }
 
     /// <summary>Deletes one photo and its thumbnail (path-like names are ignored).</summary>

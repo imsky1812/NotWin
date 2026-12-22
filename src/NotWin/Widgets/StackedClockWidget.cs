@@ -28,30 +28,22 @@ public sealed class StackedClockWidget : IDesktopWidget
 
     public FrameworkElement Build(WidgetSize size)
     {
-        var (dot, gap, space) = size.H == 2 ? (6.5, 2.3, 18.0) : (3.6, 1.3, 8.0);
-        _hours = new DotMatrix { Dot = dot, Gap = gap, Fill = WidgetTheme.Text, HorizontalAlignment = HorizontalAlignment.Center };
-        _minutes = new DotMatrix { Dot = dot, Gap = gap, Fill = WidgetTheme.Text, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, space / 2, 0, 0) };
-        _colon = Colon(dot, space);
+        var f = Face.Round(size);
+        var big = size.H == 2;
+        var (dot, gap) = big ? (7.6, 2.4) : (4.6, 1.6);
+        _hours = f.Dots("", 68, big ? 46 : 18, dot, gap, at: At.Middle);
+        _colon = f.Put(Colon(big ? 8 : 4.8), 68, big ? 138 : 65.6, At.Middle);
+        _minutes = f.Dots("", 68, big ? 170 : 76.2, dot, gap, at: At.Middle);
         Tick();
         if (!_paused) { _minute.Start(); StartBlink(); }
-        return new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { _hours, _colon, _minutes } };
+        return f;
     }
 
-    // Two stacked red dots between hours and minutes — the digital-clock colon, in Nothing red; it blinks once a second.
-    private static FrameworkElement Colon(double dot, double space)
+    // Two red dots side by side between hours and minutes (user 2026-12-05); they blink once a second.
+    private static FrameworkElement Colon(double d)
     {
-        var d = dot * 1.15;
-        Ellipse Pip(double left) => new()
-        {
-            Width = d, Height = d, Fill = TileChrome.Red, VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(left, 0, 0, 0),
-        };
-        // Two dots side by side (user 2026-12-05: rotated 90° from the earlier vertical colon).
-        return new StackPanel
-        {
-            Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, space / 2, 0, 0),
-            Children = { Pip(0), Pip(d * 1.6) },
-        };
+        Ellipse Pip(double left) => new() { Width = d, Height = d, Fill = TileChrome.Red, Margin = new Thickness(left, 0, 0, 0) };
+        return new StackPanel { Orientation = Orientation.Horizontal, Children = { Pip(0), Pip(d * 0.8) } };
     }
 
     // A hard 1 Hz blink on the render thread (discrete frames = on/off, no fade), so it never touches the UI thread.

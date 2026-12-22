@@ -28,16 +28,14 @@ public sealed class ClockWidgetsTests
     private static readonly DateTime Utc10 = new(2026, 1, 15, 10, 0, 0, DateTimeKind.Utc);
 
     [Fact]
-    public void Analog_LightFace_HasSecondsHand_DarkFaceDoesNot() => OnSta(() =>
+    public void Analog_SurfaceFollowsTheChoice() => OnSta(() =>
     {
         var w = new AnalogClockWidget(() => new DateTime(2026, 1, 15, 3, 15, 0));
         w.Configure(new WidgetConfig(Choice: "light"));
         w.Build(new WidgetSize(1, 1));
-        Assert.True(w.ShowsSeconds);
         Assert.Equal(Surface.Light, w.Surface);
         w.Configure(new WidgetConfig(Choice: "dark"));
         w.Build(new WidgetSize(2, 2));
-        Assert.False(w.ShowsSeconds);
         Assert.Equal(Surface.Dark, w.Surface);
         w.Dispose();
     });
@@ -58,7 +56,7 @@ public sealed class ClockWidgetsTests
     });
 
     [Fact]
-    public void World_ShowsZoneTimeAndLabel() => OnSta(() =>
+    public void World_ShowsZoneTimeAndCity() => OnSta(() =>
     {
         var w = new WorldClockWidget(() => Utc10);
         w.Configure(new WidgetConfig(Choice: "India Standard Time"));
@@ -66,8 +64,7 @@ public sealed class ClockWidgetsTests
         {
             var tree = Tree(Laid(w.Build(size), size)).ToList();
             Assert.Contains(tree.OfType<DotMatrix>(), d => d.Text == "15:30");
-            Assert.Contains(tree.OfType<TextBlock>(), t => t.Text.Contains("GMT+5:30"));
-            Assert.Contains(tree.OfType<TextBlock>(), t => t.Text.Contains("THU"));
+            Assert.Contains(tree.OfType<TextBlock>(), t => t.Text == "NEW DELHI");
         }
         w.Dispose();
     });

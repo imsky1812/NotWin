@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -10,10 +11,11 @@ using WpfDock = System.Windows.Controls.Dock;
 namespace NotWin.Widgets;
 
 /// <summary>
-/// Quick Notes (2026-12-05): the shared checklist on the desktop. "NOTES" and a line per item — a status dot (red
-/// open, unlit done) and the text, done rows dimmed; "TAP TO ADD A NOTE" when empty. A click opens
-/// <see cref="NotesEditorPopup"/> next to the widget, where items are added, toggled, edited and deleted (desktop
-/// widgets cannot take the keyboard). Redraws whenever the list changes anywhere. The item text is never logged.
+/// Quick Notes (2026-12-05, redesigned 2026-12-22): the shared checklist on the desktop. 2×1 the next open note large;
+/// 4×2 that note beside the rest of the list; 2×2 the list, open notes first, done ones ticked and struck through;
+/// "TAP TO ADD A NOTE" when empty. A click opens <see cref="NotesEditorPopup"/> next to the widget, where items are
+/// added, toggled, edited and deleted (desktop widgets cannot take the keyboard). Redraws whenever the list changes
+/// anywhere. The item text is never logged.
 /// </summary>
 public sealed class NotesWidget : IDesktopWidget
 {
@@ -47,52 +49,66 @@ public sealed class NotesWidget : IDesktopWidget
     private void Fill()
     {
         if (_host is null) return;
-        var panel = new DockPanel();
-
-        var head = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) };
-        var pencil = TileChrome.Icon("pencil", 13, WidgetTheme.Dim);
-        pencil.Margin = new Thickness(0, 0, 7, 0);
-        pencil.VerticalAlignment = VerticalAlignment.Center;
-        head.Children.Add(pencil);
-        var headLabel = WidgetTheme.Label("NOTES");
-        headLabel.VerticalAlignment = VerticalAlignment.Center;
-        head.Children.Add(headLabel);
-        DockPanel.SetDock(head, WpfDock.Top);
-        panel.Children.Add(head);
-
-        if (_notes.Items.Count == 0)
+        var f = Face.Card(_size);
+        var open = _notes.Items.Where(n => !n.Done).ToList();
+        var list = open.Concat(_notes.Items.Where(n => n.Done)).ToList();
+        if (_size.W == 2 && _size.H == 2)
         {
-            panel.Children.Add(WidgetTheme.Body("TAP TO ADD A NOTE", 16, FontWeights.Normal, WidgetTheme.Dim));
+            f.Text("Notes", 20, 40, 20, FontWeights.Medium);
+            var count = open.Count.ToString(CultureInfo.InvariantCulture);
+            f.Dots(count, 264, 21, 2.8, 1, open.Count > 0 ? WidgetTheme.RedText : WidgetTheme.Dim, At.End);
+            if (list.Count > 5) f.Label($"+{list.Count - 5} more", 264 - Face.DotsWidth(count, 2.8, 1) - 12, 40, null, At.End);
+            Rows(f, list.Take(5), 20, 88, 42, 244, 15, true);
+        }
+        else if (_size.H == 1)
+        {
+            f.Circle(27, 31, 6.2, null, open.Count > 0 ? TileChrome.Red : WidgetTheme.Dim, 1.8);
+            f.Label(open.Count > 0 ? "Next" : "Notes", 44, 35);
+            if (open.Count > 1) f.Label($"+{open.Count - 1}", 264, 35, WidgetTheme.Text, At.End, 12);
+            if (open.Count > 0) f.Lines(open[0].Text, 20, 74, 244, 2, 24, 28);
         }
         else
         {
-            var rows = new StackPanel();
-            var max = _size.H == 1 ? 3 : 8; // how many lines fit before the card clips
-            foreach (var item in _notes.Items.Take(max)) rows.Children.Add(RowView(item));
-            if (_notes.Items.Count > max)
-                rows.Children.Add(WidgetTheme.Body($"+{_notes.Items.Count - max} more", 14, FontWeights.Normal, WidgetTheme.Dim));
-            panel.Children.Add(rows);
+            f.Label(open.Count > 0 ? "Next" : "Notes", 24, 38, open.Count > 0 ? WidgetTheme.RedText : null, size: 12);
+            if (open.Count > 0)
+            {
+                var text = open[0].Text;
+                if (text.Length <= 36) f.Lines(text, 22, 84, 250, 3, 40, 42);
+                else f.Lines(text, 23, 74, 250, 5, 26, 30);
+                list.Remove(open[0]);
+            }
+            if (open.Count > 1)
+            {
+                var more = (open.Count - 1).ToString(CultureInfo.InvariantCulture);
+                f.Dots(more, 24, 234, 3, 1.1);
+                f.Label("More open", 24 + Face.DotsWidth(more, 3, 1.1) + 9, 256, size: 12);
+            }
+            Rows(f, list.Take(5), 300, 47, 50, 256, 16, false);
         }
-
-        _host.Child = new Border { ClipToBounds = true, Child = panel };
+        if (_notes.Items.Count == 0) f.Text("TAP TO ADD A NOTE", _size.W == 4 ? 24 : 20, _size.H == 1 ? 74 : 96, 16, null, WidgetTheme.Dim);
+        else if (open.Count == 0 && !(_size.W == 2 && _size.H == 2)) f.Text("All done", _size.W == 4 ? 22 : 20, _size.W == 4 ? 84 : 80, _size.W == 4 ? 40 : 24, FontWeights.Medium, WidgetTheme.Dim);
+        _host.Child = f;
     }
 
-    private static FrameworkElement RowView(NoteItem item)
+    // Checklist rows: a ring (ticked when done), the text, dotted rules between.
+    private static void Rows(Face f, IEnumerable<NoteItem> items, double x, double y, double pitch, double width, double size, bool ruleAbove)
     {
-        var row = new DockPanel { Margin = new Thickness(0, 0, 0, 7) };
-        var dot = new Border
+        var first = true;
+        foreach (var item in items)
         {
-            Width = 13, Height = 13, CornerRadius = new CornerRadius(7),
-            Background = item.Done ? WidgetTheme.Unlit : TileChrome.Red,
-            VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0),
-        };
-        DockPanel.SetDock(dot, WpfDock.Left);
-        row.Children.Add(dot);
-        var text = WidgetTheme.Body(item.Text, 16, FontWeights.Normal, item.Done ? WidgetTheme.Dim : WidgetTheme.Text);
-        text.TextTrimming = TextTrimming.CharacterEllipsis;
-        text.VerticalAlignment = VerticalAlignment.Center;
-        row.Children.Add(text);
-        return row;
+            if (ruleAbove || !first) f.Rule(x, y - pitch * 0.62, width, 6, 1.6);
+            first = false;
+            if (item.Done)
+            {
+                f.Circle(x + 7, y - 5, 7, WidgetTheme.Unlit);
+                f.Line(x + 4, y - 5, x + 6.4, y - 2.4, WidgetTheme.Text, 1.6);
+                f.Line(x + 6.4, y - 2.4, x + 10.4, y - 7.4, WidgetTheme.Text, 1.6);
+            }
+            else f.Circle(x + 7, y - 5, 7, null, WidgetTheme.Dim, 1.6);
+            var text = f.Text(item.Text.ReplaceLineEndings(" "), x + 24, y, size, FontWeights.Medium, item.Done ? WidgetTheme.Dim : null, max: width - 24);
+            if (item.Done) text.TextDecorations = TextDecorations.Strikethrough;
+            y += pitch;
+        }
     }
 
     private void OpenEditor()

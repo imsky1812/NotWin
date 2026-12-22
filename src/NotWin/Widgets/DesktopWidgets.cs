@@ -164,6 +164,7 @@ public sealed class DesktopWidgets : IDisposable
             if (!Present(slot, p, NotWin.Theme.Motion.Stagger(shown))) continue;
             shown++;
             var rect = ScreenRect(p);
+            slot.Host.Room = (int)Math.Ceiling(WidgetRoots.Room(p.Size) * _px);
             if (host != 0)
             {
                 try { slot.Host.Attach(host, rect); }
@@ -195,9 +196,6 @@ public sealed class DesktopWidgets : IDisposable
             Log.Error($"widget {p.Kind} failed to build", e);
             return false;
         }
-        // A small inset so the hover lift has room to grow into without clipping the window edge (user 2026-12-03: the
-        // 1.02 lift was spilling past the card-sized window). 1.3% of the longer side covers the 1% half-growth at 1.02.
-        if (!Editing) card.Margin = new Thickness(Math.Ceiling(Math.Max(p.Size.PxW, p.Size.PxH) * 0.013));
         WidgetRoots.Fill(slot.Root, card, p.Size, _scale);
         // Smooth transitions (user 2026-12-03): a card fades and scales in when it is built (desktop shown, a toggle
         // flipped, theme or edit mode changed), and lifts a little under the pointer. Per-second content updates happen
@@ -214,7 +212,7 @@ public sealed class DesktopWidgets : IDisposable
         Present(slot, _layout.Widgets[i]);
     }
 
-    /// <summary>The widget's window rectangle on screen (physical px).</summary>
+    /// <summary>The widget's tile on screen (physical px); its window is <see cref="WidgetHost.Room"/> larger on each side.</summary>
     public RectI ScreenRect(WidgetPlacement p) => ScreenRect(p.X, p.Y, p.Size);
 
     public RectI ScreenRect(double x, double y, WidgetSize size)
@@ -549,16 +547,27 @@ public sealed class DesktopWidgets : IDisposable
     }
 }
 
-/// <summary>A widget window's root: the card at the widget's size and the global scale, reused on every rebuild.</summary>
+/// <summary>
+/// A widget window's root: the card at the widget's exact size and the global scale, reused on every rebuild, with some
+/// empty room around it for the hover lift (the window is that much larger than the tile, see <see cref="WidgetHost.Room"/>).
+/// </summary>
 public static class WidgetRoots
 {
+    /// <summary>
+    /// The room on each side, unscaled: half of what a card gains at the 1.02 hover lift. The card itself is never
+    /// shrunk for it: faces are drawn in tile pixels and tiles of different sizes line up (user 2026-12-22).
+    /// </summary>
+    public static double Room(WidgetSize size) => Math.Ceiling(Math.Max(size.PxW, size.PxH) * 0.01);
+
     public static Grid Fill(Grid? existing, FrameworkElement card, WidgetSize size, double scale)
     {
         var root = existing ?? new Grid();
+        var room = Room(size);
+        card.Margin = new Thickness(room);
         root.Children.Clear();
         root.Children.Add(card);
-        root.Width = size.PxW;
-        root.Height = size.PxH;
+        root.Width = size.PxW + 2 * room;
+        root.Height = size.PxH + 2 * room;
         root.LayoutTransform = new ScaleTransform(scale, scale);
         return root;
     }

@@ -13,16 +13,14 @@ using NotWin.Notch.Dashboard;
 namespace NotWin.Widgets;
 
 /// <summary>
-/// Calendar widget (spec §6.5, mockup <c>renderCal</c>). 2×2 the month (DM Serif header, S–S, today on a red circle,
-/// other months muted) with a dot under every day that has a Google Calendar event (Plan 6); 2×1 the day name in red
-/// over the big date, and the next event (or "No events"); 1×1 the day name top right and the big date. Not signed in:
-/// plain dates, plus a "connect" hint in edit mode only. Redraws at midnight, when the next event starts or ends, and
-/// when the events change; asks for a refresh when it becomes visible.
+/// Calendar widget (spec §6.5, redesigned 2026-12-22). 2×2 the month (serif header, S–S, today on a red circle, past days
+/// quiet) with a dot under every day that has a Google Calendar event (Plan 6); 2×1 the big date, this week and the next
+/// event (or "No events"); 1×1 the day, month and big date over the week in dots. Not signed in: plain dates, plus a
+/// "connect" hint in edit mode only. Redraws at midnight, when the next event starts or ends, and when the events change;
+/// asks for a refresh when it becomes visible.
 /// </summary>
 public sealed class CalendarWidget : IDesktopWidget
 {
-    private static Brush YearBrush => WidgetTheme.Dim; // follows the theme (was a fixed #666 that stayed dark in light mode)
-    private static Brush Muted => WidgetTheme.Unlit; // days outside the month (Plan 13 follow-up: follows the theme)
     private const string Hint = "CONNECT GOOGLE CALENDAR IN SETTINGS";
     private readonly DispatcherTimer _midnight = new();
     private readonly GoogleCalendarService? _calendar;
@@ -94,136 +92,82 @@ public sealed class CalendarWidget : IDesktopWidget
         _midnight.Start();
     }
 
-    private static TextBlock SerifText(string text, double size, Brush? brush = null) =>
-        new() { Text = text, FontFamily = Serif, FontSize = size, Foreground = brush ?? WidgetTheme.Text };
+    private static string Up(DateTime t, string format) => t.ToString(format, CultureInfo.InvariantCulture).ToUpperInvariant();
+    private static string N(int v) => v.ToString(CultureInfo.InvariantCulture);
 
     private static FrameworkElement One(DateTime now)
     {
-        var day = SerifText(now.ToString("ddd", CultureInfo.InvariantCulture), 18, TileChrome.Red);
-        day.HorizontalAlignment = HorizontalAlignment.Right;
-        day.VerticalAlignment = VerticalAlignment.Top;
-        var date = SerifText(now.Day.ToString(CultureInfo.InvariantCulture), 76);
-        date.HorizontalAlignment = HorizontalAlignment.Center;
-        date.VerticalAlignment = VerticalAlignment.Bottom;
-        date.LineHeight = 76;
-        date.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
-        return new Grid { Children = { day, date } };
+        var f = Face.Card(new WidgetSize(1, 1));
+        f.Label(Up(now, "ddd"), 17, 30, WidgetTheme.RedText, size: 12);
+        f.Label(Up(now, "MMM"), 119, 30, null, At.End, 12);
+        f.Text(N(now.Day), 14, 100, 80, font: Serif);
+        // The week in dots, Sunday first, today red.
+        f.Field(Enumerable.Range(0, 7).Where(i => i != (int)now.DayOfWeek).Select(i => (19 + i * 16.4, 117.0)), 4.4, WidgetTheme.Unlit);
+        f.Dot(19 + (int)now.DayOfWeek * 16.4, 117, 7, TileChrome.Red);
+        return f;
     }
 
-    // 2×1 (user, 2026-11-21: "pace the content better"): two equal halves — the day and big date centred on the left,
-    // a thin divider, then "No events", the month and the year centred vertically on the right.
+    // 2×1: the date on the left; this week over the next event on the right.
     private static FrameworkElement Wide(DateTime now, CalEvent? next, bool hint)
     {
-        var left = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
-        var day = SerifText(now.ToString("ddd", CultureInfo.InvariantCulture), 18, TileChrome.Red);
-        day.HorizontalAlignment = HorizontalAlignment.Center;
-        left.Children.Add(day);
-        var date = SerifText(now.Day.ToString(CultureInfo.InvariantCulture), 64);
-        date.HorizontalAlignment = HorizontalAlignment.Center;
-        date.LineHeight = 64;
-        date.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
-        left.Children.Add(date);
-        var right = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(next is null ? 18 : 14, 0, 0, 0) };
+        var f = Face.Card(new WidgetSize(2, 1));
+        f.Label(Up(now, "ddd"), 20, 31, WidgetTheme.RedText, size: 12);
+        f.Text(N(now.Day), 17, 103, 84, font: Serif);
+        var sunday = now.Date.AddDays(-(int)now.DayOfWeek);
+        for (var i = 0; i < 7; i++)
+        {
+            var (x, day) = (118 + i * 23.2, sunday.AddDays(i));
+            var today = day == now.Date;
+            if (today) f.Circle(x, 51, 10.5, TileChrome.Red);
+            f.Text("SMTWTFS"[i].ToString(), x, 32, 10.5, null, WidgetTheme.Dim, At.Middle, font: TileChrome.Mono);
+            f.Text(N(day.Day), x, 55.2, 12, FontWeights.Medium, today ? Brushes.White : day < now.Date ? WidgetTheme.Dim : WidgetTheme.Text, At.Middle);
+        }
+        f.Line(108, 72, 266, 72, WidgetTheme.Unlit, 1);
         if (next is not null)
         {
-            // The next event (Plan 6): when, the title (two lines at most), then the month and year.
-            right.Children.Add(WidgetTheme.Label(CalendarFeed.WhenLabel(next, DateTimeOffset.Now, TimeZoneInfo.Local), TileChrome.Red));
-            var title = WidgetTheme.Body(next.Title, 13, FontWeights.SemiBold);
-            title.TextWrapping = TextWrapping.Wrap;
-            title.TextTrimming = TextTrimming.CharacterEllipsis;
-            title.LineHeight = 16;
-            title.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
-            title.MaxHeight = 48; // three lines
-            title.Margin = new Thickness(0, 5, 0, 0);
-            right.Children.Add(title);
-            var monthYear = WidgetTheme.Label(now.ToString("MMMM yyyy", CultureInfo.InvariantCulture));
-            monthYear.Margin = new Thickness(0, 6, 0, 0);
-            right.Children.Add(monthYear);
+            var when = CalendarFeed.WhenLabel(next, DateTimeOffset.Now, TimeZoneInfo.Local);
+            if (when.StartsWith("TODAY ", StringComparison.Ordinal)) when = when["TODAY ".Length..];
+            f.Text(next.Title, 108, 95, 14, FontWeights.Medium, max: 158);
+            f.Label(next.Location is { } place ? $"{when} · {place}" : when, 108, 113, when == "NOW" ? WidgetTheme.RedText : null, max: 158);
+        }
+        else if (hint)
+        {
+            var note = f.Label(Hint, 108, 92, size: 10);
+            note.TextWrapping = TextWrapping.Wrap;
+            note.Width = 158;
         }
         else
         {
-            var none = WidgetTheme.Label(hint ? Hint : "No events");
-            none.TextWrapping = TextWrapping.Wrap;
-            right.Children.Add(none);
-            var month = WidgetTheme.Body(now.ToString("MMMM", CultureInfo.InvariantCulture), 18, FontWeights.SemiBold);
-            month.Margin = new Thickness(0, 6, 0, 0);
-            right.Children.Add(month);
-            var year = WidgetTheme.Label(now.Year.ToString(CultureInfo.InvariantCulture), WidgetTheme.Soft);
-            year.FontSize = 13; // the dim 11 px label was too faint to read (user 2026-12-05)
-            year.Margin = new Thickness(0, 4, 0, 0);
-            right.Children.Add(year);
+            f.Text(now.ToString("MMMM yyyy", CultureInfo.InvariantCulture), 108, 95, 14, FontWeights.Medium, max: 158);
+            f.Label("No events", 108, 113);
         }
-        var divider = new Border { Width = 1, Background = Muted, Margin = new Thickness(0, 10, 0, 10), HorizontalAlignment = HorizontalAlignment.Right };
-        // With an event the date takes 2/5 of the width and the event 3/5, so longer titles fit.
-        var grid = new Grid
-        {
-            ColumnDefinitions =
-            {
-                new ColumnDefinition { Width = new GridLength(next is null ? 1 : 2, GridUnitType.Star) },
-                new ColumnDefinition { Width = new GridLength(next is null ? 1 : 3, GridUnitType.Star) },
-            },
-        };
-        grid.Children.Add(left);
-        grid.Children.Add(divider);
-        Grid.SetColumn(right, 1);
-        grid.Children.Add(right);
-        return grid;
+        return f;
     }
 
     private static FrameworkElement Month(DateTime now, IReadOnlySet<DateOnly> busy, bool hint)
     {
-        var panel = new DockPanel();
-        var head = new TextBlock { FontFamily = Serif, FontSize = 20, Foreground = WidgetTheme.Text };
-        head.Inlines.Add(new System.Windows.Documents.Run(now.ToString("MMMM", CultureInfo.InvariantCulture) + " "));
-        head.Inlines.Add(new System.Windows.Documents.Run(now.Year.ToString(CultureInfo.InvariantCulture)) { Foreground = YearBrush });
-        DockPanel.SetDock(head, System.Windows.Controls.Dock.Top);
-        panel.Children.Add(head);
-        var grid = new UniformGrid { Columns = 7, Margin = new Thickness(0, 10, 0, 0) };
-        foreach (var d in new[] { "S", "M", "T", "W", "T", "F", "S" })
+        var f = Face.Card(new WidgetSize(2, 2));
+        f.Text(now.ToString("MMMM", CultureInfo.InvariantCulture), 20, 46, 34, font: Serif);
+        f.Label(N(now.Year), 264, 44, null, At.End, 12);
+        for (var i = 0; i < 7; i++) f.Label("SMTWTFS"[i].ToString(), 34 + i * 36, 74, null, At.Middle);
+        var today = DateOnly.FromDateTime(now);
+        var cells = CalendarMonth.Build(now.Year, now.Month, today); // weeks start on Sunday
+        var row = Math.Min(37, 148.0 / (cells.Count / 7 - 1)); // the weeks fill the tile whether there are five or six
+        for (var i = 0; i < cells.Count; i++)
         {
-            var l = WidgetTheme.Label(d);
-            l.HorizontalAlignment = HorizontalAlignment.Center;
-            l.Height = 18;
-            grid.Children.Add(l);
+            var cell = cells[i];
+            if (!cell.InMonth) continue;
+            var date = new DateOnly(now.Year, now.Month, cell.Day);
+            var (x, y) = (34.0 + i % 7 * 36, 100 + i / 7 * row);
+            var ink = cell.IsToday ? Brushes.White : date < today ? WidgetTheme.Dim : WidgetTheme.Text;
+            if (cell.IsToday) f.Circle(x, y, 15, TileChrome.Red);
+            f.Text(N(cell.Day), x, y + 4.5, 13, cell.IsToday ? FontWeights.Bold : FontWeights.Medium, ink, At.Middle);
+            if (busy.Contains(date)) f.Dot(x, y + (cell.IsToday ? 10.5 : 12), 3.6, cell.IsToday ? Brushes.White : date < today ? WidgetTheme.Dim : TileChrome.Red);
         }
-        var first = new DateOnly(now.Year, now.Month, 1);
-        var day = first.AddDays(-(int)first.DayOfWeek); // the first cell (CalendarMonth: weeks start on Sunday)
-        foreach (var c in CalendarMonth.Build(now.Year, now.Month, DateOnly.FromDateTime(now)))
-        {
-            var date = day;
-            day = day.AddDays(1);
-            var text = new TextBlock
-            {
-                Text = c.Day.ToString(CultureInfo.InvariantCulture), FontFamily = TileChrome.Font, FontSize = 12,
-                Foreground = c.IsToday ? Brushes.White : c.InMonth ? WidgetTheme.Text : Muted,
-                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-            };
-            var cell = new Grid { Height = 30 };
-            if (c.IsToday) cell.Children.Add(new Ellipse { Width = 30, Height = 30, Fill = TileChrome.Red });
-            cell.Children.Add(text);
-            if (busy.Contains(date))
-            {
-                // A day with events (Plan 6): a small dot under the number, white on today's red circle.
-                cell.Children.Add(new Ellipse
-                {
-                    Width = 4, Height = 4, Fill = c.IsToday ? Brushes.White : c.InMonth ? WidgetTheme.Text : Muted,
-                    HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom,
-                    Margin = new Thickness(0, 0, 0, 3),
-                });
-            }
-            grid.Children.Add(cell);
-        }
-        panel.Children.Add(grid);
-        if (!hint) return panel;
         // Not signed in, edit mode only (spec §6.5): where to connect, over the bottom of the month.
-        var note = WidgetTheme.Label(Hint);
-        var tag = new Border
-        {
-            Background = TileChrome.FrozenArgb(0xE6, 0x1A, 0x1A, 0x1A), CornerRadius = new CornerRadius(8),
-            Padding = new Thickness(8, 4, 8, 4), Child = note,
-            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom,
-        };
-        return new Grid { Children = { panel, tag } };
+        if (hint)
+            f.Put(new Border { Background = WidgetTheme.Popup, CornerRadius = new CornerRadius(8), Padding = new Thickness(8, 4, 8, 4), Child = WidgetTheme.Label(Hint) }, 142, 250, At.Middle);
+        return f;
     }
 
     public void Dispose()

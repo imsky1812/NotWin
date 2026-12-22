@@ -11,13 +11,28 @@ public static class FolderFace
     public const int MaxName = 24;
 
     /// <summary>
-    /// Icons shown and the count behind a "+N" circle: a 1×1 folder has room for three circles, a 2×2 for six; when
+    /// Icons shown and the count behind a "+N" circle: a 1×1 folder has room for four circles (user 2026-12-22), a 2×2 for six; when
     /// there are more apps, the last circle becomes "+N".
     /// </summary>
     public static (int Shown, int More) Slots(int apps, bool big)
     {
-        var room = big ? 6 : 3;
+        var room = big ? 6 : 4;
         return apps <= room ? (apps, 0) : (room - 1, apps - (room - 1));
+    }
+
+    /// <summary>
+    /// Where each of <paramref name="chips"/> sits, in steps from the middle of the chip area (user 2026-12-22): rows of
+    /// two (1×1) or three (2×2), every row and the whole block centred, so a folder with few apps is not lopsided.
+    /// </summary>
+    public static IReadOnlyList<(double X, double Y)> Places(int chips, bool big)
+    {
+        var across = big ? 3 : 2;
+        var rows = (chips + across - 1) / across;
+        return [.. Enumerable.Range(0, chips).Select(i =>
+        {
+            var (row, inRow) = (i / across, Math.Min(across, chips - i / across * across));
+            return (i % across - (inRow - 1) / 2.0, row - (rows - 1) / 2.0);
+        })];
     }
 
     public static string CountLabel(int apps) => apps switch

@@ -29,6 +29,18 @@ public sealed class DotBar : FrameworkElement
     /// <summary>Brush of the last lit dot; may be animated (its opacity pulses while charging).</summary>
     public Brush Accent { get; set; } = Brushes.Red;
 
+    /// <summary>
+    /// A waveform (the desktop media widget, user 2026-12-22): up to this many extra dots above and below the line. The
+    /// shape is fixed decoration, not the song's sound. 0 = a plain row.
+    /// </summary>
+    public int Wave { get; set; }
+
+    /// <summary>The last lit dot's size against the others.</summary>
+    public double HeadScale { get; set; } = 1;
+
+    private static int WaveAt(int i, int wave) =>
+        (int)Math.Min(wave, Math.Round(Math.Abs(Math.Sin(i * 0.9) * 0.6 + Math.Sin(i * 0.37 + 1) * 0.5) * wave));
+
     public DotBar() => SnapsToDevicePixels = true;
 
     protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
@@ -50,14 +62,16 @@ public sealed class DotBar : FrameworkElement
     {
         var (dot, pitch) = Grid();
         if (Count <= 0) return new Size(0, 0);
+        var tall = dot + 2 * Wave * pitch;
         var natural = (Count - 1) * pitch + dot;
-        return new Size(Spread && !double.IsInfinity(availableSize.Width) ? Math.Max(natural, availableSize.Width) : natural, dot);
+        return new Size(Spread && !double.IsInfinity(availableSize.Width) ? Math.Max(natural, availableSize.Width) : natural, tall);
     }
 
     protected override void OnRender(DrawingContext dc)
     {
         var (dot, pitch) = Grid();
         var r = dot / 2;
+        var step = pitch; // between a waveform's rows, also when the columns are spread
         var lit = Math.Clamp(Lit, 0, Count);
         var scale = VisualTreeHelper.GetDpi(this).DpiScaleX;
         if (scale <= 0) scale = 1;
@@ -67,7 +81,15 @@ public sealed class DotBar : FrameworkElement
         {
             var brush = i >= lit ? Off : i == lit - 1 ? Accent : On;
             var x = Math.Round(i * pitch * scale) / scale; // whole device pixels, so spread dots stay crisp
-            dc.DrawEllipse(brush, null, new Point(x + r, r), r, r);
+            var head = i == lit - 1;
+            var middle = r + Wave * step;
+            for (var k = Wave > 0 ? WaveAt(i, Wave) : 0; k > 0; k--)
+            {
+                dc.DrawEllipse(head ? On : brush, null, new Point(x + r, middle - k * step), r, r);
+                dc.DrawEllipse(head ? On : brush, null, new Point(x + r, middle + k * step), r, r);
+            }
+            var size = head ? r * HeadScale : r;
+            dc.DrawEllipse(brush, null, new Point(x + r, middle), size, size);
         }
     }
 }

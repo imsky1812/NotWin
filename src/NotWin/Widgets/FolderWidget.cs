@@ -13,7 +13,7 @@ using NotWin.Notch.Dashboard;
 namespace NotWin.Widgets;
 
 /// <summary>
-/// App folder (Plan 5b design §5.4): the card shows only a dot picture (no name). A click opens a dock-like popup
+/// App folder (Plan 5b design §5.4): the card shows the apps inside and the folder's name. A click opens a dock-like popup
 /// with the apps' icons (a row wraps after 8) and a last ＋ tile: click an icon to open the app, right-click →
 /// "Remove from folder", ＋ → the app chooser (search over the launcher's installed apps). Apps are stored as
 /// launcher ids; uninstalled ones are skipped. App names are never logged.
@@ -54,73 +54,27 @@ public sealed class FolderWidget : IDesktopWidget
 
     public void Configure(WidgetConfig? config) => _config = config ?? new WidgetConfig();
 
-    // "Peek + name" (user 2026-11-27, after Nothing OS folders): the apps inside as monochrome icon circles (a 1×1
-    // folder shows up to three, a 2×2 up to six; the last becomes "+N" when there are more), then the folder's name and
-    // how many apps it holds. A click opens the folder.
+    // "Peek + name" (user 2026-11-27, after Nothing OS folders; redesigned 2026-12-22). A click opens the folder.
     public FrameworkElement Build(WidgetSize size)
     {
-        var big = size.W >= 2;
         var items = Items;
-        var (shown, more) = FolderFace.Slots(items.Count, big);
-        var circle = big ? 64.0 : 28.0;
-        var gap = big ? 12.0 : 4.0;
-        // 1×1: one row of three; 2×2: two rows of three.
-        System.Windows.Controls.Panel icons = big ? new WrapPanel { Orientation = Orientation.Horizontal, MaxWidth = 3 * (circle + gap) } : new StackPanel { Orientation = Orientation.Horizontal };
-        for (var i = 0; i < shown; i++) icons.Children.Add(AppCircle(items[i], circle, gap));
-        if (more > 0) icons.Children.Add(MoreCircle(more, circle, gap));
-        if (items.Count == 0) icons.Children.Add(AddCircle(circle, gap));
-        var name = new TextBlock
-        {
-            Text = FolderFace.Name(_config.Title), FontFamily = TileChrome.Mono, FontSize = big ? 15 : 11, Foreground = WidgetTheme.Text,
-            TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(2, 0, 0, 0),
-        };
-        var count = WidgetTheme.Label(FolderFace.CountLabel(items.Count));
-        count.Margin = new Thickness(2, 2, 0, 0);
-        var label = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, Children = { name, count } };
-        var layout = new Grid();
-        layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        layout.RowDefinitions.Add(new RowDefinition());
-        layout.Children.Add(icons);
-        Grid.SetRow(label, 1);
-        layout.Children.Add(label);
-        var root = new Grid { Background = Brushes.Transparent, Cursor = Cursors.Hand, Children = { layout } };
-        root.MouseLeftButtonUp += (_, e) => { e.Handled = true; Guard(Open); };
-        return root;
+        var name = size.W >= 2 && !string.IsNullOrWhiteSpace(_config.Title) ? _config.Title.Trim() : size.W >= 2 ? "Folder" : FolderFace.Name(_config.Title);
+        var f = PeekFace.Build(size, name, "Add apps", items.Count, (i, r) => AppChip(items[i], r));
+        f.ToolTip = $"{FolderFace.Name(_config.Title)} · {FolderFace.CountLabel(items.Count)}";
+        f.MouseLeftButtonUp += (_, e) => { e.Handled = true; Guard(Open); };
+        return f;
     }
 
-    private Border AppCircle(LaunchItem item, double size, double gap)
+    // The real, coloured app icon (user 2026-11-28) on a round chip.
+    private Border AppChip(LaunchItem item, double r)
     {
-        // The real, coloured app icon (user 2026-11-28), on a round chip the Nothing folders use.
         ImageSource? icon = null;
-        try { icon = _icons.Get(item.Id, (int)Math.Ceiling(size * 1.25)); }
+        try { icon = _icons.Get(item.Id, (int)Math.Ceiling(r * 2.5)); }
         catch (Exception e) { Log.Info($"folder icon failed: {e.GetType().Name}"); } // no app paths in the log
-        return new Border
-        {
-            Width = size, Height = size, CornerRadius = new CornerRadius(size / 2), Background = WidgetTheme.Hover,
-            Margin = new Thickness(0, 0, gap, gap), Tag = "app",
-            Child = new Image { Source = icon, Width = size * 0.62, Height = size * 0.62, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
-        };
+        var chip = PeekFace.Chip(r, new Image { Source = icon, Width = r * 1.2, Height = r * 1.2, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
+        chip.Tag = "app";
+        return chip;
     }
-
-    private static Border MoreCircle(int more, double size, double gap) => new()
-    {
-        Width = size, Height = size, CornerRadius = new CornerRadius(size / 2), Background = WidgetTheme.Text, Margin = new Thickness(0, 0, gap, gap),
-        Child = new TextBlock
-        {
-            Text = "+" + more.ToString(System.Globalization.CultureInfo.InvariantCulture), FontFamily = TileChrome.Mono,
-            FontSize = size > 40 ? 16 : 11, Foreground = WidgetTheme.Popup, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-        },
-    };
-
-    private static Border AddCircle(double size, double gap) => new()
-    {
-        Width = size, Height = size, CornerRadius = new CornerRadius(size / 2), BorderBrush = WidgetTheme.Dash, BorderThickness = new Thickness(1.5),
-        Margin = new Thickness(0, 0, gap, gap),
-        Child = new TextBlock
-        {
-            Text = "＋", FontSize = size > 40 ? 22 : 13, Foreground = WidgetTheme.Text, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-        },
-    };
 
     public void Placed(RectI screen, RectI monitor) => _screen = screen;
 

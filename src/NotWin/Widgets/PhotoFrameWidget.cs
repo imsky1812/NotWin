@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -17,11 +18,12 @@ using NotWin.Notch.Dashboard;
 namespace NotWin.Widgets;
 
 /// <summary>
-/// Photo frame (Plan 5b design §5.3): inside the normal black card, a slideshow of the user's own photos (copies made
-/// by <see cref="PhotoStore"/>), square (corners radius 14) or circle. Empty: a dashed outline, a dot camera and
-/// "ADD PHOTOS" that opens the file picker. With photos: every 60 s a 600 ms crossfade to the next (only the current
-/// and next photo are decoded, at the widget's on-screen width); a click opens the manage popup (thumbnails with ✕,
-/// ＋ to add more, 24 at most). Paused while a full-screen app is in front.
+/// Photo frame (Plan 5b design §5.3, redesigned 2026-12-22): a slideshow of the user's own photos (copies made by
+/// <see cref="PhotoStore"/>), edge to edge, or in a circle inside a dotted ring that shows how far the slideshow is. From
+/// 2×2 a square frame shows page dots, the 3×3 also the day the photo was taken when the photo says. Empty: a dashed
+/// outline, a dot camera and "ADD PHOTOS" that opens the file picker. With photos: every 60 s a 600 ms crossfade to the
+/// next (only the current and next photo are decoded, at the widget's on-screen width); a click opens the manage popup
+/// (thumbnails with ✕, ＋ to add more, 24 at most). Paused while a full-screen app is in front.
 /// </summary>
 public sealed class PhotoFrameWidget : IDesktopWidget
 {
@@ -31,7 +33,10 @@ public sealed class PhotoFrameWidget : IDesktopWidget
     private readonly Action<WidgetConfig> _save;
     private readonly DispatcherTimer _next = new() { Interval = TimeSpan.FromSeconds(60) };
     private WidgetConfig _config;
+    private static readonly Brush Pill = TileChrome.FrozenArgb(0x99, 0, 0, 0), PillDim = TileChrome.Frozen(0xBD, 0xBD, 0xBD);
     private Grid? _host;
+    private Border? _over; // the page dots, date and ring: drawn again when the photo changes
+    private WidgetSize _size = new(2, 2);
     private Image? _front, _back;
     private int _index;
     private int _decodeWidth = 400;
@@ -61,15 +66,16 @@ public sealed class PhotoFrameWidget : IDesktopWidget
 
     public FrameworkElement Build(WidgetSize size)
     {
-        _host = new Grid { Background = Brushes.Transparent, Cursor = Cursors.Hand };
+        _size = size;
+        _host = new Grid { Background = Brushes.Transparent, Cursor = Cursors.Hand, Margin = new Thickness(Circle ? -1.5 : -17.5) }; // the whole tile
         _host.MouseLeftButtonUp += (_, e) => { e.Handled = true; PhotoManagePopup.Guard(OnClick); };
         Fill();
         if (!Circle) return _host;
-        // The normal card (the theme's colour, edge and 16 px padding), but round (frame sizes are always square).
+        // The normal card (the theme's colour and edge), but round (frame sizes are always square).
         return new Border
         {
             Background = WidgetTheme.Card, BorderBrush = WidgetTheme.Edge, BorderThickness = new Thickness(1.5),
-            CornerRadius = new CornerRadius(size.PxW / 2.0), Padding = new Thickness(16), Child = _host,
+            CornerRadius = new CornerRadius(size.PxW / 2.0), Child = _host,
         };
     }
 
@@ -100,6 +106,7 @@ public sealed class PhotoFrameWidget : IDesktopWidget
     {
         if (_host is null) return;
         _host.Children.Clear();
+        _over = null;
         _front = _back = null;
         if (Photos.Count == 0)
         {
@@ -111,16 +118,61 @@ public sealed class PhotoFrameWidget : IDesktopWidget
         _back = new Image { Stretch = Stretch.UniformToFill, Opacity = 0 };
         _front = new Image { Stretch = Stretch.UniformToFill, Source = Load(Photos[_index]) };
         var photos = new Grid { Children = { _front, _back } };
+        // In a circle the photo leaves room for the ring; a single photo has none and is larger.
+        if (Circle) photos.Width = photos.Height = _size.PxW - 2 * (Photos.Count < 2 ? 10 : _size.W == 1 ? 17 : 24);
         photos.SizeChanged += (_, _) => photos.Clip = ClipFor(photos.ActualWidth, photos.ActualHeight);
         _host.Children.Add(photos);
+        _over = new Border { IsHitTestVisible = false };
+        _host.Children.Add(_over);
+        DrawOver();
         UpdateTimer();
     }
 
     private Geometry ClipFor(double w, double h)
     {
-        if (!Circle) return new RectangleGeometry(new Rect(0, 0, w, h), 14, 14);
+        if (!Circle) return new RectangleGeometry(new Rect(0, 0, w, h), 26, 26);
         var d = Math.Min(w, h);
         return new EllipseGeometry(new Point(w / 2, h / 2), d / 2, d / 2);
+    }
+
+    private void DrawOver()
+    {
+        if (_over is null) return;
+        var f = Face.Bare(_size);
+        int n = Photos.Count, w = _size.PxW;
+        if (Circle)
+        {
+            var c = w / 2.0;
+            if (n > 1)
+                f.Ring(c, c, c - (_size.W == 1 ? 9 : 12), _size.W == 1 ? 40 : 60, _size.W == 1 ? 2.4 : 3.4,
+                    (int)Math.Round((_index + 1.0) / n * (_size.W == 1 ? 40 : 60)), head: TileChrome.Red);
+        }
+        else if (_size.W >= 2)
+        {
+            if (_size.W >= 3)
+            {
+                if (_store.TakenOn(_id, Photos[_index]) is { } day)
+                    f.Pill(day.ToString("d MMM yyyy", CultureInfo.InvariantCulture).ToUpperInvariant(), 18, w - 48, 30, 13, Pill, Brushes.White, At.Start, TileChrome.Mono);
+                Pager(f, n, w - 18, w - 33, At.End);
+            }
+            else Pager(f, n, w / 2.0, w - 22, At.Middle);
+        }
+        _over.Child = f;
+    }
+
+    // A dot per photo on a dark pill, the shown one larger; "9/24" when they would not fit.
+    private void Pager(Face f, int n, double x, double y, At at)
+    {
+        if (n < 2) return;
+        if (n > 10)
+        {
+            f.Pill(string.Create(CultureInfo.InvariantCulture, $"{_index + 1}/{n}"), x, y - 11, 22, 11, Pill, Brushes.White, at, TileChrome.Mono);
+            return;
+        }
+        var width = n * 12 + 10.0;
+        var left = at == At.End ? x - width : x - width / 2;
+        f.Box(left, y - 9, width, 18, 9, Pill);
+        for (var i = 0; i < n; i++) f.Dot(left + 11 + i * 12, y, i == _index ? 6.8 : 4.8, i == _index ? Brushes.White : PillDim);
     }
 
     private FrameworkElement EmptyState()
@@ -134,9 +186,9 @@ public sealed class PhotoFrameWidget : IDesktopWidget
         var center = new StackPanel
         {
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-            Children = { new DotArtView { Rows = DotArt.Rows("camera"), Dot = 5, Gap = 2, Fill = WidgetTheme.Text, HorizontalAlignment = HorizontalAlignment.Center }, label },
+            Children = { new DotArtView { Rows = DotArt.Rows("camera"), Dot = _size.W == 1 ? 3 : 5, Gap = _size.W == 1 ? 1.2 : 2, Fill = WidgetTheme.Text, HorizontalAlignment = HorizontalAlignment.Center }, label },
         };
-        return new Grid { Children = { outline, center } };
+        return new Grid { Margin = new Thickness(17.5), Children = { outline, center } };
     }
 
     /// <summary>
@@ -191,6 +243,7 @@ public sealed class PhotoFrameWidget : IDesktopWidget
             back.Source = null; // only the current photo stays decoded
         };
         back.BeginAnimation(UIElement.OpacityProperty, fade);
+        DrawOver();
     }
 
     private void OnClick()

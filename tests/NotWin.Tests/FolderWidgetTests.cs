@@ -42,14 +42,13 @@ public sealed class FolderWidgetTests
     private static List<string> Texts(FrameworkElement e) => ClockWidgetsTests.Tree(ClockWidgetsTests.Laid(e, new(1, 1))).OfType<TextBlock>().Select(t => t.Text).ToList();
 
     [Fact]
-    public void Face_Small_ShowsNameCountAndPlusN() => OnSta(() =>
+    public void Face_Small_ShowsNameIconsAndPlusN() => OnSta(() =>
     {
         var face = Folder(5, "work").Build(new NotWin.Core.Widgets.WidgetSize(1, 1));
         var texts = Texts(face);
         Assert.Contains("WORK", texts);
-        Assert.Contains("5 APPS", texts);
-        Assert.Contains("+3", texts); // two icons, then "+3"
-        Assert.Equal(2, ClockWidgetsTests.Tree(face).OfType<Border>().Count(b => b.Tag is "app"));
+        Assert.Contains("+2", texts); // three icons, then "+2"
+        Assert.Equal(3, ClockWidgetsTests.Tree(face).OfType<Border>().Count(b => b.Tag is "app"));
     });
 
     [Fact]

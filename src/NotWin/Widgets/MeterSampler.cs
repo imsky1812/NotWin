@@ -14,11 +14,11 @@ public sealed record MeterReading((ulong Idle, ulong Kernel, ulong User) Cpu, in
 
 /// <summary>
 /// System meters' sampler (Plan 13): every 2 s while started, turns two readings into CPU %, RAM % and bytes per second
-/// down / up, and keeps the last 20 CPU values. The first reading only sets the baseline (CPU and network show 0).
+/// down / up, and keeps the last 30 CPU values (a minute). The first reading only sets the baseline (CPU and network show 0).
 /// </summary>
 public sealed class MeterSampler : IDisposable
 {
-    public const int HistoryLength = 20;
+    public const int HistoryLength = 30;
     private readonly Func<MeterReading?> _read;
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(2) };
     private readonly List<int> _history = [];

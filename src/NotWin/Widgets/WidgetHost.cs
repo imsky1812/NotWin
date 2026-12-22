@@ -35,25 +35,33 @@ public sealed class WidgetHost : IDisposable
     /// <summary>True while the window exists and is a child of <paramref name="host"/>.</summary>
     public bool IsAttachedTo(nint host) => _source is not null && DesktopAttach.IsAlive(Hwnd) && DesktopAttach.ParentOf(Hwnd) == host;
 
+    /// <summary>
+    /// Physical px the window reaches past the rectangle it is given, on each side (the hover lift's room). Set before
+    /// <see cref="Attach"/>.
+    /// </summary>
+    public int Room { get; set; }
+
+    private RectI Window(RectI r) => new(r.Left - Room, r.Top - Room, r.Right + Room, r.Bottom + Room);
+
     /// <summary>Creates the window under <paramref name="host"/> if needed and places it at <paramref name="screen"/> (physical px).</summary>
     public void Attach(nint host, RectI screen)
     {
         if (_disposed || host == 0) return;
-        _rect = screen;
+        _rect = Window(screen);
         if (!IsAttachedTo(host))
         {
             Destroy();
             _host = host;
             Create();
         }
-        DesktopAttach.Place(Hwnd, _host, screen);
+        DesktopAttach.Place(Hwnd, _host, _rect);
     }
 
     /// <summary>Moves / resizes (physical px) without changing the z-order.</summary>
     public void Place(RectI screen)
     {
-        _rect = screen;
-        if (_source is not null && DesktopAttach.IsAlive(Hwnd)) DesktopAttach.Place(Hwnd, _host, screen, raise: false);
+        _rect = Window(screen);
+        if (_source is not null && DesktopAttach.IsAlive(Hwnd)) DesktopAttach.Place(Hwnd, _host, _rect, raise: false);
     }
 
     /// <summary>Brings this widget above the other widgets (dragging in edit mode).</summary>

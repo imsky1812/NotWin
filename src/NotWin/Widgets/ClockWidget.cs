@@ -13,22 +13,25 @@ using NotWin.Notch.Dashboard;
 namespace NotWin.Widgets;
 
 /// <summary>
-/// Clock widget (spec §6.5, mockup <c>renderClock</c>): no card — a date line and big dot-matrix HH:MM drawn on the
-/// wallpaper; dark dots on light wallpapers, light dots on dark ones (the wallpaper under the clock is sampled when the
-/// clock moves or the wallpaper changes). Dots 12/4 at 3×1, 7/3 at 2×1, 17/5 at 4×2. Ticks once a minute.
+/// Clock widget (redesigned 2026-12-22): no card — big dot-matrix HH:MM with a red colon, the date, and a strip of dots
+/// that fills as the hour passes, drawn on the wallpaper; dark ink on light wallpapers, light ink on dark ones (the
+/// wallpaper under the clock is sampled when the clock moves or the wallpaper changes). Ticks once a minute.
 /// </summary>
 public sealed class ClockWidget : IDesktopWidget
 {
     private static readonly Brush Dark = TileChrome.Frozen(0x14, 0x14, 0x14), Light = TileChrome.Text;
-    private static readonly Brush DateOnDark = TileChrome.Frozen(0xBB, 0xBB, 0xBB), DateOnLight = TileChrome.Frozen(0x33, 0x33, 0x33);
+    private static readonly Brush SoftOnDark = TileChrome.Frozen(0xBB, 0xBB, 0xBB), SoftOnLight = TileChrome.Frozen(0x33, 0x33, 0x33);
+    private static readonly Brush OffOnDark = TileChrome.FrozenArgb(0x4D, 0xF0, 0xF0, 0xF0), OffOnLight = TileChrome.FrozenArgb(0x4D, 0x10, 0x10, 0x10);
+    private readonly Func<DateTime> _now;
     private readonly MinuteTicker _minute;
-    private DotMatrix? _dots;
-    private TextBlock? _date;
-    private bool _darkDots;
+    private Border? _host;
+    private WidgetSize _size;
+    private bool _darkInk;
     private RectI _screen, _monitor;
 
-    public ClockWidget()
+    public ClockWidget(Func<DateTime>? now = null)
     {
+        _now = now ?? (() => DateTime.Now);
         _minute = new MinuteTicker(Tick);
         SystemEvents.UserPreferenceChanged += OnPreferenceChanged;
     }
@@ -38,18 +41,10 @@ public sealed class ClockWidget : IDesktopWidget
 
     public FrameworkElement Build(WidgetSize size)
     {
-        var (dot, gap, font) = size switch
-        {
-            { W: 4 } => (17.0, 5.0, 20.0),
-            { W: 2 } => (7.0, 3.0, 14.0),
-            _ => (12.0, 4.0, 14.0),
-        };
-        _date = new TextBlock { FontFamily = TileChrome.Font, FontSize = font, Margin = new Thickness(0, 0, 0, size.W == 2 ? 6 : 10) };
-        _dots = new DotMatrix { Dot = dot, Gap = gap };
-        var stack = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { _date, _dots } };
+        _size = size;
+        _host = new Border();
         Tick();
-        Paint();
-        return stack;
+        return _host;
     }
 
     public void Placed(RectI screen, RectI monitor)
@@ -67,23 +62,52 @@ public sealed class ClockWidget : IDesktopWidget
     private void Sample()
     {
         var lum = WallpaperSampler.MeanLuminance(WallpaperNative.Current(), _screen, _monitor);
-        _darkDots = lum is { } l && ClockInk.For(l);
-        Paint();
-    }
-
-    private void Paint()
-    {
-        if (_dots is not null) _dots.Fill = _darkDots ? Dark : Light;
-        if (_date is not null) _date.Foreground = _darkDots ? DateOnLight : DateOnDark;
+        _darkInk = lum is { } l && ClockInk.For(l);
+        Draw();
     }
 
     private void Tick()
     {
-        var now = DateTime.Now;
-        if (_dots is not null) _dots.Text = now.ToString("HH:mm", CultureInfo.InvariantCulture);
-        if (_date is not null) _date.Text = now.ToString("ddd, d MMM", CultureInfo.InvariantCulture);
+        Draw();
         if (!_minute.Running) _minute.Start();
     }
+
+    private void Draw()
+    {
+        if (_host is null) return;
+        var now = _now();
+        var (ink, soft) = _darkInk ? (Dark, SoftOnLight) : (Light, SoftOnDark);
+        string F(string format) => now.ToString(format, CultureInfo.InvariantCulture);
+        var time = F("HH:mm");
+        var day = now.Day.ToString(CultureInfo.InvariantCulture);
+        var f = Face.Bare(_size);
+        switch (_size.W)
+        {
+            case 4:
+                f.Text(F("dddd"), 0, 34, 34, FontWeights.Medium, ink);
+                f.Label($"{day} {F("MMM")}", 578, 32, ink, At.End, 17);
+                f.Dots(time, 0, 72, 18, 5.2, ink);
+                Hour(f, now, 266, 578, 60, 5, ink);
+                break;
+            case 2:
+                f.Label($"{F("ddd")} {day} {F("MMM")}", 0, 17, ink, size: 13);
+                f.Dots(time, 0, 32, 8.4, 3, ink);
+                Hour(f, now, 126, 282, 40, 3.2, ink);
+                break;
+            default:
+                f.Dots(time, 0, 10, 10, 3.2, ink);
+                f.Label(F("ddd"), 352, 22, ink, size: 13);
+                f.Text(day, 350, 71, 50, FontWeights.Medium, ink);
+                f.Label(F("MMM"), 352, 97, soft, size: 13);
+                Hour(f, now, 124, 432, 60, 3.4, ink);
+                break;
+        }
+        _host.Child = f;
+    }
+
+    // The hour so far, one dot a minute (or a minute and a half on the narrow clock), the current one red.
+    private void Hour(Face f, DateTime now, double y, double width, int count, double dot, Brush ink) =>
+        f.Bar(0, y, width, count, Math.Max(1, (int)Math.Round(count * now.Minute / 60.0)), dot, ink, _darkInk ? OffOnLight : OffOnDark, TileChrome.Red);
 
     public void Dispose()
     {

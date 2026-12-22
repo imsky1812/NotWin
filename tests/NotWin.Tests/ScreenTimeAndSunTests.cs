@@ -98,7 +98,7 @@ public sealed class ScreenTimeAndSunTests
             Assert.Equal([0, 0, 0, 0, 0, 5, 6], chart.Columns);
             Assert.Contains(tree.OfType<DotMatrix>(), d => d.Text == "6H20");
             var small = Tree(Laid(w.Build(new WidgetSize(2, 1)), new WidgetSize(2, 1))).ToList();
-            Assert.Contains(small.OfType<TextBlock>(), b => b.Text == "AVG 5H00");
+            Assert.Contains(small.OfType<TextBlock>(), b => b.Text == "1H20 OVER AVG");
             w.Dispose();
         }
         finally { Directory.Delete(dir, true); }
@@ -137,8 +137,9 @@ public sealed class ScreenTimeAndSunTests
         var view = Laid(w.Build(new WidgetSize(2, 2)), new WidgetSize(2, 2));
         Assert.InRange(w.ArrowAngle - SolarPosition.Position(utc, London.Lat, London.Lon).Azimuth, -1, 1);
         var texts = Tree(view).OfType<TextBlock>().Select(t => t.Text).ToList();
-        Assert.Contains(texts, t => t.StartsWith("SUNRISE ", StringComparison.Ordinal));
-        Assert.Contains(texts, t => t.StartsWith("SUN 6", StringComparison.Ordinal)); // ≈ 62°
+        Assert.Contains("SUN HEIGHT", texts);
+        Assert.Contains(Tree(view).OfType<DotMatrix>(), d => d.Text is ['6', _, '°']); // ≈ 62°
+        Assert.Contains(Tree(view).OfType<System.Windows.FrameworkElement>(), e => e.ToolTip is "Sunrise");
         w.Dispose();
     });
 

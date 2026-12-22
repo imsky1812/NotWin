@@ -9,9 +9,10 @@ using NotWin.Notch.Dashboard;
 namespace NotWin.Widgets;
 
 /// <summary>
-/// Toggle tile (Plan 13): Wi-Fi, Bluetooth, Dark mode, Keep awake, Mic access or Camera access, chosen in edit mode. 1×1
-/// a centred line icon on a circle; 2×1 a pill with the icon, the name and the state ("On", never an SSID or device
-/// name). On is a red card; off is the theme's card; a blocked mic / camera keeps the card with a slashed icon. A click flips it; an
+/// Toggle tile (Plan 13, redesigned 2026-12-22): Wi-Fi, Bluetooth, Dark mode, Night light, Keep awake, Mic access, Camera
+/// access or notification privacy, chosen in edit mode. 1×1 a line icon on a circle, red when on, in a dotted ring when
+/// off; 2×1 a pill that is the switch itself: its knob sits right and red when on, left and grey when off, beside the name
+/// and the state ("ON", never an SSID or device name). A blocked mic / camera has a slashed icon. A click flips it; an
 /// unavailable tile, or one blocked by the machine-wide switch, opens Settings instead.
 /// </summary>
 public sealed class ToggleWidget : IDesktopWidget
@@ -28,6 +29,7 @@ public sealed class ToggleWidget : IDesktopWidget
     private string _id = "wifi";
     private ToggleState _state = ToggleState.Off;
     private ToggleState? _built;
+    private WidgetSize _size = new(1, 1);
     private bool _busy;
 
     /// <param name="backendFor">Makes the backend for a toggle id.</param>
@@ -44,8 +46,8 @@ public sealed class ToggleWidget : IDesktopWidget
 
     private bool IsPrivacy => _id is "mic" or "camera";
 
-    // Follow-up (user, 2026-11-26): on = red; off, blocked and unavailable are the theme's card.
-    public Surface Surface => _state == ToggleState.On ? Surface.Red : Surface.Dark;
+    // On = a red card at 1×1 (user, 2026-11-26); the 2×1 pill keeps the theme's card, its knob is red instead.
+    public Surface Surface => _state == ToggleState.On && _size.W == 1 ? Surface.Red : Surface.Dark;
 
     private string StateWord => _state switch
     {
@@ -69,31 +71,24 @@ public sealed class ToggleWidget : IDesktopWidget
     public FrameworkElement Build(WidgetSize size)
     {
         _built = _state;
-        var ink = _state == ToggleState.Unavailable ? WidgetCard.Dim(Surface) : WidgetCard.Ink(Surface);
-        var slashed = IsPrivacy && _state != ToggleState.On;
-        FrameworkElement content;
+        _size = size;
+        var on = _state == ToggleState.On;
+        var hit = Face.Round(size, Surface).Clickable();
+        var ink = on ? Brushes.White : _state == ToggleState.Unavailable ? WidgetTheme.Dim : WidgetTheme.Text;
         if (size.W == 1)
         {
-            content = Icon(40, ink, slashed, HorizontalAlignment.Center);
+            if (!on) hit.Ring(68, 68, 57, 48, 2.4, 0);
+            Icon(hit, 47, 47, 42, ink);
         }
         else
         {
-            var text = new StackPanel
-            {
-                VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 0, 0),
-                Children =
-                {
-                    new TextBlock { Text = ChoicePicker.ToggleName(_id), FontFamily = TileChrome.Font, FontSize = 16, FontWeight = FontWeights.SemiBold, Foreground = ink },
-                    new TextBlock { Text = StateWord, FontFamily = TileChrome.Mono, FontSize = 11, Foreground = WidgetCard.Dim(Surface), Margin = new Thickness(0, 2, 0, 0) },
-                },
-            };
-            content = new StackPanel
-            {
-                Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(18, 0, 0, 0),
-                Children = { Icon(30, ink, slashed, HorizontalAlignment.Left), text },
-            };
+            var (knob, text) = on ? (216.0, 38.0) : (68.0, 144.0);
+            hit.Circle(knob, 68, 57, on ? TileChrome.Red : WidgetTheme.Hover);
+            Icon(hit, knob - 19, 49, 38, ink);
+            var name = ChoicePicker.ToggleName(_id);
+            hit.Text(name, text, 66, name.Length > 11 ? 16 : 19, FontWeights.Medium, on ? null : ink, max: 116);
+            hit.Label(StateWord, text, 87, on ? WidgetTheme.RedText : null, size: 12);
         }
-        var hit = new Grid { Background = Brushes.Transparent, Cursor = Cursors.Hand, Children = { content } };
         // A flip needs a press AND a release on the tile: a stray release (a popup dismissed by pressing outside it, a
         // press elsewhere released over the tile) must never change a setting.
         var pressed = false;
@@ -109,12 +104,10 @@ public sealed class ToggleWidget : IDesktopWidget
         return hit;
     }
 
-    private FrameworkElement Icon(double size, Brush ink, bool slashed, HorizontalAlignment align)
+    private void Icon(Face f, double x, double y, double size, Brush ink)
     {
-        var grid = new Grid { Width = size, Height = size, HorizontalAlignment = align, VerticalAlignment = VerticalAlignment.Center };
-        grid.Children.Add(TileChrome.Icon(Icons[_id], size, ink));
-        if (slashed) grid.Children.Add(TileChrome.Icon("slash", size, ink));
-        return grid;
+        f.Icon(Icons[_id], x, y, size, ink);
+        if (IsPrivacy && _state != ToggleState.On) f.Icon("slash", x, y, size, ink);
     }
 
     /// <summary>A click on the tile (outside edit mode).</summary>

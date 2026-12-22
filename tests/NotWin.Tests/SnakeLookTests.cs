@@ -13,20 +13,13 @@ public sealed class SnakeLookTests
     private static Grid Overlay(System.Windows.FrameworkElement root) => (Grid)((Grid)root).Children[1];
 
     [Fact]
-    public void LightMode_StartShade_IsLight_NotAGreySlab() => OnSta(() =>
+    public void StartScreen_FadesTheBoard_WithoutAShadeOverTheCard() => OnSta(() =>
     {
-        try
-        {
-            WidgetTheme.Apply(light: true);
-            var snake = new SnakeWidget(new SnakeKeyGate(), 3, _ => { });
-            var shade = ((SolidColorBrush)Overlay(snake.Build(new WidgetSize(2, 2))).Background).Color;
-            Assert.True(shade.R > 200 && shade.G > 200 && shade.B > 200, $"light shade: {shade}");
-            WidgetTheme.Apply(light: false);
-            shade = ((SolidColorBrush)Overlay(snake.Build(new WidgetSize(2, 2))).Background).Color;
-            Assert.True(shade.R < 40, $"dark shade: {shade}");
-            snake.Dispose();
-        }
-        finally { WidgetTheme.Apply(light: false); }
+        var snake = new SnakeWidget(new SnakeKeyGate(), 3, _ => { });
+        var root = (Grid)snake.Build(new WidgetSize(2, 2));
+        Assert.Null(Overlay(root).Background); // a shade's square showed on the card
+        Assert.InRange(((Grid)root.Children[0]).Children[0].Opacity, 0.1, 0.5);
+        snake.Dispose();
     });
 
     [Fact]

@@ -28,7 +28,7 @@ public sealed class FilesWidgetTests
         host.Arrange(new Rect(0, 0, 400, 400));
         host.UpdateLayout();
         var texts = ClockWidgetsTests.Tree(host).OfType<TextBlock>().Select(t => t.Text).ToList();
-        Assert.Contains("DEV", texts);        // the folder name, upper-cased
+        Assert.Contains("DEV", texts, StringComparer.OrdinalIgnoreCase); // the folder name
         Assert.Contains("ADD FILES", texts);  // the empty-state count label
     });
 }
