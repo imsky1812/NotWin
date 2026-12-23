@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="..\NotWin.Apps\Host\Program.props" />
+  <PropertyGroup>
+    <!-- What Windows shows in "Open with" and the default apps. -->
+    <AssemblyTitle>NotWin Notepad</AssemblyTitle>
+    <Description>NotWin Notepad</Description>
+  </PropertyGroup>
+</Project>

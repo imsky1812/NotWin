@@ -32,6 +32,15 @@ public sealed class DockItemViewModel : INotifyPropertyChanged
     public bool Focused => _item.Focused;
     public ImageSource Icon => _icon;
 
+    /// <summary>The red number; null: none.</summary>
+    public string? Badge { get => _badge; set { if (_badge != value) { _badge = value; Raise(); } } }
+
+    /// <summary>A window of the app asked for attention: the icon pulses and its dot stays red until the app is opened.</summary>
+    public bool Attention { get => _attention; set { if (_attention != value) { _attention = value; Raise(); } } }
+
+    private string? _badge;
+    private bool _attention;
+
     public void Update(DockItem item, ImageSource icon)
     {
         _item = item;

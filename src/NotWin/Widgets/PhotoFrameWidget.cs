@@ -67,7 +67,8 @@ public sealed class PhotoFrameWidget : IDesktopWidget
     public FrameworkElement Build(WidgetSize size)
     {
         _size = size;
-        _host = new Grid { Background = Brushes.Transparent, Cursor = Cursors.Hand, Margin = new Thickness(Circle ? -1.5 : -17.5) }; // the whole tile
+        _host = new Theme.PlateGrid { Background = Brushes.Transparent, Cursor = Cursors.Hand, Margin = new Thickness(Circle ? -1.5 : -17.5) }; // the whole tile
+        System.Windows.Automation.AutomationProperties.SetName(_host, "Photos");
         _host.MouseLeftButtonUp += (_, e) => { e.Handled = true; PhotoManagePopup.Guard(OnClick); };
         Fill();
         if (!Circle) return _host;
@@ -145,7 +146,7 @@ public sealed class PhotoFrameWidget : IDesktopWidget
             var c = w / 2.0;
             if (n > 1)
                 f.Ring(c, c, c - (_size.W == 1 ? 9 : 12), _size.W == 1 ? 40 : 60, _size.W == 1 ? 2.4 : 3.4,
-                    (int)Math.Round((_index + 1.0) / n * (_size.W == 1 ? 40 : 60)), head: TileChrome.Red);
+                    (int)Math.Round((_index + 1.0) / n * (_size.W == 1 ? 40 : 60)), head: TileChrome.Accent);
         }
         else if (_size.W >= 2)
         {
@@ -332,6 +333,7 @@ public sealed class PhotoManagePopup : Window
         Background = Brushes.Transparent;
         ShowInTaskbar = false;
         Topmost = true;
+        NotWin.Theme.Plate.SetKeys(this, true); // Tab and Enter work in it
         SizeToContent = SizeToContent.WidthAndHeight;
         ResizeMode = ResizeMode.NoResize;
         _note.Margin = new Thickness(6, 8, 0, 0);

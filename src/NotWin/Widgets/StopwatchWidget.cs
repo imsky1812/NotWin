@@ -43,7 +43,7 @@ public sealed class StopwatchWidget : IDesktopWidget
         var f = Face.Round(size).Clickable();
         if (size.W == 1)
         {
-            _ring = f.Ring(68, 68, 57, 60, 3, 0, head: TileChrome.Red);
+            _ring = f.Ring(68, 68, 57, 60, 3, 0, head: TileChrome.Accent);
             _time = f.Dots("", 68, 58, 2.7, 1.1, at: At.Middle);
             _mark = f.Play(68, 102, 11, _model.Running, Brushes.Transparent, WidgetTheme.Dim);
         }

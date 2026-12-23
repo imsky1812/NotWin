@@ -9,11 +9,12 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using NotWin.Core.Launcher;
 using NotWin.Native;
+using NotWin.Theme;
 
 namespace NotWin.Launcher;
 
 /// <summary>
-/// The launcher surface: a scrim over the primary monitor and the centered glass panel (mockup final-v2 .start).
+/// The launcher surface: a scrim over the primary monitor and one panel above the dock: Start (LauncherWindow.Start.cs) or Search (LauncherWindow.Search.cs).
 /// Created once and then only shown/hidden; per-open state (query, icons) is dropped on hide.
 /// </summary>
 public partial class LauncherWindow : Window
@@ -58,15 +59,11 @@ public partial class LauncherWindow : Window
     public LauncherWindow(LauncherViewModel vm)
     {
         InitializeComponent();
+        BuildStart();
+        BuildSearch();
         _vm = vm;
         _vm.PropertyChanged += OnVmChanged;
         PreviewKeyDown += OnPreviewKeyDown;
-        // Power menu: right edge lined up with the power button, 8 DIP above it (sizes here are device pixels).
-        PowerMenu.CustomPopupPlacementCallback = (popup, target, _) =>
-        {
-            var gap = 8 * VisualTreeHelper.GetDpi(PowerButton).DpiScaleY;
-            return [new CustomPopupPlacement(new Point(target.Width - popup.Width, -popup.Height - gap), PopupPrimaryAxis.Vertical)];
-        };
         // WPF also raises MouseMove when a window appears under a still cursor: only a real change of position counts.
         PreviewMouseMove += (_, e) =>
         {
@@ -92,34 +89,19 @@ public partial class LauncherWindow : Window
 
     private LauncherSurface _surface = LauncherSurface.Start;
 
-    // Start grows from near the top (it springs out of the Start button); Search is a bar that rises from the bottom,
-    // with the input beneath its results — two distinct surfaces over one shared launcher core.
+    // Both stand on the dock. Start has its field on top, over the pins; Search has it at the foot, under its tiles.
     private void ApplySurface(LauncherSurface surface)
     {
         _surface = surface;
-        _vm.SetHomeSurface(surface == LauncherSurface.Search); // Home selection follows the shown list (Pinned vs MostUsed)
-        if (surface == LauncherSurface.Search)
-        {
-            Panel.VerticalAlignment = VerticalAlignment.Bottom;
-            Panel.Margin = new Thickness(0, 0, 0, 78); // clear the dock
-            System.Windows.Controls.DockPanel.SetDock(SearchField, System.Windows.Controls.Dock.Bottom);
-            SearchField.Margin = new Thickness(0, 16, 0, 0); // gap above the field (results sit on top)
-            SearchField.Padding = new Thickness(20, 17, 20, 17); // the input is the hero on Search
-            SearchBox.FontSize = 20;
-            Placeholder.FontSize = 20;
-            FooterBar.Visibility = Visibility.Collapsed;
-        }
-        else
-        {
-            Panel.VerticalAlignment = VerticalAlignment.Top;
-            Panel.Margin = new Thickness(0, 150, 0, 0);
-            System.Windows.Controls.DockPanel.SetDock(SearchField, System.Windows.Controls.Dock.Top);
-            SearchField.Margin = new Thickness(0, 0, 0, 16);
-            SearchField.Padding = new Thickness(16, 14, 16, 14);
-            SearchBox.FontSize = 18;
-            Placeholder.FontSize = 18;
-            FooterBar.Visibility = Visibility.Visible;
-        }
+        var search = surface == LauncherSurface.Search;
+        _vm.SetHomeSurface(search); // Home selection follows the shown list (Pinned vs MostUsed)
+        System.Windows.Controls.DockPanel.SetDock(SearchField, search ? System.Windows.Controls.Dock.Bottom : System.Windows.Controls.Dock.Top);
+        SearchField.Margin = search ? new Thickness(0, 12, 0, 0) : new Thickness(0, 0, 0, 14);
+        SearchBox.FontSize = Placeholder.FontSize = Rest.FontSize = search ? 20 : 17;
+        // Under Start's field come the matches, then what can be done; Search has the matches at the foot, by its own field.
+        ResultsView.Children.Remove(RowsTile);
+        ResultsView.Children.Insert(search ? 3 : 2, RowsTile);
+        Head.Visibility = FooterBar.Visibility = search ? Visibility.Collapsed : Visibility.Visible;
     }
 
     /// <summary>Switches the open launcher between Start and Search in place (clicking the other dock button).</summary>
@@ -128,8 +110,7 @@ public partial class LauncherWindow : Window
         if (surface == _surface) { SearchBox.Focus(); return; }
         ApplySurface(surface);
         RenderAll(); // the surfaces show different home content (Start grid vs Spotlight suggestions) — re-render it
-        var offset = surface == LauncherSurface.Search ? 28.0 : 8.0;
-        PanelShift.Y = offset;
+        PanelShift.Y = Rise;
         var ease = new KeySpline(0.2, 0.8, 0.2, 1);
         PanelShift.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimationUsingKeyFrames
         {
@@ -138,25 +119,36 @@ public partial class LauncherWindow : Window
         SearchBox.Focus();
     }
 
+    /// <summary>Everything a fresh opening shows, for a screen of this size; the window itself is not touched.</summary>
+    internal void Prepare(LauncherSurface surface, double width, double height)
+    {
+        LauncherIcons.BeginSession();
+        (Width, Height) = (width, height);
+        _vm.Reset();
+        Disarm();
+        SearchBox.Text = "";
+        ApplySurface(surface);
+        TickHead();
+        _arriving = true; // the tiles come in one after the other, once
+        RenderAll();
+        _arriving = false;
+    }
+
+    private bool _arriving;
+
     public void ShowAndFocus(LauncherSurface surface = LauncherSurface.Start)
     {
         _hiding = false;
         _generation++;
         _openPointer = null;
-        LauncherIcons.BeginSession();
-        _vm.Reset();
-        PowerMenu.IsOpen = false;
-        SearchBox.Text = "";
-        ApplySurface(surface);
         // Cover the primary monitor (DIPs).
         Left = 0;
         Top = 0;
-        Width = SystemParameters.PrimaryScreenWidth;
-        Height = SystemParameters.PrimaryScreenHeight;
-        RenderAll();
+        Prepare(surface, SystemParameters.PrimaryScreenWidth, SystemParameters.PrimaryScreenHeight);
+        _ = _vm.LoadRecentAsync();
 
         Root.Opacity = 0;
-        PanelShift.Y = surface == LauncherSurface.Search ? 28 : 8; // Search rises a little further
+        PanelShift.Y = Rise;
         Show();
         var ok = ForegroundNative.Activate(new WindowInteropHelper(this).Handle);
         Activate();
@@ -174,6 +166,8 @@ public partial class LauncherWindow : Window
             KeyFrames = { new SplineDoubleKeyFrame(0, KeyTime.FromTimeSpan(OpenDuration.TimeSpan), ease) },
         });
     }
+
+    private const double Rise = 20;
 
     /// <summary>Really closes the window (shell exit only).</summary>
     public void CloseForGood()
@@ -207,25 +201,42 @@ public partial class LauncherWindow : Window
         Hide();
         _vm.Reset();
         PinGrid.Children.Clear();
-        MostGrid.Children.Clear();
-        SuggestRows.Children.Clear();
-        ResultRows.Children.Clear();
+        RecentGrid.Children.Clear();
+        SuggestTiles.Children.Clear();
+        SearchRecent.Children.Clear();
+        ClearResults();
+        Disarm();
         AllAppsList.ItemsSource = null;
         _allAppsShown = null;
         LauncherIcons.EndSession();
     }
 
-    private void OnPreviewKeyDown(object sender, KeyEventArgs e)
+    private void OnPreviewKeyDown(object sender, KeyEventArgs e) => OnKey(e);
+
+    internal void OnKey(KeyEventArgs e)
     {
         switch (e.Key)
         {
+            case Key.Down or Key.Up or Key.Left or Key.Right when _vm.View == LauncherView.Home: // nothing is typed: the arrows walk the tiles
+                _vm.MoveHome(e.Key switch { Key.Down => HomeMove.Down, Key.Up => HomeMove.Up, Key.Left => HomeMove.Left, _ => HomeMove.Right });
+                e.Handled = true;
+                break;
+            case Key.Right or Key.End when TakeRest(): e.Handled = true; break;
+            case >= Key.D1 and <= Key.D4 when Keyboard.Modifiers == ModifierKeys.Control && _surface == LauncherSurface.Search && _vm.View == LauncherView.Results:
+                _vm.Scope = (SearchScope)(e.Key - Key.D1);
+                e.Handled = true;
+                break;
             case Key.Down: _vm.MoveSelection(1); e.Handled = true; break;
             case Key.Up: _vm.MoveSelection(-1); e.Handled = true; break;
-            case Key.Enter: _vm.ActivateSelected(); e.Handled = true; break;
-            case Key.Tab: e.Handled = true; break;
+            case Key.Enter: if (!RunAction()) _vm.ActivateSelected(); e.Handled = true; break;
+            case Key.Tab:
+                if (_vm.Answer is not null && _vm.SelectedItem is null or { Kind: LaunchKind.Answer }) { if (_vm.Answer is not null && PartLink.Installed("Calculator")) CalculatorRequested?.Invoke(_vm.Query); }
+                else StepAction(Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) ? -1 : 1);
+                e.Handled = true;
+                break;
             case Key.Escape:
                 if (_itemMenu?.IsOpen == true) _itemMenu.IsOpen = false;
-                else if (PowerMenu.IsOpen) PowerMenu.IsOpen = false;
+                else if (Disarm()) { }
                 else if (!_vm.Back()) Dismissed?.Invoke();
                 e.Handled = true;
                 break;
@@ -246,8 +257,12 @@ public partial class LauncherWindow : Window
             case nameof(LauncherViewModel.Results):
             case nameof(LauncherViewModel.MostUsed):
             case nameof(LauncherViewModel.Pinned):
+            case nameof(LauncherViewModel.Recent):
             case nameof(LauncherViewModel.AllApps):
                 RenderAll();
+                break;
+            case nameof(LauncherViewModel.Scope):
+                DrawScopes();
                 break;
             case nameof(LauncherViewModel.Selected):
                 RenderSelection();
@@ -255,46 +270,50 @@ public partial class LauncherWindow : Window
         }
     }
 
+    private LauncherView _pageShown = LauncherView.Home;
+    private double _homeHeight; // Start keeps its height while its results or all apps are shown: the field stays where it is
+
     private void RenderAll()
     {
-        // Search's empty state is a list of suggestions (Spotlight/Windows style), never the Start grid — that's what
-        // keeps the two surfaces distinct. Start keeps its pinned + most-used tile grid.
         var home = _vm.View == LauncherView.Home;
-        var searchHome = home && _surface == LauncherSurface.Search;
-        HomeView.Visibility = home && _surface == LauncherSurface.Start ? Visibility.Visible : Visibility.Collapsed;
-        SuggestView.Visibility = searchHome ? Visibility.Visible : Visibility.Collapsed;
+        var start = _surface == LauncherSurface.Start;
+        if (HomeView.IsVisible && HomeView.ActualHeight > 0) _homeHeight = HomeView.ActualHeight;
+        HomeView.Visibility = home && start ? Visibility.Visible : Visibility.Collapsed;
+        SuggestView.Visibility = home && !start ? Visibility.Visible : Visibility.Collapsed;
         ResultsView.Visibility = _vm.View == LauncherView.Results ? Visibility.Visible : Visibility.Collapsed;
         AllAppsView.Visibility = _vm.View == LauncherView.AllApps ? Visibility.Visible : Visibility.Collapsed;
-        AllAppsLink.Visibility = _vm.View == LauncherView.AllApps ? Visibility.Collapsed : Visibility.Visible;
+        Views.MinHeight = start && !home ? _homeHeight : 0;
+        AllAppsList.Height = start && _homeHeight > 0 ? Math.Max(260, _homeHeight - 30) : 380;
 
-        if (home && _surface == LauncherSurface.Start)
-        {
-            var now = DateTime.Now;
-            Greeting.Text = now.Hour < 12 ? "Good morning" : now.Hour < 17 ? "Good afternoon" : now.Hour < 21 ? "Good evening" : "Good night";
-            GreetDate.Text = now.ToString("dddd, d MMMM").ToUpperInvariant();
-            PinnedView.Visibility = _vm.Pinned.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-            PinGrid.Children.Clear();
-            for (var i = 0; i < _vm.Pinned.Count; i++) PinGrid.Children.Add(PinnedTile(_vm.Pinned[i]));
-            MostGrid.Children.Clear(); // MOST USED removed from Start; grid stays empty (still feeds Search's SUGGESTED list)
-        }
-        else if (searchHome)
-        {
-            SuggestRows.Children.Clear();
-            for (var i = 0; i < _vm.MostUsed.Count; i++) SuggestRows.Children.Add(Row(_vm.MostUsed[i]));
-        }
-        else if (_vm.View == LauncherView.Results)
-        {
-            ResultRows.Children.Clear();
-            for (var i = 0; i < _vm.Results.Count; i++)
-                ResultRows.Children.Add(i == 0 ? BestCard(_vm.Results[i]) : Row(_vm.Results[i]));
-            NoResults.Visibility = _vm.Results.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        }
+        if (home && start) RenderStart();
+        else if (home) RenderSuggested();
+        else if (_vm.View == LauncherView.Results) RenderResults();
         else if (!ReferenceEquals(_allAppsShown, _vm.AllApps))
         {
             _allAppsShown = _vm.AllApps;
             AllAppsList.ItemsSource = LetterGroups(_vm.AllApps);
         }
         RenderSelection();
+        ShowRest();
+        Fit();
+        // All apps lie to the right of what they came from; what is typed only fades in, so that it never seems to wait.
+        var before = _pageShown;
+        _pageShown = _vm.View;
+        if (_arriving || _hiding || before == _vm.View) return;
+        Motion.Arrive(_vm.View switch { LauncherView.AllApps => AllAppsView, LauncherView.Results => ResultsView, _ => start ? HomeView : SuggestView },
+            _vm.View == LauncherView.AllApps ? 28 : before == LauncherView.AllApps ? -28 : 0);
+    }
+
+    // A small screen, or very many pins: everything is drawn smaller rather than cut off at the top.
+    private void Fit()
+    {
+        var room = Height - Panel.Margin.Bottom - 16;
+        Panel.LayoutTransform = Transform.Identity;
+        Panel.UpdateLayout(); // what was just filled has its new height
+        if (double.IsNaN(room) || room <= 0) return;
+        Panel.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        var tall = Panel.DesiredSize.Height - Panel.Margin.Bottom;
+        if (tall > room) Panel.LayoutTransform = new ScaleTransform(room / tall, room / tall);
     }
 
     private void RenderSelection()
@@ -306,86 +325,18 @@ public partial class LauncherWindow : Window
             if (sel is not null) AllAppsList.ScrollIntoView(sel);
             return;
         }
-        var panel = _vm.View == LauncherView.Home
-            ? (System.Windows.Controls.Panel)(_surface == LauncherSurface.Search ? SuggestRows : PinGrid)
-            : ResultRows;
-        foreach (var child in panel.Children.OfType<Border>())
-        {
-            var isSel = sel is not null && child.Tag is LaunchItem it && it.Id == sel.Id;
-            if (child.Name == "Best")
-            {
-                child.BorderThickness = new Thickness(isSel ? 1.5 : 0);
-            }
-            else
-            {
-                child.Background = isSel ? (Brush)FindResource("Shell.RowSel") : Brushes.Transparent;
-            }
-        }
-        UpdateResultDetail(sel);
+        if (_vm.View == LauncherView.Results) { ShowChosen(sel); return; }
+        foreach (var child in PinGrid.Children.OfType<Border>().Concat(RecentGrid.Children.OfType<Border>()).Concat(SuggestTiles.Children.OfType<Border>()).Concat(SearchRecent.Children.OfType<Border>()))
+            Paint(child, sel is not null && child.Tag is LaunchItem it && it.Id == sel.Id);
     }
 
-    // The right-hand actions pane of the search split view. It mirrors the right-click menu (OpenItemMenu) for the
-    // selected result: same window events, same predicates. Rebuilt on every selection change; hidden (with its divider)
-    // when there is no result to act on, so Home and empty-result views show nothing extra.
-    private void UpdateResultDetail(LaunchItem? sel)
+    // The chosen one is lighter; a tile goes back to its own shade, a bare row to none.
+    private static void Paint(Border b, bool chosen) => Shade.Change(b, Border.BackgroundProperty, chosen, () =>
     {
-        ResultDetail.Children.Clear();
-        var show = _vm.View == LauncherView.Results && sel is not null;
-        ResultDetail.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
-        ResultDivider.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
-        if (!show) return;
-
-        var head = new StackPanel { Margin = new Thickness(0, 0, 0, 12) };
-        head.Children.Add(Circle(sel!, 48, 28, 48));
-        head.Children.Add(new TextBlock
-        {
-            Text = sel!.Name, FontSize = 16, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap,
-            Foreground = (Brush)FindResource("Shell.Text"), Margin = new Thickness(0, 10, 0, 0),
-        });
-        head.Children.Add(new TextBlock { Text = KindLabel(sel.Kind), Style = (Style)FindResource("Label"), Margin = new Thickness(0, 3, 0, 0) });
-        ResultDetail.Children.Add(head);
-
-        // A full-width action button. Dismissing actions close the launcher (like Open); pin/unpin keep it open and
-        // rebuild the pane so the label flips (Pin <-> Unpin) without a round-trip through the whole render.
-        void Action(string label, Action act, bool dismiss = true, bool danger = false)
-        {
-            var text = new TextBlock
-            {
-                Text = label, FontSize = 13, FontWeight = FontWeights.Medium,
-                Foreground = danger ? DangerBrush : (Brush)FindResource("Shell.Text"),
-            };
-            var row = new Border { Style = (Style)FindResource("PowerRow"), Cursor = Cursors.Hand, Child = text };
-            row.MouseLeftButtonUp += (_, e) =>
-            {
-                e.Handled = true;
-                act();
-                if (dismiss) Dismissed?.Invoke();
-                else UpdateResultDetail(_vm.SelectedItem);
-            };
-            ResultDetail.Children.Add(row);
-        }
-
-        Action("Open", () => _vm.Activate(sel));
-        if (sel.Kind is LaunchKind.App or LaunchKind.File)
-            Action("Run as administrator", () => RunAsAdminRequested?.Invoke(sel));
-        if (HasFileLocation(sel))
-            Action("Open file location", () => RevealRequested?.Invoke(sel));
-
-        if (sel.Kind == LaunchKind.App)
-        {
-            ResultDetail.Children.Add(new Border { Height = 1, Background = (Brush)FindResource("Shell.Line"), Margin = new Thickness(10, 6, 10, 6) });
-            if (_vm.IsPinned(sel))
-                Action("Unpin from Start", () => UnpinRequested?.Invoke(sel), dismiss: false);
-            else
-                Action("Pin to Start", () => PinRequested?.Invoke(sel), dismiss: false);
-            if (_vm.IsPinnedToTaskbar(sel))
-                Action("Unpin from taskbar", () => TaskbarUnpinRequested?.Invoke(sel), dismiss: false);
-            else
-                Action("Pin to taskbar", () => TaskbarPinRequested?.Invoke(sel), dismiss: false);
-            ResultDetail.Children.Add(new Border { Height = 1, Background = (Brush)FindResource("Shell.Line"), Margin = new Thickness(10, 6, 10, 6) });
-            Action("Uninstall", () => UninstallRequested?.Invoke(sel), danger: true);
-        }
-    }
+        if (b.Name == "Tile") b.SetResourceReference(Border.BackgroundProperty, chosen ? "Shell.Tile" : "Shell.Card");
+        else if (chosen) b.SetResourceReference(Border.BackgroundProperty, "Shell.RowSel");
+        else b.Background = Brushes.Transparent;
+    });
 
     // ---- item visuals (mockup .app / .best / .ri) ----
 
@@ -393,9 +344,9 @@ public partial class LauncherWindow : Window
     {
         Width = circle,
         Height = circle,
-        CornerRadius = new CornerRadius(circle / 2),
+        CornerRadius = new CornerRadius(circle * 0.3),
         Background = (Brush)FindResource("Shell.Circle"),
-        Child = new Image { Width = icon, Height = icon, Source = LauncherIcons.For(item, px) },
+        Child = Picture(item, icon, px),
     };
 
     // A Start-grid pinned tile. Unlike Interactive(), it tells a click (launch) from a drag (rearrange): the tile captures
@@ -404,7 +355,10 @@ public partial class LauncherWindow : Window
     private Border PinnedTile(LaunchItem item)
     {
         var stack = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center };
-        stack.Children.Add(Circle(item, 48, 28, 48));
+        var face = Circle(item, 48, 28, 48);
+        Motion.Hover(face);
+        stack.Children.Add(new Grid { HorizontalAlignment = HorizontalAlignment.Center, Children = { face, RunMark(item) } });
+        if (_arriving) Motion.PopIn(stack, delay: Motion.Stagger(PinGrid.Children.Count));
         stack.Children.Add(new TextBlock
         {
             Text = item.Name, FontSize = 11.5, FontWeight = FontWeights.Medium, Foreground = (Brush)FindResource("Shell.Soft"),
@@ -557,61 +511,14 @@ public partial class LauncherWindow : Window
         return Math.Clamp(row * cols + col, 0, count - 1);
     }
 
-    private Border BestCard(LaunchItem item)
-    {
-        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        text.Children.Add(new TextBlock { Text = item.Name, FontSize = 19, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
-        text.Children.Add(new TextBlock { Text = $"{KindLabel(item.Kind)} · ENTER TO OPEN", Style = (Style)FindResource("Label"), Margin = new Thickness(0, 4, 0, 0) });
-        var row = new DockPanel();
-        var circle = Circle(item, 50, 28, 48); // user feedback: the first icon read too large
-        circle.Margin = new Thickness(0, 0, 16, 0);
-        row.Children.Add(circle);
-        row.Children.Add(text);
-        var card = new Border
-        {
-            Name = "Best", CornerRadius = new CornerRadius(18), Padding = new Thickness(14), Margin = new Thickness(0, 0, 0, 10),
-            Background = (Brush)FindResource("Shell.BestCard"), BorderBrush = (Brush)FindResource("Shell.Text"), Child = row,
-        };
-        return Interactive(card, item);
-    }
-
-    // Spotlight-style two-line row: icon, then name over a dim subtitle (the kind, or a file's containing folder).
-    private Border Row(LaunchItem item)
-    {
-        var circle = Circle(item, 38, 22, 40);
-        circle.Margin = new Thickness(0, 0, 14, 0);
-        System.Windows.Controls.DockPanel.SetDock(circle, System.Windows.Controls.Dock.Left);
-
-        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        text.Children.Add(new TextBlock { Text = item.Name, FontSize = 15, FontWeight = FontWeights.Medium, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = (Brush)FindResource("Shell.Text") });
-        text.Children.Add(new TextBlock { Text = RowSubtitle(item), FontSize = 11.5, Foreground = (Brush)FindResource("Shell.Dim"), TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 1, 0, 0) });
-
-        var dock = new DockPanel();
-        dock.Children.Add(circle);
-        dock.Children.Add(text);
-        return Interactive(new Border { CornerRadius = new CornerRadius(12), Padding = new Thickness(10, 8, 12, 8), Margin = new Thickness(0, 1, 0, 1), Child = dock }, item);
-    }
-
-    // The second line under a result: a file shows its folder, everything else shows its kind.
-    private static string RowSubtitle(LaunchItem item)
-    {
-        try
-        {
-            if (item.Kind == LaunchKind.File && System.IO.Path.IsPathRooted(item.Target))
-                return System.IO.Path.GetDirectoryName(item.Target) is { Length: > 0 } dir ? dir : KindLabel(item.Kind);
-        }
-        catch { /* fall through to the kind */ }
-        return KindLabel(item.Kind);
-    }
-
-    private Border Interactive(Border b, LaunchItem item)
+    private Border Interactive(Border b, LaunchItem item, Action? press = null)
     {
         b.Tag = item;
         b.Cursor = Cursors.Hand;
         if (b.Background is null) b.Background = Brushes.Transparent; // hit-testable
-        b.MouseEnter += (_, _) => _vm.HoverSelect(item);
-        b.MouseLeftButtonUp += (_, _) => _vm.Activate(item);
-        // Right-click an app or a file -> "Run as administrator" (user 2026-12-04: cmd / PowerShell as admin).
+        b.MouseEnter += (_, _) => RestOn(item);
+        b.MouseLeave += (_, _) => _rest.Stop();
+        b.MouseLeftButtonUp += (_, _) => { if (press is null) _vm.Activate(item); else press(); };
         if (item.Kind is LaunchKind.App or LaunchKind.File)
             b.MouseRightButtonUp += (s, _) => OpenItemMenu(item, (FrameworkElement)s);
         return b;
@@ -666,25 +573,12 @@ public partial class LauncherWindow : Window
         }
         void Separator() => stack.Children.Add(new Border { Height = 1, Background = (Brush)FindResource("Shell.Line"), Margin = new Thickness(10, 5, 10, 5) });
 
-        Row("Open", () => _vm.Activate(item));
-        if (item.Kind is LaunchKind.App or LaunchKind.File)
-            Row("Run as administrator", () => RunAsAdminRequested?.Invoke(item));
-        if (HasFileLocation(item))
-            Row("Open file location", () => RevealRequested?.Invoke(item));
-
-        if (item.Kind == LaunchKind.App)
+        var group = 0;
+        foreach (var a in ActionsFor(item))
         {
-            Separator();
-            if (_vm.IsPinned(item))
-                Row("Unpin from Start", () => UnpinRequested?.Invoke(item), dismiss: false);
-            else
-                Row("Pin to Start", () => PinRequested?.Invoke(item), dismiss: false);
-            if (_vm.IsPinnedToTaskbar(item))
-                Row("Unpin from taskbar", () => TaskbarUnpinRequested?.Invoke(item), dismiss: false);
-            else
-                Row("Pin to taskbar", () => TaskbarPinRequested?.Invoke(item), dismiss: false);
-            Separator();
-            Row("Uninstall", () => UninstallRequested?.Invoke(item), danger: true);
+            if (a.Group != group) Separator();
+            group = a.Group;
+            Row(a.Text, a.Do, a.Closes, a.Danger);
         }
 
         popup.IsOpen = true;
@@ -700,10 +594,12 @@ public partial class LauncherWindow : Window
 
     private static string KindLabel(LaunchKind k) => k switch
     {
-        LaunchKind.App => "APP",
-        LaunchKind.Setting => "SETTING",
-        LaunchKind.Folder => "FOLDER",
-        _ => "FILE",
+        LaunchKind.App => "App",
+        LaunchKind.Setting => "Setting",
+        LaunchKind.Folder => "Folder",
+        LaunchKind.Command => "Command",
+        LaunchKind.Address => "Web address",
+        _ => "File",
     };
 
     // ---- footer, scrim, all apps ----
@@ -740,11 +636,4 @@ public partial class LauncherWindow : Window
     {
         if (sender is FrameworkElement { Tag: LaunchItem item }) _vm.Activate(item);
     }
-
-    private void OnPowerClick(object sender, MouseButtonEventArgs e)
-        => PowerMenu.IsOpen = !PowerMenu.IsOpen;
-
-    private void OnSleep(object sender, MouseButtonEventArgs e) { PowerMenu.IsOpen = false; PowerRequested?.Invoke("sleep"); }
-    private void OnRestart(object sender, MouseButtonEventArgs e) { PowerMenu.IsOpen = false; PowerRequested?.Invoke("restart"); }
-    private void OnShutDown(object sender, MouseButtonEventArgs e) { PowerMenu.IsOpen = false; PowerRequested?.Invoke("shutdown"); }
 }

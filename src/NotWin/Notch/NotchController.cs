@@ -108,6 +108,17 @@ public sealed class NotchController : IDisposable, IDashboardHost
         Render();
     }
 
+    /// <summary>Volume, brightness or the sound's new device; in full screen too, and it restarts its time.</summary>
+    public void ShowLevel(LevelCard card)
+    {
+        _window.SetLevel(card);
+        _machine.LevelChanged(DateTimeOffset.Now);
+        Render();
+    }
+
+    /// <summary>The card is showing the sound's new device (its battery may still come).</summary>
+    public bool ShowsLevel => _last == NotchState.Level;
+
     /// <summary>NotWin's own card in the notch (timer, tools): same rules as a notification (3.6 s, hidden in full screen).</summary>
     public void NotifyLocal(string title, string text, string icon)
     {
@@ -170,12 +181,19 @@ public sealed class NotchController : IDisposable, IDashboardHost
         Render();
     }
 
-    private bool _uiCovered, _suppressed;
+    /// <summary>A window is dragged to the notch: the snap layouts are under it, so the dashboard stays shut.</summary>
+    public void SetSnapping(bool snapping)
+    {
+        _snapping = snapping;
+        ApplyCover();
+    }
+
+    private bool _uiCovered, _suppressed, _snapping;
 
     private void ApplyCover()
     {
         var wasOpen = _hover.IsOpen;
-        _hover.SetCovered(_uiCovered || _suppressed);
+        _hover.SetCovered(_uiCovered || _suppressed || _snapping);
         if (wasOpen && !_hover.IsOpen) ApplyOpen();
         PumpHover();
     }
@@ -236,6 +254,9 @@ public sealed class NotchController : IDisposable, IDashboardHost
         else _updateSettings(s => s with { NotchLayout = next });
         ShowDashboard();
     }
+
+    /// <summary>The saved layout was replaced from outside.</summary>
+    public void LayoutChanged() { if (IsOpen) ShowDashboard(); }
 
     public bool Editing => _editing;
 

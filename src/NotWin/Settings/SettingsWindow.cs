@@ -1,3 +1,4 @@
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -31,7 +32,7 @@ public sealed class SettingsWindow : Window
     private readonly WeatherService? _weather;
     private readonly TextBox _city;
     private readonly TextBlock _cityStatus;
-    private readonly Border _startToggle = new(), _keepToggle = new(), _previewToggle = new();
+    private readonly Border _startToggle = new(), _keepToggle = new(), _previewToggle = new(), _filesToggle = new();
     private DockEffects? _effects;
     private readonly GoogleCalendarService? _calendar;
     private readonly StackPanel _calendarHost = new();
@@ -41,7 +42,16 @@ public sealed class SettingsWindow : Window
     /// <summary>Plan 5 widget settings: widget size (S/M/L), entering widget edit mode, and (Plan 13) the theme.</summary>
     /// <param name="IsDark">True while Windows is in dark mode; with <paramref name="SetDark"/>, the Theme row.</param>
     /// <summary>Plan 7 switch: window previews in the dock.</summary>
-    public sealed record DockEffects(Action<bool> SetPreviews);
+    public sealed record DockEffects(Action<bool> SetPreviews, Action<bool>? SetFiles = null, PartOptions? Parts = null);
+
+    /// <summary>NotWin's own parts in place of Windows' (2026-12-23), each with its switch.</summary>
+    /// <param name="ChooseDefault">Opens Windows' page where the user makes a program the usual one; null when they are not installed.</param>
+    public sealed record PartOptions(IReadOnlyList<PartSwitch> Rows, Action<string>? ChooseDefault)
+    {
+        /// <summary>Opens Windows' page with the switch for its own bar of layouts, which comes in the same place.</summary>
+        public Action? WindowsSnapBar { get; init; }
+    }
+    public sealed record PartSwitch(string Label, Func<bool> Get, Action<bool> Set);
 
     /// <summary>Plan 9 sync: the folder (null = off), the status line, and choosing / clearing the folder.</summary>
     public sealed record SyncOptions(Func<string?> Folder, Func<string> Status, Action<string?> SetFolder);
@@ -49,7 +59,15 @@ public sealed class SettingsWindow : Window
     /// <summary>Plan 15: the custom wallpaper — whether one is set, choosing an image, and clearing back to default.</summary>
     public sealed record WallpaperOptions(Func<bool> HasCustom, Action<string> SetImage, Action Clear);
 
-    public sealed record WidgetOptions(Action<string> SetScale, Action EditWidgets, Func<bool>? IsDark = null, Func<bool, Task>? SetDark = null);
+    public sealed record WidgetOptions(Action<string> SetScale, Action EditWidgets, Func<bool>? IsDark = null, Func<bool, Task>? SetDark = null)
+    {
+        public Func<string?>? Accent { get; init; }
+        public Action<string>? SetAccent { get; init; }
+        public LayoutOptions? Layouts { get; init; }
+    }
+
+    /// <summary>Saved looks: use one, go back to what was before, keep the present one.</summary>
+    public sealed record LayoutOptions(LayoutShelf Shelf, Action<SharedLayout> Use, Action Back);
 
     /// <summary>
     /// Update checker (2026-12-04): the current version string, a manual "Check now" that returns a status line, and
@@ -70,6 +88,7 @@ public sealed class SettingsWindow : Window
         _weather = weather;
         _saveWeather = saveWeather;
         Title = "NotWin Settings";
+        Theme.Plate.SetKeys(this, true); // Tab reaches every button, Enter or Space presses it
         Width = 2 * ColW + CardGap + 2 * 20; // two columns plus the card gap and the border padding
         SizeToContent = SizeToContent.Height;
         WindowStyle = WindowStyle.None;
@@ -97,6 +116,7 @@ public sealed class SettingsWindow : Window
             BorderThickness = new Thickness(0), FontFamily = DashChrome.Font, FontSize = 13, Padding = new Thickness(10, 8, 10, 8),
             Text = settings().Weather?.Name ?? "",
         };
+        System.Windows.Automation.AutomationProperties.SetName(_city, "City for the weather");
         _city.KeyDown += (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; _ = SetCityAsync(); } };
         var set = Pill("Set");
         set.MouseLeftButtonUp += (_, _) => _ = SetCityAsync();
@@ -113,6 +133,8 @@ public sealed class SettingsWindow : Window
         if (calendar is not null)
         {
             _clientId.Text = calendar.SavedClientId ?? "";
+            System.Windows.Automation.AutomationProperties.SetName(_clientId, "Client ID");
+            System.Windows.Automation.AutomationProperties.SetName(_clientSecret, "Client secret");
             PaintCalendar();
             calendar.Changed += PaintCalendar;
             Closed += (_, _) => calendar.Changed -= PaintCalendar;
@@ -239,8 +261,30 @@ public sealed class SettingsWindow : Window
         shell.Children.Add(ToggleRow("Keep dock visible", _keepToggle, () => _settings().KeepDockVisible, _setKeep));
         if (_effects is { } fx)
             shell.Children.Add(ToggleRow("Window previews in the dock", _previewToggle, () => _settings().WindowPreviews, fx.SetPreviews));
-        if (shell.Children.Count > 0) ((DockPanel)shell.Children[^1]).Margin = new Thickness(0); // the card pads the bottom
+        if (_effects?.SetFiles is { } setFiles)
+            shell.Children.Add(ToggleRow("Win+E opens NotWin Files", _filesToggle, () => _settings().FilesExplorer, setFiles));
+        if (shell.Children.Count > 0) ((Border)shell.Children[^1]).Margin = new Thickness(0); // the card pads the bottom
         cards.Add(Card("SHELL", shell));
+
+        if (_effects?.Parts is { } parts)
+        {
+            var host = new StackPanel();
+            foreach (var p in parts.Rows) host.Children.Add(ToggleRow(p.Label, new Border(), p.Get, p.Set));
+            var pills = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };
+            void Link(string text, Action open)
+            {
+                var pill = Pill(text);
+                pill.Margin = new Thickness(0, 0, 8, 8);
+                pill.MouseLeftButtonUp += (_, _) => open();
+                pills.Children.Add(pill);
+            }
+            if (parts.ChooseDefault is { } choose)
+                foreach (var name in new[] { "Photos", "Notepad" }) Link($"{name} by default…", () => choose(name));
+            if (parts.WindowsSnapBar is { } bar) Link("Windows' own layouts bar…", bar);
+            if (pills.Children.Count > 0) host.Children.Add(pills);
+            else ((Border)host.Children[^1]).Margin = new Thickness(0);
+            cards.Add(Card("INSTEAD OF WINDOWS", host));
+        }
 
         var quitText = DashChrome.Body("Quit NotWin", 13, FontWeights.SemiBold, DashChrome.Red);
         quitText.HorizontalAlignment = HorizontalAlignment.Center;
@@ -355,12 +399,13 @@ public sealed class SettingsWindow : Window
             }
         }
         PaintSizes();
-        var edit = new DockPanel { Background = Brushes.Transparent, Cursor = Cursors.Hand };
+        var editLine = new DockPanel();
+        var edit = new Border { Background = Brushes.Transparent, Cursor = Cursors.Hand, Child = editLine };
         var editArrow = DashChrome.Label("›");
         editArrow.FontSize = 14;
         DockPanel.SetDock(editArrow, System.Windows.Controls.Dock.Right);
-        edit.Children.Add(editArrow);
-        edit.Children.Add(DashChrome.Body("Edit widgets", 13, FontWeights.Normal));
+        editLine.Children.Add(editArrow);
+        editLine.Children.Add(DashChrome.Body("Edit widgets", 13, FontWeights.Normal));
         edit.MouseLeftButtonUp += (_, _) => { Close(); w.EditWidgets(); };
         cards.Add(Card("WIDGETS", sizes, edit));
 
@@ -382,8 +427,122 @@ public sealed class SettingsWindow : Window
                 }
             }
             PaintThemes();
-            cards.Add(Card("THEME", themes));
+            if (w.SetAccent is { } setAccent)
+            {
+                themes.Margin = new Thickness(0, 0, 0, 14);
+                cards.Add(Card("THEME", themes, AccentRow(w.Accent?.Invoke(), setAccent)));
+            }
+            else cards.Add(Card("THEME", themes));
         }
+        if (w.Layouts is { } layouts) cards.Add(Card("LAYOUTS", LayoutRows(layouts, _settings, this)));
+    }
+
+    // The window is built again after a pick (the theme signal), so the ring moves by itself.
+    internal static FrameworkElement AccentRow(string? now, Action<string> set)
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(-3, 0, 0, 0) };
+        foreach (var a in AccentColours.All)
+        {
+            var on = a.Id == AccentColours.Of(now).Id;
+            var fill = new SolidColorBrush(Accent.Rgb(a.Fill));
+            fill.Freeze();
+            var ring = new Border
+            {
+                Width = 32, Height = 32, CornerRadius = new CornerRadius(16), Margin = new Thickness(0, 0, 5, 0), Cursor = Cursors.Hand, ToolTip = a.Name, Background = Brushes.Transparent,
+                BorderThickness = new Thickness(2), BorderBrush = on ? DashChrome.Text : Brushes.Transparent,
+                Child = new Border { Width = 22, Height = 22, CornerRadius = new CornerRadius(11), Background = fill },
+            };
+            System.Windows.Automation.AutomationProperties.SetName(ring, a.Name);
+            ring.MouseLeftButtonUp += (_, _) => set(a.Id);
+            row.Children.Add(ring);
+        }
+        return row;
+    }
+
+    internal static FrameworkElement LayoutRows(LayoutOptions o, Func<ShellSettings> settings, Window? owner)
+    {
+        var host = new StackPanel();
+        var status = DashChrome.Label("");
+        var name = new TextBox
+        {
+            Background = Brushes.Transparent, Foreground = DashChrome.Text, CaretBrush = DashChrome.Text, BorderThickness = new Thickness(0), MaxLength = SharedLayout.LongestName,
+            FontFamily = DashChrome.Font, FontSize = 13, Padding = new Thickness(10, 8, 10, 8), Text = "My layout",
+        };
+        System.Windows.Automation.AutomationProperties.SetName(name, "Name of the layout");
+        string? asked = null; // the one whose "Delete" was pressed once
+        void Try(Action act)
+        {
+            try { act(); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Info($"layouts: {e.GetType().Name}"); status.Text = "Windows didn't allow that"; }
+        }
+        Border Small(string text, Action act, bool strong = false)
+        {
+            var p = new Border
+            {
+                Background = strong ? DashChrome.Text : DashChrome.Chip, CornerRadius = new CornerRadius(12), Padding = new Thickness(12, 5, 12, 5), Margin = new Thickness(6, 0, 0, 0), Cursor = Cursors.Hand,
+                Child = new TextBlock { Text = text, FontFamily = DashChrome.Font, FontSize = 12, FontWeight = FontWeights.Medium, Foreground = text == "Delete?" ? DashChrome.RedText : strong ? DashChrome.Dark : DashChrome.Text },
+            };
+            System.Windows.Automation.AutomationProperties.SetName(p, text);
+            p.MouseLeftButtonUp += (_, _) => act();
+            return p;
+        }
+        void Paint()
+        {
+            host.Children.Clear();
+            var about = DashChrome.Body("Where your widgets and notch tiles are, their size and the accent colour. Your photos, apps, links and files are never in the file.", 12, FontWeights.Normal, DashChrome.Dim);
+            about.TextWrapping = TextWrapping.Wrap;
+            about.Margin = new Thickness(0, 0, 0, 10);
+            host.Children.Add(about);
+            foreach (var n in o.Shelf.Names())
+            {
+                var row = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
+                var pills = new StackPanel { Orientation = Orientation.Horizontal };
+                pills.Children.Add(Small("Use", () => { if (o.Shelf.Get(n) is { } l) o.Use(l); else status.Text = "That file can't be read"; }, true));
+                pills.Children.Add(Small("Share\u2026", () =>
+                {
+                    var d = new Microsoft.Win32.SaveFileDialog { FileName = n + LayoutShelf.Kind, DefaultExt = LayoutShelf.Kind, Filter = "NotWin layout|*" + LayoutShelf.Kind };
+                    if (o.Shelf.Get(n) is { } l && d.ShowDialog(owner) == true) Try(() => { File.WriteAllText(d.FileName, l.Text()); status.Text = "Saved. Send that file to anyone with NotWin."; });
+                }));
+                pills.Children.Add(Small(asked == n ? "Delete?" : "Delete", () =>
+                {
+                    if (asked != n) { asked = n; Paint(); return; }
+                    asked = null;
+                    Try(() => o.Shelf.Delete(n));
+                    Paint();
+                }));
+                DockPanel.SetDock(pills, System.Windows.Controls.Dock.Right);
+                row.Children.Add(pills);
+                var label = DashChrome.Body(n, 13, FontWeights.Normal);
+                (label.VerticalAlignment, label.TextTrimming) = (VerticalAlignment.Center, TextTrimming.CharacterEllipsis);
+                row.Children.Add(label);
+                host.Children.Add(row);
+            }
+            var keep = new DockPanel { Margin = new Thickness(0, 4, 0, 0) };
+            var save = Pill("Save this one");
+            System.Windows.Automation.AutomationProperties.SetName(save, "Save this one");
+            save.Margin = new Thickness(8, 0, 0, 0);
+            save.MouseLeftButtonUp += (_, _) => { Try(() => status.Text = $"Saved as {o.Shelf.Add(SharedLayout.From(settings(), name.Text))}"); Paint(); };
+            DockPanel.SetDock(save, System.Windows.Controls.Dock.Right);
+            keep.Children.Add(save);
+            if (name.Parent is Border old) old.Child = null;
+            keep.Children.Add(new Border { CornerRadius = new CornerRadius(12), Background = DashChrome.Chip, Child = name, ClipToBounds = true });
+            host.Children.Add(keep);
+            var more = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(-6, 10, 0, 0) };
+            more.Children.Add(Small("Open a file\u2026", () =>
+            {
+                var d = new Microsoft.Win32.OpenFileDialog { Filter = "NotWin layout|*" + LayoutShelf.Kind };
+                if (d.ShowDialog(owner) != true) return;
+                if (LayoutShelf.ReadFile(d.FileName) is not { } l) { status.Text = "That isn't a NotWin layout"; return; }
+                Try(() => status.Text = $"Added {o.Shelf.Add(l)}. Press Use to see it.");
+                Paint();
+            }));
+            if (settings().LayoutBefore is not null) more.Children.Add(Small("Go back to the one before", o.Back));
+            host.Children.Add(more);
+            status.Margin = new Thickness(2, 10, 0, 0);
+            host.Children.Add(status);
+        }
+        Paint();
+        return host;
     }
 
     // The Google Calendar section: signed in, the status and Refresh / Disconnect; otherwise the four setup steps, the
@@ -473,7 +632,7 @@ public sealed class SettingsWindow : Window
     }
 
     // A section is its own rounded card (Plan 14, user 2026-11-27: a Nothing restyle): a mono label over its controls.
-    private static Border Card(string title, params UIElement[] body)
+    internal static Border Card(string title, params UIElement[] body)
     {
         var inner = new StackPanel();
         inner.Children.Add(CardLabel(title));
@@ -498,7 +657,7 @@ public sealed class SettingsWindow : Window
     private static UIElement TitleRow()
     {
         var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        row.Children.Add(new Border { Width = 7, Height = 7, CornerRadius = new CornerRadius(4), Background = DashChrome.Red, Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center });
+        row.Children.Add(new Border { Width = 7, Height = 7, CornerRadius = new CornerRadius(4), Background = DashChrome.Accent, Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center });
         row.Children.Add(new TextBlock { Text = "SETTINGS", FontFamily = DashChrome.Mono, FontSize = 15, FontWeight = FontWeights.SemiBold, Foreground = DashChrome.Text, VerticalAlignment = VerticalAlignment.Center });
         return row;
     }
@@ -507,6 +666,7 @@ public sealed class SettingsWindow : Window
     {
         var chip = new Border
         {
+            ToolTip = "Close",
             Width = 30, Height = 30, CornerRadius = new CornerRadius(15), Background = DashChrome.Chip, Cursor = Cursors.Hand,
             VerticalAlignment = VerticalAlignment.Center,
             Child = new TextBlock { Text = "✕", FontSize = 12, Foreground = DashChrome.Text, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
@@ -528,6 +688,7 @@ public sealed class SettingsWindow : Window
             Child = new TextBlock { Text = label, FontFamily = DashChrome.Font, FontSize = 12, FontWeight = FontWeights.Medium, Foreground = on ? DashChrome.Dark : DashChrome.Text },
         };
         pill.MouseLeftButtonUp += (_, _) => pick();
+        System.Windows.Automation.AutomationProperties.SetItemStatus(pill, on ? "Chosen" : "");
         return pill;
     }
 
@@ -537,17 +698,28 @@ public sealed class SettingsWindow : Window
         Child = new TextBlock { Text = text, FontFamily = DashChrome.Font, FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = DashChrome.Dark },
     };
 
-    private static DockPanel ToggleRow(string label, Border host, Func<bool> get, Action<bool> set)
+    private static Border ToggleRow(string label, Border host, Func<bool> get, Action<bool> set)
     {
-        var row = new DockPanel { Margin = new Thickness(0, 0, 0, 12), Background = Brushes.Transparent, Cursor = Cursors.Hand };
-        void Paint() => host.Child = DashChrome.Toggle(get());
+        var line = new DockPanel();
+        var row = new Border { Margin = new Thickness(0, 0, 0, 12), Background = Brushes.Transparent, Cursor = Cursors.Hand, Child = line };
+        void Paint(bool moved = false)
+        {
+            host.Child = DashChrome.Toggle(get(), moved);
+            System.Windows.Automation.AutomationProperties.SetName(row, $"{label} {(get() ? "on" : "off")}");
+        }
         Paint();
         DockPanel.SetDock(host, System.Windows.Controls.Dock.Right);
-        row.Children.Add(host);
+        line.Children.Add(host);
         var text = DashChrome.Body(label, 13, FontWeights.Normal);
         text.VerticalAlignment = VerticalAlignment.Center;
-        row.Children.Add(text);
-        row.MouseLeftButtonUp += (_, _) => { set(!get()); Paint(); };
+        line.Children.Add(text);
+        row.MouseLeftButtonUp += (_, _) =>
+        {
+            var was = get();
+            set(!was);
+            if (get() != was) Clicks.Play(!was);
+            Paint(get() != was);
+        };
         return row;
     }
 }

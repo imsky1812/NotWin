@@ -49,6 +49,29 @@ public sealed class FileSearchService
         }, CancellationToken.None);
     }
 
+    /// <summary>The files and folders opened last, newest first; each must still be there. Never throws.</summary>
+    public Task<IReadOnlyList<LaunchItem>> RecentAsync(int most) => Task.Run(() =>
+    {
+        var list = new List<LaunchItem>();
+        try
+        {
+            if (string.IsNullOrEmpty(_recentDir) || !Directory.Exists(_recentDir)) return (IReadOnlyList<LaunchItem>)list;
+            foreach (var lnk in new DirectoryInfo(_recentDir).EnumerateFiles("*.lnk").OrderByDescending(f => f.LastWriteTimeUtc).Take(60))
+            {
+                var target = ShellLinkNative.Read(lnk.FullName)?.Target;
+                // A server that is off can take many seconds to answer, for its icon too: network files are left out.
+                if (string.IsNullOrEmpty(target) || target.StartsWith(@"\\", StringComparison.Ordinal) || list.Exists(i => string.Equals(i.Id, target, StringComparison.OrdinalIgnoreCase))) continue;
+                var name = Path.GetFileName(target.TrimEnd('\\'));
+                if (name.Length == 0) continue; // a whole drive
+                if (File.Exists(target)) list.Add(new(target, name, LaunchKind.File, target, []));
+                else if (Directory.Exists(target)) list.Add(new(target, name, LaunchKind.Folder, target, []));
+                if (list.Count >= most) break;
+            }
+        }
+        catch (Exception e) { Log.Error("recent files failed", e); }
+        return list;
+    });
+
     private IReadOnlyList<LaunchItem> Recent(string q, CancellationToken ct)
     {
         if (string.IsNullOrEmpty(_recentDir) || !Directory.Exists(_recentDir)) return [];

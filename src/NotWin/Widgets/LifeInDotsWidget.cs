@@ -64,7 +64,7 @@ public sealed class LifeInDotsWidget : IDesktopWidget
             var dot = wide ? 6.2 : 5.4;
             f.Field(Enumerable.Range(today + 1, days - today - 1).Select(At), dot, WidgetTheme.Unlit);
             f.Field(Enumerable.Range(0, today).Select(At), dot, WidgetTheme.Text);
-            f.Field([At(today)], dot * 1.7, TileChrome.Red);
+            f.Field([At(today)], dot * 1.7, TileChrome.Accent);
             if (wide)
             {
                 f.Dots(Percent(year), 24, 24, 8, 2.6);

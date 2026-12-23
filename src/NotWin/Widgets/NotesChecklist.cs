@@ -129,6 +129,9 @@ public sealed class NotesChecklist
             AcceptsReturn = false, AcceptsTab = false, AllowDrop = false, TextWrapping = TextWrapping.Wrap,
         };
         row.Children.Add(box);
+        System.Windows.Automation.AutomationProperties.SetName(box, "Note");
+        Theme.Plate.SetPressable(del, true);
+        System.Windows.Automation.AutomationProperties.SetName(del, "Remove this note");
 
         var line = new Line
         {
@@ -148,6 +151,7 @@ public sealed class NotesChecklist
 
     private void Mark(Row r, bool done)
     {
+        System.Windows.Automation.AutomationProperties.SetName(r.Dot, done ? "Done" : "Not done");
         r.Dot.BorderThickness = new Thickness(done ? 0 : 1.5);
         r.Dot.Background = done ? new SolidColorBrush(((SolidColorBrush)_t.Dim).Color) { Opacity = 0.35 } : Brushes.Transparent; // see-through still takes clicks
         r.Dot.Child = !done ? null : new Polyline
@@ -177,6 +181,7 @@ public sealed class NotesChecklist
             Padding = new Thickness(0), VerticalContentAlignment = VerticalAlignment.Center,
             AcceptsReturn = false, AcceptsTab = false, AllowDrop = false,
         };
+        System.Windows.Automation.AutomationProperties.SetName(_addBox, "Add a note");
         var placeholder = new TextBlock
         {
             Text = "Add a note", FontFamily = _t.Font, FontSize = 13, Foreground = _t.Dim, IsHitTestVisible = false,

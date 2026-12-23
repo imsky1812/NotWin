@@ -92,7 +92,7 @@ public sealed class AppIconCache
         while (_negative.Count > MaxNegative && _negativeOrder.TryDequeue(out var oldest)) _negative.Remove(oldest);
     }
 
-    private static ImageSource? Load(string exePathOrAumid, int sizePx)
+    internal static ImageSource? Load(string exePathOrAumid, int sizePx)
     {
         // A Store app's exe resolves to its app id even when its version folder is gone (the app updated itself).
         var parsing = ParsingName(exePathOrAumid, StoreApps.ReadText, StoreApps.CurrentRoot);

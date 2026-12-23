@@ -54,7 +54,7 @@ public static class SyncRule
         var merged = theirs with
         {
             StartWithWindows = mine.StartWithWindows, SyncFolder = mine.SyncFolder, PinsImported = mine.PinsImported,
-            PinnedApps = pins, Widgets = mine.Widgets,
+            PinnedApps = pins, Widgets = mine.Widgets, LayoutBefore = mine.LayoutBefore,
         };
         if (theirs.WidgetList is not { } layout) return merged;
         var myPhotos = (mine.WidgetList?.Widgets ?? []).Where(p => p.Config?.Photos is not null)
@@ -69,7 +69,7 @@ public static class SyncRule
     /// <summary>The settings as every PC shares them: this PC's own fields and the photo lists blanked (for comparing).</summary>
     public static ShellSettings Shared(ShellSettings s) => s with
     {
-        StartWithWindows = true, SyncFolder = null, PinsImported = false,
+        StartWithWindows = true, SyncFolder = null, PinsImported = false, LayoutBefore = null,
         WidgetList = s.WidgetList is { } l
             ? new Widgets.DesktopLayout([.. l.Widgets.Select(p => p.Config is null ? p : p with { Config = p.Config with { Photos = null } })])
             : null,

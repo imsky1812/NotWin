@@ -23,6 +23,36 @@ public sealed class WinKeyListener : IDisposable
     /// <summary>Raised on the UI thread for Win+A / Win+N (Windows' own panels do not open).</summary>
     public event Action? PanelRequested;
 
+    /// <summary>Raised on the UI thread for Win+E while <see cref="FilesKey"/>.</summary>
+    public event Action? FilesRequested;
+
+    /// <summary>Win+E opens NotWin Files; false: Windows opens its own.</summary>
+    public bool FilesKey { get => _detector.FilesKey; set => _detector.FilesKey = value; }
+
+    /// <summary>Raised on the UI thread for Win+V and Win+Shift+S (or Print Screen) while they are NotWin's.</summary>
+    public event Action? ClipboardRequested, ShotRequested;
+
+    public bool ClipboardKey { set => _detector.ClipboardKey = value; }
+
+    /// <param name="print">Print Screen alone too, as Windows does unless the user turned that off.</param>
+    public void UseShotKey(bool on, bool print) => (_detector.ShotKey, _keys.Print) = (on, on && print);
+
+    private readonly ShellKeys _keys = new(KeyboardHookNative.IsPhysicallyDown);
+    public bool VolumeKeys { set => _keys.Volume = value; }
+    public bool TasksKey { set => _keys.Tasks = value; }
+
+    /// <summary>Raised on the UI thread for a volume key, and for Ctrl+Shift+Esc.</summary>
+    public event Action<VolumeKey>? VolumePressed;
+    public event Action? TasksRequested;
+
+    /// <summary>Win+1 to 9 (with Shift: true), on the UI thread, while <see cref="NumberKeys"/>.</summary>
+    public event Action<int, bool>? AppNumberPressed;
+    public bool NumberKeys { set => _detector.NumberKeys = value; }
+
+    /// <summary>Alt+Tab. Its verdicts are raised on the UI thread.</summary>
+    public SwitcherKeys Switcher { get; } = new(KeyboardHookNative.IsPhysicallyDown);
+    public event Action<SwitchVerdict>? SwitchPressed;
+
     /// <summary>The snake's key gate (Plan 5): while armed, arrows / WASD / Space go to the snake and nowhere else.</summary>
     public SnakeKeyGate? SnakeGate { get; set; }
 
@@ -50,6 +80,18 @@ public sealed class WinKeyListener : IDisposable
     {
         if (vk == 0x1B && down && EscapeWanted && !injectedByUs)
             _ui.BeginInvoke(DispatcherPriority.Input, () => Safe(() => EscapePressed?.Invoke()));
+        if (!injectedByUs)
+        {
+            var s = Switcher.OnKey(vk, down, false);
+            if (s.Mask) KeyboardHookNative.InjectMaskKey();
+            if (s.Do != SwitchDo.Nothing) _ui.BeginInvoke(DispatcherPriority.Input, () => Safe(() => SwitchPressed?.Invoke(s)));
+            if (s.Swallow) return true;
+            var k = _keys.OnKey(vk, down);
+            if (k.Volume != VolumeKey.None) _ui.BeginInvoke(DispatcherPriority.Input, () => Safe(() => VolumePressed?.Invoke(k.Volume)));
+            if (k.Tasks) _ui.BeginInvoke(DispatcherPriority.Input, () => Safe(() => TasksRequested?.Invoke()));
+            if (k.Shot) _ui.BeginInvoke(DispatcherPriority.Input, () => Safe(() => ShotRequested?.Invoke()));
+            if (k.Swallow) return true;
+        }
         if (SnakeGate is { } gate && !injectedByUs)
         {
             var wasArmed = gate.Armed;
@@ -63,7 +105,7 @@ public sealed class WinKeyListener : IDisposable
             }
         }
         var v = _detector.OnKey(vk, down, injectedByUs);
-        if ((v.OpenLauncher || v.OpenPanel) && SnakeGate is { Armed: true } armed)
+        if ((v.OpenLauncher || v.OpenPanel || v.OpenFiles || v.OpenClipboard || v.OpenShot || v.AppNumber > 0) && SnakeGate is { Armed: true } armed)
         {
             armed.Disarm(); // the launcher / panel takes the keys
             _ui.BeginInvoke(DispatcherPriority.Input, () => Safe(() => SnakeReleased?.Invoke()));
@@ -71,6 +113,10 @@ public sealed class WinKeyListener : IDisposable
         if (v.InjectMaskFirst) KeyboardHookNative.InjectMaskKey();
         if (v.OpenLauncher) _ui.BeginInvoke(DispatcherPriority.Input, Raise);
         if (v.OpenPanel) _ui.BeginInvoke(DispatcherPriority.Input, RaisePanel);
+        if (v.OpenFiles) _ui.BeginInvoke(DispatcherPriority.Input, () => Safe(() => FilesRequested?.Invoke()));
+        if (v.OpenClipboard) _ui.BeginInvoke(DispatcherPriority.Input, () => Safe(() => ClipboardRequested?.Invoke()));
+        if (v.OpenShot) _ui.BeginInvoke(DispatcherPriority.Input, () => Safe(() => ShotRequested?.Invoke()));
+        if (v.AppNumber > 0) _ui.BeginInvoke(DispatcherPriority.Input, () => Safe(() => AppNumberPressed?.Invoke(v.AppNumber, v.NewWindow)));
         return v.Swallow;
     }
 
@@ -81,7 +127,7 @@ public sealed class WinKeyListener : IDisposable
     private static void Safe(Action a)
     {
         try { a(); }
-        catch (Exception e) { Log.Error("snake key failed", e); }
+        catch (Exception e) { Log.Error("key action failed", e); }
     }
 
     private void RaisePanel()

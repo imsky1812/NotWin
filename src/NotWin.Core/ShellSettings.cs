@@ -35,6 +35,46 @@ public sealed record ShellSettings
     /// <summary>Plan 7: live window previews when hovering a running app in the dock.</summary>
     public bool WindowPreviews { get; init; } = true;
 
+    /// <summary>Win+E and folders opened from NotWin go to NotWin Files; off: Windows' own Explorer.</summary>
+    public bool FilesExplorer { get; init; } = true;
+
+    /// <summary>The round switches in the quick settings (<see cref="Panel.QuickSwitches"/>); null: the usual five.</summary>
+    public IReadOnlyList<string>? QuickSwitches { get; init; }
+
+    /// <summary>NotWin's own parts in place of Windows' (2026-12-23); off: Windows' own answers the keys as before.</summary>
+    public bool LevelCard { get; init; } = true;
+    public bool WindowSwitcher { get; init; } = true;
+
+    /// <summary>A window dragged to the notch gets the layouts to choose from.</summary>
+    public bool SnapFromNotch { get; init; } = true;
+    public bool ClipboardPanel { get; init; } = true;
+    public bool ShotTool { get; init; } = true;
+    public bool TasksKey { get; init; } = true;
+
+    /// <summary>Win+1 to 9 open the dock's apps in its order; off: Windows' own pins.</summary>
+    public bool DockNumbers { get; init; } = true;
+
+    /// <summary>A red number on an app's icon: its notifications since it was last in front.</summary>
+    public bool DockUnread { get; init; } = true;
+
+    /// <summary>The dock's arrow opens NotWin's list of tray icons; off: Windows' own.</summary>
+    public bool OwnTray { get; init; } = true;
+
+    /// <summary>A quiet click when a switch is moved or the timer is started or stopped.</summary>
+    public bool Clicks { get; init; }
+
+    /// <summary>Start lists the files opened last.</summary>
+    public bool StartRecent { get; init; } = true;
+
+    /// <summary>NotWin Files opens photos, videos and .txt with NotWin's own programs; off: with the one chosen in Windows.</summary>
+    public bool OwnPrograms { get; init; } = true;
+
+    /// <summary>A pen drive or phone that is connected opens in NotWin Files in the place of Explorer (2026-12-23).</summary>
+    public bool OwnDevices { get; init; } = true;
+
+    /// <summary>The launcher finds and opens NotWin's programs in the place of Windows' (Task Manager, File Explorer ...).</summary>
+    public bool OwnInSearch { get; init; } = true;
+
     /// <summary>The "notifs" toggle: when on, the notch hides notification bodies and shows only which app notified.</summary>
     public bool NotificationPrivacy { get; init; }
 
@@ -43,6 +83,12 @@ public sealed record ShellSettings
     /// the top edge; transient notifications still pop. Off (default) keeps the notch always on, its original behaviour.
     /// </summary>
     public bool NotchAutoHide { get; init; }
+
+    /// <summary>The accent colour (<see cref="AccentColours"/>); null: red.</summary>
+    public string? Accent { get; init; }
+
+    /// <summary>What the last used layout replaced (Settings, "Go back"). Per PC.</summary>
+    public LayoutBefore? LayoutBefore { get; init; }
 
     /// <summary>The snake widget's best score.</summary>
     public int SnakeBest { get; init; }

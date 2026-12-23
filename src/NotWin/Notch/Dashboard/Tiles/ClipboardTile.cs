@@ -60,7 +60,7 @@ public sealed class ClipboardTile : ITileView
                 f.Dots(count, 14, 15, 3.4, 1.1, items.Count == 0 ? DashChrome.Dim : null);
                 f.Label("Clips", 14, 69, size: 10);
                 f.Icon("clip", 57, 57, 15, DashChrome.Dim);
-                f.Hit(0, 0, 84, 84, Expand);
+                f.Hit(0, 0, 84, 84, Expand).ToolTip = "Show all";
                 break;
             case TileSize.Wide:
                 f.Label(items.Count == 0 ? "Clipboard" : "Last copied", 14, 25, size: 10);
@@ -83,7 +83,7 @@ public sealed class ClipboardTile : ITileView
 
     private void Hero(Face f, ClipItem item)
     {
-        if (!item.IsImage && ClipFace.Color(item.Text) is null)
+        if (!item.IsImage && item.Files is null && ClipFace.Color(item.Text) is null)
         {
             f.Lines(ClipFace.OneLine(item.Text), 14, 48, 152, 2, 14, 18);
             return;
@@ -92,7 +92,8 @@ public sealed class ClipboardTile : ITileView
         f.Text(Says(item), 56, 58, 13, null, max: 108, font: DashChrome.Mono);
     }
 
-    private static string Says(ClipItem item) => item.IsImage ? $"{item.Width} × {item.Height}" : ClipFace.OneLine(item.Text);
+    private static string Says(ClipItem item) => item.IsImage ? $"{item.Width} × {item.Height}"
+        : item.Files is { } files ? System.IO.Path.GetFileName(files[0].TrimEnd('\\')) + (files.Count > 1 ? $" + {files.Count - 1}" : "") : ClipFace.OneLine(item.Text);
 
     // What it is: the picture itself (user request 2026-11-19), the colour itself, or "Aa".
     private void Mark(Face f, ClipItem item, double x, double y, double size)
@@ -103,11 +104,16 @@ public sealed class ClipboardTile : ITileView
             var thumb = _clips.Thumbnail(item.ImageId!);
             f.Box(x, y, size, size, r, thumb is null ? DashChrome.Disc : new ImageBrush(thumb) { Stretch = Stretch.UniformToFill });
         }
-        else if (ClipFace.Color(item.Text) is { } c)
+        else if (item.Files is null && ClipFace.Color(item.Text) is { } c)
         {
             var box = f.Box(x, y, size, size, r, DashChrome.Frozen(c.R, c.G, c.B));
             box.BorderBrush = DashChrome.Edge; // a colour like the tile's own still shows
             box.BorderThickness = new Thickness(1);
+        }
+        else if (item.Files is not null)
+        {
+            f.Box(x, y, size, size, r, DashChrome.Disc);
+            f.Icon("files", x + size / 4, y + size / 4, size / 2);
         }
         else
         {
@@ -121,8 +127,8 @@ public sealed class ClipboardTile : ITileView
     {
         var f = Face.Strip(width, RowHeight).Clickable();
         var hover = f.Box(-5, 4, width + 10, 36, 10, Brushes.Transparent);
-        f.MouseEnter += (_, _) => hover.Background = DashChrome.DiscHover;
-        f.MouseLeave += (_, _) => hover.Background = Brushes.Transparent;
+        f.MouseEnter += (_, _) => Theme.Shade.Change(hover, Border.BackgroundProperty, true, () => hover.Background = DashChrome.DiscHover);
+        f.MouseLeave += (_, _) => Theme.Shade.Change(hover, Border.BackgroundProperty, false, () => hover.Background = Brushes.Transparent);
         f.MouseLeftButtonUp += (_, e) => { e.Handled = true; _clips.Copy(item); };
         f.Rule(0, 0.75, width, 5, 1.5);
         Mark(f, item, 0, 9, 26);
@@ -131,7 +137,7 @@ public sealed class ClipboardTile : ITileView
         if (remove is not null)
         {
             f.Text("✕", width - 8, 26, 10, null, DashChrome.Dim, At.End);
-            f.Hit(width - 28, 4, 28, 36, remove);
+            f.Hit(width - 28, 4, 28, 36, remove).ToolTip = "Remove";
         }
         return f;
     }
@@ -139,9 +145,10 @@ public sealed class ClipboardTile : ITileView
     private void Expand()
     {
         var root = new DockPanel();
-        var back = new StackPanel { Orientation = Orientation.Horizontal, Background = Brushes.Transparent, Cursor = Cursors.Hand };
+        var back = new Theme.PlateRow { Orientation = Orientation.Horizontal, Background = Brushes.Transparent, Cursor = Cursors.Hand };
         back.Children.Add(DashChrome.Body("‹  Clipboard", 15, FontWeights.Medium));
         back.MouseLeftButtonUp += (_, e) => { e.Handled = true; _list = null; _host().CloseOverlay(); };
+        System.Windows.Automation.AutomationProperties.SetName(back, "Back");
         var clear = DashChrome.Label("Clear");
         clear.Cursor = Cursors.Hand;
         clear.Background = Brushes.Transparent;

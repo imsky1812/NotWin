@@ -7,6 +7,7 @@ using NotWin.Widgets;
 namespace NotWin.Tests;
 
 // Security review (2026-11-21): one test per finding that lives in the app (not the install scripts).
+[Collection("ShellLink")]
 public sealed class SecurityFixTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "ns-sec-" + Guid.NewGuid().ToString("N"));

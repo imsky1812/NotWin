@@ -95,6 +95,7 @@ public sealed class TimerTile : ITileView
                 Margin = new Thickness(0, -2, 0, 0),
             },
         };
+        System.Windows.Automation.AutomationProperties.SetName(chip, glyph == "+" ? "More time" : "Less time");
         chip.MouseEnter += (_, _) => chip.Background = DashChrome.DiscHover;
         chip.MouseLeave += (_, _) => chip.Background = DashChrome.Disc;
         chip.MouseLeftButtonUp += (_, e) => { e.Handled = true; act(); };
@@ -118,7 +119,7 @@ public sealed class TimerTile : ITileView
         if (_card is null) return;
         var text = Digits();
         if (_dots!.Text.Length != text.Length) _card.Child = Draw(); // longer or shorter digits are fitted again
-        var flash = _timer.FlashOn ? DashChrome.Red : null;
+        var flash = _timer.FlashOn ? DashChrome.Accent : null;
         _track!.Show((int)Math.Ceiling(_timer.Fraction * _track.Count - 1e-6), flash);
         _dots.Text = text;
         _dots.Fill = flash ?? DashChrome.Text;

@@ -56,6 +56,7 @@
     <SolidColorBrush x:Key="Shell.OnBg" Color="#FFD71921" po:Freeze="True" />
     <SolidColorBrush x:Key="Shell.OnText" Color="#FFF2F2F2" po:Freeze="True" />
     <SolidColorBrush x:Key="Shell.OnDim" Color="#C2FFFFFF" po:Freeze="True" />
+    <SolidColorBrush x:Key="Shell.Accent" Color="#FFD71921" po:Freeze="True" />
     <SolidColorBrush x:Key="Shell.Fill" Color="#FFD71921" po:Freeze="True" />
     <SolidColorBrush x:Key="Shell.Ink" Color="#FF000000" po:Freeze="True" />
     <SolidColorBrush x:Key="Shell.Field" Color="#0FFFFFFF" po:Freeze="True" />
@@ -107,6 +108,27 @@
                             <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="T" Property="Background" Value="{DynamicResource Shell.ScrollThumbHover}" /></Trigger>
                             <Trigger Property="IsDragging" Value="True"><Setter TargetName="T" Property="Background" Value="{DynamicResource Shell.Dim}" /></Trigger>
                         </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <!-- The dock's tooltips: a small dark pill like the dock itself. -->
+        <Style x:Key="Dock.ToolTip" TargetType="ToolTip">
+            <Setter Property="OverridesDefaultStyle" Value="True" />
+            <Setter Property="Foreground" Value="{DynamicResource Dock.Text}" />
+            <Setter Property="FontFamily" Value="{StaticResource Font.Grotesk}" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="MaxWidth" Value="320" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToolTip">
+                        <Border CornerRadius="10" Padding="10,6" Background="{DynamicResource Dock.Bg}" BorderBrush="{DynamicResource Dock.Line}" BorderThickness="1">
+                            <ContentPresenter>
+                                <ContentPresenter.Resources>
+                                    <Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap" /></Style>
+                                </ContentPresenter.Resources>
+                            </ContentPresenter>
+                        </Border>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>

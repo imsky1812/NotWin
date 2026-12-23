@@ -74,6 +74,7 @@ public sealed class ToggleWidget : IDesktopWidget
         _size = size;
         var on = _state == ToggleState.On;
         var hit = Face.Round(size, Surface).Clickable();
+        System.Windows.Automation.AutomationProperties.SetName(hit, $"{ChoicePicker.ToggleName(_id)} {StateWord.ToLowerInvariant()}");
         var ink = on ? Brushes.White : _state == ToggleState.Unavailable ? WidgetTheme.Dim : WidgetTheme.Text;
         if (size.W == 1)
         {
@@ -83,11 +84,11 @@ public sealed class ToggleWidget : IDesktopWidget
         else
         {
             var (knob, text) = on ? (216.0, 38.0) : (68.0, 144.0);
-            hit.Circle(knob, 68, 57, on ? TileChrome.Red : WidgetTheme.Hover);
+            hit.Circle(knob, 68, 57, on ? TileChrome.Accent : WidgetTheme.Hover);
             Icon(hit, knob - 19, 49, 38, ink);
             var name = ChoicePicker.ToggleName(_id);
             hit.Text(name, text, 66, name.Length > 11 ? 16 : 19, FontWeights.Medium, on ? null : ink, max: 116);
-            hit.Label(StateWord, text, 87, on ? WidgetTheme.RedText : null, size: 12);
+            hit.Label(StateWord, text, 87, on ? WidgetTheme.AccentText : null, size: 12);
         }
         // A flip needs a press AND a release on the tile: a stray release (a popup dismissed by pressing outside it, a
         // press elsewhere released over the tile) must never change a setting.

@@ -128,7 +128,7 @@ Remove-LegacyNothingShell (Join-Path $stage 'NotWin.Watchdog.exe')
 # 3. Stop the running copy so files can be replaced (only now, after everything that can throw above).
 $watchdogWasRunning = [bool](Get-Process -Name 'NotWin.Watchdog' -ErrorAction SilentlyContinue)
 # Only the shell is killed: the watchdog sees it die and restores the taskbar by itself.
-Get-Process -Name 'NotWin' -ErrorAction SilentlyContinue | Stop-Process -Force
+Get-Process -Name 'NotWin', 'NotWin.Files', 'NotWin.Calculator', 'NotWin.Notepad', 'NotWin.Tasks', 'NotWin.Photos' -ErrorAction SilentlyContinue | Stop-Process -Force
 $deadline = (Get-Date).AddSeconds(10)
 while ((Get-Process -Name 'NotWin.Watchdog' -ErrorAction SilentlyContinue) -and (Get-Date) -lt $deadline) {
     Start-Sleep -Milliseconds 250

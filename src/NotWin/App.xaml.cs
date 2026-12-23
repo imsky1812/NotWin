@@ -30,6 +30,7 @@ public partial class App : Application
     private Clips.ClipboardService? _clips;
     private readonly Power.KeepAwakeService _awake = new();
     private Widgets.ScreenTimeTracker? _screenTime;
+    private Tasks.AppUseTracker? _appUse;
 
     // Light / dark switches NotWin's wallpaper too, with a cross-fade (Plan 13 follow-up; the Dark mode tile and
     // Settings › Theme): the user's custom wallpaper per theme when one is set (Plan 15), otherwise the soft Lucent pair.
@@ -205,6 +206,7 @@ public partial class App : Application
         }
         // A shell restarted after a cancelled shutdown waits for the old one to finish exiting first.
         if (NotWin.Core.Shell.RestartArgs.WaitFor(e.Args) is int previous) WaitForExit(previous);
+        Theme.WheelGlide.Install();
         // 1. Single instance: a second copy exits silently, before any UI.
         if (!SingleInstance.TryAcquire())
         {
@@ -316,6 +318,9 @@ public partial class App : Application
         _launcher.PinToTaskbar = (appId, name, target) => _controller?.PinApp(appId, name, target);
         _launcher.UnpinFromTaskbar = appId => _controller?.UnpinApp(appId);
         _launcher.IsPinnedToTaskbar = appId => _controller?.IsAppPinned(appId) ?? false;
+        _launcher.ShowRecent = () => _controller?.Settings.StartRecent ?? true;
+        _launcher.Weather = () => _weather?.Current is { } r && !Core.Forecast.WeatherRules.IsStale(r, DateTimeOffset.Now)
+            ? new(Core.Forecast.WeatherRules.Glyph(r.Kind, r.IsDay).ToString(), r.Temp + "°", Widgets.WeatherWidget.Condition(r.Kind)) : null;
         // Notch (spec §6.4): resting time/battery, "Opening ‹name›…" after a launch; hidden in full screen.
         try
         {
@@ -350,7 +355,7 @@ public partial class App : Application
             try { _clips = new Clips.ClipboardService(DataDir); }
             catch (Exception e) { Log.Error("clipboard history failed to start", e); }
             var timer = _timer;
-            var tools = new Tools.ToolRunner(_notch, () => _notch?.RequestSettings());
+            var tools = _tools = new Tools.ToolRunner(_notch, () => _notch?.RequestSettings(), DataDir);
             _notch.TileFactory = kind => kind switch
             {
                 Core.Notch.TileKind.Timer => new Notch.Dashboard.Tiles.TimerTile(timer),
@@ -485,16 +490,28 @@ public partial class App : Application
         {
             _screenTime = new Widgets.ScreenTimeTracker(DataDir, () => DateTime.Now, Native.SystemNative.IdleTime);
             _screenTime.Start();
+            _appUse = new Tasks.AppUseTracker(DataDir);
         }
         catch (Exception e) { Log.Error("screen time failed to start", e); }
         // Widget cards follow Windows' light / dark app theme (Plan 13 follow-up).
         try
         {
             // The dock follows too (user 2026-11-26: "everything should softly blend").
-            Widgets.WidgetTheme.Changed += () => Theme.ShellTheme.Apply(Resources, Widgets.WidgetTheme.Light);
+            Widgets.WidgetTheme.Changed += () => // first: the old look is kept while everything changes beneath it
+            {
+                if (_widgets is not null && _fullscreen?.IsFullscreen != true) Theme.CrossFade.Begin();
+                Theme.ShellTheme.Apply(Resources, Widgets.WidgetTheme.Light);
+            };
+            Theme.Accent.Use(_controller?.Settings.Accent);
             Widgets.WidgetTheme.FollowWindows();
             Theme.ShellTheme.Apply(Resources, Widgets.WidgetTheme.Light);
-            Widgets.WidgetTheme.Changed += ApplyCustomWallpaperForTheme; // the wallpaper follows the theme (Plan 15)
+            var lightWas = Widgets.WidgetTheme.Light;
+            Widgets.WidgetTheme.Changed += () => // the wallpaper follows the theme (Plan 15), but not the accent
+            {
+                if (lightWas == Widgets.WidgetTheme.Light) return;
+                lightWas = Widgets.WidgetTheme.Light;
+                ApplyCustomWallpaperForTheme();
+            };
             EnsureCustomWallpaper(); // regenerate the custom wallpaper files if they went missing
             FollowWindowsWallpaper(); // blur and dot whatever picture the user applies in Windows
         }
@@ -512,8 +529,18 @@ public partial class App : Application
             var panel = new Panel.QuickPanelController(_reveal);
             var tiles = new Panel.TilesSection(panel.Window.TilesHost);
             panel.Opening += tiles.Refresh;
-            var sliders = new Panel.SlidersSection(panel.Window.SlidersHost, _tray!, new Panel.BrightnessService());
+            var settings = _controller;
+            var quick = new Panel.QuickToggles(panel.Window.TogglesHost, id => Widgets.ToggleBackends.For(id, _awake, id == "dark" ? BuildDarkWallpaper() : null,
+                (() => settings?.Settings.NotificationPrivacy == true, on => settings?.UpdateSettings(s => s with { NotificationPrivacy = on }))),
+                () => settings?.Settings.QuickSwitches, ids => settings?.UpdateSettings(s => s with { QuickSwitches = ids }));
+            panel.Opening += quick.Refresh;
+            panel.Closed += quick.Closed;
+            panel.Window.ChooseWanted += () => quick.Choose(!quick.Choosing);
+            panel.Window.SettingsWanted += () => { panel.Close(); ShowSettings(); };
+            panel.Opening += () => panel.Window.ShowBattery(_tray!.HasBattery, _tray.BatteryPercent, _tray.Charging);
+            var sliders = _sliders = new Panel.SlidersSection(panel.Window.SlidersHost, _tray!, new Panel.BrightnessService());
             panel.Opening += sliders.Refresh;
+            panel.Closed += sliders.Rest;
             if (_notifications is not null && _controller is not null)
             {
                 var controller = _controller;
@@ -532,6 +559,9 @@ public partial class App : Application
             _winKeys = new Launcher.WinKeyListener(_hooks!, Dispatcher);
             _winKeys.LauncherRequested += _launcher.Toggle;
             _winKeys.PanelRequested += () => _panel?.Toggle();
+            _winKeys.FilesRequested += Launcher.FilesLink.OpenNew;
+            UseFiles(_controller?.Settings.FilesExplorer ?? true);
+            StartParts();
             _winKeys.EscapePressed += () => _widgets?.EndEdit();
             _winKeys.SnakeGate = _snakeGate;
             _winKeys.SnakeKeyPressed += key => _snake?.OnKey(key);
@@ -563,6 +593,8 @@ public partial class App : Application
         {
             _fullscreen.Changed += fs => _widgets?.SetFullscreen(fs);
             if (_fullscreen.IsFullscreen) widgets.SetFullscreen(true);
+            _fullscreen.MaximizedChanged += on => _widgets?.SetCovered(on);
+            widgets.SetCovered(_fullscreen.IsMaximizedFront);
         }
         widgets.Start();
     }
@@ -685,15 +717,34 @@ public partial class App : Application
             var before = dock.Settings;
             var pulled = new SettingsStore(DataDir).Load();
             dock.ApplyExternal(pulled);
+            UseAccent();
             if (_widgets is { } widgets)
             {
                 if (pulled.WidgetScale != before.WidgetScale) widgets.SetScale(pulled.WidgetScale);
-                if (pulled.WidgetList is { } layout) widgets.Apply(layout);
+                if (pulled.WidgetList is { } layout) widgets.Replace(layout);
             }
             if (!Equals(pulled.Weather, before.Weather)) _weather?.Start(pulled.Weather);
         }
         if (outcome.Pulled.Contains("notes.txt")) _notes?.Reload();
         if (outcome.Pulled.Contains(Core.Alarms.AlarmStore.FileName)) _alarms?.Reload();
+    }
+
+    private void UseAccent()
+    {
+        if (Theme.Accent.Use(_controller?.Settings.Accent)) Widgets.WidgetTheme.Recolour();
+    }
+
+    // The desktop, the notch, their size and the accent at once; the settings window builds itself again.
+    private void UseLayout(Func<ShellSettings, ShellSettings> change)
+    {
+        if (_controller is not { } dock) return;
+        dock.UpdateSettings(change);
+        _widgets?.EndEdit();
+        _widgets?.Rebuild();
+        _widgets?.ForgetRemoved(); // another arrangement: what came before it cannot be undone
+        _notch?.LayoutChanged();
+        if (Theme.Accent.Use(dock.Settings.Accent)) Widgets.WidgetTheme.Recolour();
+        else Theme.ShellTheme.Apply(Resources, Widgets.WidgetTheme.Light); // the open windows show the new state
     }
 
     private void SetSyncFolder(string? folder)
@@ -790,6 +841,13 @@ public partial class App : Application
         catch (Exception e) { Log.Error("alarm card failed", e); }
     }
 
+    // Win+E and folder links: NotWin Files, or Windows' Explorer when it is off or missing.
+    private void UseFiles(bool on)
+    {
+        Launcher.FilesLink.Use(on);
+        if (_winKeys is not null) _winKeys.FilesKey = on && Launcher.FilesLink.Installed;
+    }
+
     // Settings window (spec §6.7): the dock controller is the one settings writer.
     private void ShowSettings()
     {
@@ -811,9 +869,15 @@ public partial class App : Application
                     // Settings › Theme: the same path as the Dark mode tile (Windows' theme + the Lucent wallpaper).
                     using var theme = new Widgets.DarkModeToggle(BuildDarkWallpaper());
                     await theme.SetAsync(dark);
-                }),
+                })
+            {
+                Accent = () => dock.Settings.Accent,
+                SetAccent = id => { dock.UpdateSettings(s => s with { Accent = id }); UseAccent(); },
+                Layouts = new(new LayoutShelf(DataDir), l => UseLayout(s => _widgets is { } w ? l.On(s, w.AreaFor(l.Scale).W, w.AreaFor(l.Scale).H) : s), () => UseLayout(SharedLayout.Back)),
+            },
             new Settings.SettingsWindow.DockEffects(
-                on => { dock.UpdateSettings(s => s with { WindowPreviews = on }); dock.PreviewsEnabled = on; }),
+                on => { dock.UpdateSettings(s => s with { WindowPreviews = on }); dock.PreviewsEnabled = on; },
+                Launcher.FilesLink.Installed ? on => { dock.UpdateSettings(s => s with { FilesExplorer = on }); UseFiles(on); } : null, PartSwitches(dock)),
             _calendar,
             new Settings.SettingsWindow.SyncOptions(() => dock.Settings.SyncFolder, () => _syncStatus, SetSyncFolder),
             new Settings.SettingsWindow.WallpaperOptions(
@@ -1081,6 +1145,7 @@ public partial class App : Application
         {
             _appBar?.Dispose();
             _winKeys?.Dispose();
+            StopParts();
             _launcher?.Dispose();
             _media?.Dispose();
             _notifications?.Dispose();
@@ -1100,6 +1165,7 @@ public partial class App : Application
             try { _alarmSound?.Stop(); } catch { /* exiting */ }
             _widgets?.Dispose();
             _screenTime?.Dispose(); // saves today's minutes
+            _appUse?.Dispose();
             _controller?.Dispose();
             _tray?.Dispose();
             _mouse?.Dispose();

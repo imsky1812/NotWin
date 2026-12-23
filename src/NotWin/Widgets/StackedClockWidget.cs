@@ -42,7 +42,7 @@ public sealed class StackedClockWidget : IDesktopWidget
     // Two red dots side by side between hours and minutes (user 2026-12-05); they blink once a second.
     private static FrameworkElement Colon(double d)
     {
-        Ellipse Pip(double left) => new() { Width = d, Height = d, Fill = TileChrome.Red, Margin = new Thickness(left, 0, 0, 0) };
+        Ellipse Pip(double left) => new() { Width = d, Height = d, Fill = TileChrome.Accent, Margin = new Thickness(left, 0, 0, 0) };
         return new StackPanel { Orientation = Orientation.Horizontal, Children = { Pip(0), Pip(d * 0.8) } };
     }
 

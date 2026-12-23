@@ -12,14 +12,13 @@ namespace NotWin.Panel;
 /// </summary>
 public sealed class TilesSection
 {
-    private const string WifiGlyph = "M2,9 A15,15 0 0 1 22,9 M5.5,12.5 A10,10 0 0 1 18.5,12.5 M9,16 A5,5 0 0 1 15,16 M12,19.5 L12,19.6";
-    private const string BtGlyph = "M7,7 L17,17 L12,22 L12,2 L17,7 L7,17";
-    private readonly Tile _wifi = new("Wi-Fi", WifiGlyph);
+    private readonly Tile _wifi = new("Wi-Fi", "wifi");
     private readonly TileList _wifiList = new();
-    private readonly Tile _bt = new("Bluetooth", BtGlyph);
+    private readonly Tile _bt = new("Bluetooth", "bluetooth");
     private readonly TileList _btList = new();
     private bool? _wifiOn;
     private bool? _btOn;
+    private bool _wifiBusy, _btBusy;
 
     public TilesSection(StackPanel host)
     {
@@ -46,7 +45,9 @@ public sealed class TilesSection
 
     private async Task RefreshBtAsync()
     {
+        if (_btBusy) return;
         _btOn = await BluetoothService.RadioOnAsync();
+        if (_btBusy) return;
         var connected = _btOn == true ? (await BluetoothService.PairedAsync()).FirstOrDefault(d => d.Connected) : null;
         _bt.SetOn(_btOn == true, _btOn switch
         {
@@ -59,9 +60,20 @@ public sealed class TilesSection
     private async Task ToggleBtAsync()
     {
         if (_btOn is null) { OpenSettings("ms-settings:bluetooth"); return; }
-        await BluetoothService.SetRadioAsync(_btOn != true);
-        await Task.Delay(400);
+        if (_btBusy) return;
+        _btBusy = true;
+        var on = _btOn != true;
+        _bt.SetOn(on, on ? "Turning on" : "Off"); // at once: the radio itself takes a moment
+        ShowBtList(false);
+        try { if (await BluetoothService.SetRadioAsync(on)) await Until(on, BluetoothService.RadioOnAsync); }
+        finally { _btBusy = false; }
         await RefreshBtAsync();
+    }
+
+    // Asks until the radio is where it was sent, for two seconds at most.
+    private static async Task Until(bool on, Func<Task<bool?>> read)
+    {
+        for (var i = 0; i < 20 && await read() != on; i++) await Task.Delay(100);
     }
 
     private async Task ExpandBtAsync()
@@ -92,6 +104,8 @@ public sealed class TilesSection
 
     public StackPanel Host { get; }
 
+    internal (Tile Wifi, Tile Bluetooth) Tiles => (_wifi, _bt);
+
     /// <summary>Panel opening: refresh the tile states (cheap: radio state + connected SSID).</summary>
     public void Refresh()
     {
@@ -121,7 +135,9 @@ public sealed class TilesSection
 
     private async Task RefreshWifiAsync()
     {
+        if (_wifiBusy) return;
         _wifiOn = await RadioService.IsOnAsync(RadioKind.WiFi);
+        if (_wifiBusy) return;
         // No scan here: a scan is location-gated (Windows' location prompt + indicator on every Win+A). The interface
         // state says "connected"; the SSID comes from the connection profile when Windows allows it.
         var (connected, ssid) = _wifiOn == true ? await Task.Run(ConnectedSsid) : (false, null);
@@ -142,9 +158,18 @@ public sealed class TilesSection
     private async Task ToggleWifiAsync()
     {
         if (_wifiOn is null) { OpenSettings("ms-settings:network-wifi"); return; }
-        await RadioService.SetAsync(RadioKind.WiFi, _wifiOn != true);
-        await Task.Delay(400); // the adapter reports its new state shortly after
+        if (_wifiBusy) return;
+        _wifiBusy = true;
+        var on = _wifiOn != true;
+        _wifi.SetOn(on, on ? "Turning on" : "Off"); // at once: the radio itself takes a moment
+        ShowWifiList(false);
+        try { if (await RadioService.SetAsync(RadioKind.WiFi, on)) await Until(on, () => RadioService.IsOnAsync(RadioKind.WiFi)); }
+        finally { _wifiBusy = false; }
         await RefreshWifiAsync();
+        if (!on || _wifiOn != true) return;
+        // It joins a known network a few seconds later: the tile names it when it has.
+        for (var i = 0; i < 8 && !await Task.Run(WlanNative.IsConnected); i++) await Task.Delay(1000);
+        if (!_wifiBusy) await RefreshWifiAsync();
     }
 
     private async Task ExpandWifiAsync()

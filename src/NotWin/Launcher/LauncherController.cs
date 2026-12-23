@@ -39,6 +39,9 @@ public sealed class LauncherController : IDisposable
     /// <summary>The launcher was shown (true) or hidden (false), by any path (Win, Esc, a launch, losing focus).</summary>
     public event Action<bool>? VisibleChanged;
 
+    /// <summary>Which of the two is open now; null: none.</summary>
+    public event Action<LauncherSurface?>? SurfaceChanged;
+
     /// <summary>Pins an app to the taskbar/dock — (appId, display name, launch target). Wired by the app to the dock;
     /// null until then.</summary>
     public Action<string, string, string>? PinToTaskbar { get; set; }
@@ -48,6 +51,32 @@ public sealed class LauncherController : IDisposable
 
     /// <summary>True when an app id is pinned to the taskbar/dock. Wired by the app to the dock; null reads as not pinned.</summary>
     public Func<string, bool>? IsPinnedToTaskbar { get; set; }
+
+    /// <summary>The weather for Start's corner (null: none yet) and whether Start lists recent files. Wired by the app.</summary>
+    public Func<StartWeather?>? Weather { get; set; }
+    public Func<bool>? ShowRecent { get; set; }
+
+    /// <summary>A short line for Start: the next alarm, a low battery. Null: nothing to say.</summary>
+    public Func<string?>? Note { get; set; }
+
+    /// <summary>An app's open windows (by its id): how many, the next one to the front, close them all. Wired by the app to the dock.</summary>
+    public Func<string, int>? WindowsOf { get; set; }
+    public Action<string>? SwitchTo { get; set; }
+    public Action<string>? CloseWindows { get; set; }
+
+    /// <summary>Does one of <see cref="Commands"/>, once the launcher is gone; and whether this PC has it.</summary>
+    public Action<string>? RunCommand { get; set; }
+    public Func<string, bool>? HasCommand { get; set; }
+
+    /// <summary>Whether NotWin's part of this name stands for Windows' app, and how it is opened. Wired by the app.</summary>
+    public Func<string, bool>? OwnOn { get; set; }
+    public Func<string, bool>? OpenOwn { get; set; }
+
+    private IReadOnlyList<LaunchItem> Own(IReadOnlyList<LaunchItem> items) => OwnOn is { } on ? OwnApps.Swap(items, _index.Apps, on) : items;
+
+    // A pin of Windows' app keeps its place and opens NotWin's.
+    private bool Launch(LaunchItem item) =>
+        _index.Launch(item, OwnApps.PartFor(item.Id) is { } part && OwnOn?.Invoke(part) == true && OpenOwn is { } open ? () => open(part) : null);
 
     public LauncherController(AppIndex index, FileSearchService files)
     {
@@ -74,6 +103,7 @@ public sealed class LauncherController : IDisposable
             if (surface == _openSurface) { Close(); return; } // same dock button -> close
             _openSurface = surface;
             _window!.SetSurface(surface); // the other dock button -> switch surface in place
+            SurfaceChanged?.Invoke(surface);
             return;
         }
         // The dock button that dismissed it (focus-loss Close) fires its click a beat later; swallow only a repeat of the
@@ -91,6 +121,7 @@ public sealed class LauncherController : IDisposable
             _openSurface = surface;
             _ = _index.RefreshIfStaleAsync(IndexMaxAge);
             EnsureWindow().ShowAndFocus(surface);
+            SurfaceChanged?.Invoke(surface);
         }
         catch (Exception e)
         {
@@ -103,6 +134,7 @@ public sealed class LauncherController : IDisposable
     {
         if (_window is null || !IsOpen) return;
         _window.HideNow();
+        SurfaceChanged?.Invoke(null);
         _hiddenAt = DateTime.UtcNow;
         _hiddenSurface = _openSurface;
         _trim.Stop();
@@ -115,20 +147,25 @@ public sealed class LauncherController : IDisposable
         if (_window is not null && !_windowClosed) return _window;
         _windowClosed = false;
         _vm = new LauncherViewModel(new LauncherSources(
-            Searchable: () => _index.All,
-            MostUsed: _index.MostUsed,
-            AllApps: () => _index.Apps,
+            Searchable: () => [.. Own(_index.All), .. Commands.All.Where(c => RunCommand is not null && (HasCommand?.Invoke(c.Target) ?? true))],
+            MostUsed: () => Own(_index.MostUsed()),
+            AllApps: () => Own(_index.Apps),
             Usage: _index.Usage,
             FileSearch: _files.SearchAsync,
             Pinned: () => _index.Pinned,
             IsPinned: _index.IsPinned,
-            IsPinnedToTaskbar: id => IsPinnedToTaskbar?.Invoke(id) ?? false), TimeSpan.FromMilliseconds(150));
+            IsPinnedToTaskbar: id => IsPinnedToTaskbar?.Invoke(id) ?? false,
+            Recent: () => ShowRecent?.Invoke() == false ? Task.FromResult<IReadOnlyList<LaunchItem>>([]) : _files.RecentAsync(4),
+            Windows: id => WindowsOf?.Invoke(id) ?? 0), TimeSpan.FromMilliseconds(150));
         _vm.LaunchRequested += OnLaunchRequested;
-        _window = new LauncherWindow(_vm);
+        _window = new LauncherWindow(_vm) { Weather = () => Weather?.Invoke(), Note = () => Note?.Invoke() };
+        _window.SwitchRequested += i => { Close(); SwitchTo?.Invoke(i.Id); };
+        _window.CloseWindowsRequested += i => { Close(); CloseWindows?.Invoke(i.Id); };
         _window.Closed += (_, _) => _windowClosed = true;
         _window.IsVisibleChanged += (_, e) => VisibleChanged?.Invoke((bool)e.NewValue);
         _window.Dismissed += Close;
         _window.PowerRequested += OnPower;
+        _window.CalculatorRequested += sum => { Close(); PartLink.Open("Calculator", sum); };
         _window.RunAsAdminRequested += OnRunAsAdmin;
         _window.RevealRequested += OnReveal;
         _window.PinRequested += OnPin;
@@ -140,10 +177,22 @@ public sealed class LauncherController : IDisposable
         return _window;
     }
 
+    /// <summary>Copies an answer (the app wires the notch's word about it).</summary>
+    public Action<string>? CopyAnswer { get; set; }
+
     private void OnLaunchRequested(LaunchItem item)
     {
         Close();
-        if (_index.Launch(item))
+        if (item.Kind == LaunchKind.Answer) { CopyAnswer?.Invoke(item.Target); return; }
+        if (item.Kind == LaunchKind.Address) { ShellLinkNative.Open(item.Target); return; } // not remembered
+        if (item.Kind == LaunchKind.Command)
+        {
+            if (item.Target is "sleep" or "restart" or "shutdown") { OnPower(item.Target); return; }
+            try { RunCommand?.Invoke(item.Target); Log.Info($"command {item.Target}"); }
+            catch (Exception e) { Log.Error($"command {item.Target} failed", e); }
+            return;
+        }
+        if (Launch(item))
         {
             try { Launched?.Invoke(item.Name); }
             catch (Exception e) { Log.Error("Launched handler failed", e); }

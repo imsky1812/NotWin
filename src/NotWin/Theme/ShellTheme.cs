@@ -7,7 +7,7 @@ namespace NotWin.Theme;
 /// The dock's colours follow Windows' light / dark app theme (Plan 13 follow-up, user 2026-11-26: "everything should
 /// softly blend"). <c>DockWindow.xaml</c> uses these keys as DynamicResources; <see cref="Apply"/> swaps frozen brushes
 /// in the app's resources, so the open dock recolours at once. Dark = a black pill; light = a white pill
-/// with ink glyphs; both frosted (slightly see-through, Lucent). Red accents stay red.
+/// with ink glyphs; both frosted (slightly see-through, Lucent). The accents are the one the user chose.
 /// </summary>
 public static class ShellTheme
 {
@@ -15,7 +15,7 @@ public static class ShellTheme
     [
         "Dock.Bg", "Dock.Line", "Dock.Text", "Dock.Dim", "Dock.Hover", "Dock.Active", "Dock.RunDot", "Dock.Ink",
         "Shell.Glass", "Shell.GlassAcrylic", "Shell.Pill", "Shell.PillEdge", "Shell.Text", "Shell.Dim", "Shell.Soft", "Shell.Faint", "Shell.Line",
-        "Shell.Tile", "Shell.Card", "Shell.Hover", "Shell.OnBg", "Shell.OnText", "Shell.OnDim", "Shell.Fill", "Shell.Ink",
+        "Shell.Tile", "Shell.Card", "Shell.Disc", "Shell.Hover", "Shell.OnBg", "Shell.OnText", "Shell.OnDim", "Shell.Fill", "Shell.Accent", "Shell.Ink",
         "Shell.Field", "Shell.Circle", "Shell.Icon", "Shell.Placeholder", "Shell.RowSel", "Shell.Scrim", "Shell.BestCard",
         "Shell.Danger", "Shell.ScrollThumb", "Shell.ScrollThumbHover",
     ];
@@ -43,13 +43,13 @@ public static class ShellTheme
         ["Shell.Line"] = (Color.FromArgb(0x1A, 0xFF, 0xFF, 0xFF), Color.FromArgb(0x14, 0x00, 0x00, 0x00)),
         ["Shell.Tile"] = (Color.FromRgb(0x26, 0x26, 0x26), Color.FromRgb(0xE4, 0xE4, 0xE4)),           // off tile, track, chip
         ["Shell.Card"] = (Color.FromArgb(0x0F, 0xFF, 0xFF, 0xFF), Color.FromRgb(0xFF, 0xFF, 0xFF)),    // notification card
+        ["Shell.Disc"] = (Color.FromArgb(0x1C, 0xFF, 0xFF, 0xFF), Color.FromRgb(0xEC, 0xEC, 0xEC)),    // a round button or pill on a card
         ["Shell.Hover"] = (Color.FromArgb(0x0F, 0xFF, 0xFF, 0xFF), Color.FromArgb(0x0A, 0x00, 0x00, 0x00)),
         // Nothing red accent in quick settings (user 2026-12-05): an "on" tile and the slider fills are red in both
         // modes, matching the desktop toggle widget's red-on. White text/glyphs sit on the red.
-        ["Shell.OnBg"] = (Color.FromRgb(0xD7, 0x19, 0x21), Color.FromRgb(0xBE, 0x1C, 0x24)),           // an "on" tile (light: a deeper, calmer red on the near-white panel)
+        // Shell.OnBg, Shell.Fill and Shell.Accent come from the chosen accent (Apply).
         ["Shell.OnText"] = (Color.FromRgb(0xF2, 0xF2, 0xF2), Color.FromRgb(0xF2, 0xF2, 0xF2)),
         ["Shell.OnDim"] = (Color.FromArgb(0xC2, 0xFF, 0xFF, 0xFF), Color.FromArgb(0xC2, 0xFF, 0xFF, 0xFF)),
-        ["Shell.Fill"] = (Color.FromRgb(0xD7, 0x19, 0x21), Color.FromRgb(0xBE, 0x1C, 0x24)),           // slider fill, dots (light: the softer red)
         ["Shell.Ink"] = (Color.FromRgb(0x00, 0x00, 0x00), Color.FromRgb(0xFF, 0xFF, 0xFF)),            // a glyph cut out of Fill
         // The launcher (user 2026-11-26: "why did you leave the start menu like that"). Dark values = the old tokens.
         ["Shell.Field"] = (Color.FromArgb(0x0F, 0xFF, 0xFF, 0xFF), Color.FromArgb(0x0D, 0x00, 0x00, 0x00)),     // search box
@@ -79,7 +79,12 @@ public static class ShellTheme
         Light = light;
         foreach (var key in Keys)
         {
-            var (dark, lite) = Colours[key];
+            var (dark, lite) = key switch
+            {
+                "Shell.OnBg" or "Shell.Fill" => (Accent.FillColour, Accent.DeepColour), // light: a deeper, calmer one on the near-white panel
+                "Shell.Accent" => (Accent.FillColour, Accent.FillColour),
+                _ => Colours[key],
+            };
             var brush = new SolidColorBrush(light ? lite : dark);
             brush.Freeze();
             resources[key] = brush;

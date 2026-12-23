@@ -313,4 +313,50 @@ public sealed class WidgetLayoutTests
         var order = WidgetRules.PickerOrder.ToList();
         Assert.Equal(order.IndexOf(WidgetKind.Notes) + 1, order.IndexOf(WidgetKind.Alarm));
     }
+
+    [Fact]
+    public void Resized_StaysInPlace_WhenThereIsRoom()
+    {
+        var l = new DesktopLayout([new(WidgetKind.Weather, new(1, 1), 200, 100, "a")]);
+        var r = l.Resized(0, new(2, 2), 1600, 900)!;
+        Assert.Equal((new WidgetSize(2, 2), 200, 100), (r.Widgets[0].Size, r.Widgets[0].X, r.Widgets[0].Y));
+    }
+
+    [Fact]
+    public void Resized_MovesAside_AndNeverCoversAnother()
+    {
+        var l = new DesktopLayout([new(WidgetKind.Weather, new(1, 1), 0, 0, "a"), new(WidgetKind.Weather, new(1, 1), 180, 0, "b")]);
+        var r = l.Resized(0, new(2, 2), 1600, 900)!;
+        Assert.Equal(new WidgetSize(2, 2), r.Widgets[0].Size);
+        Assert.False(r.Widgets[0].X < 180 + r.Widgets[1].Size.PxW && r.Widgets[0].X + r.Widgets[0].Size.PxW > 180 && r.Widgets[0].Y < r.Widgets[1].Size.PxH);
+        Assert.Equal(l.Widgets[1], r.Widgets[1]);
+    }
+
+    [Fact]
+    public void Resized_NoRoomOrNotASizeItHas_Null()
+    {
+        var l = new DesktopLayout([new(WidgetKind.Weather, new(1, 1), 0, 0, "a")]);
+        Assert.Null(l.Resized(0, new(2, 2), 200, 200));
+        Assert.Null(l.Resized(0, new(9, 9), 9000, 9000));
+    }
+
+    [Fact]
+    public void Tidied_ClosesGaps_KeepsTheListInOrder_ThenHasNothingToDo()
+    {
+        var l = new DesktopLayout([new(WidgetKind.Weather, new(1, 1), 700, 400, "a"), new(WidgetKind.Weather, new(1, 1), 300, 100, "b")]);
+        var t = l.Tidied(1600, 900)!;
+        Assert.Equal(["a", "b"], t.Widgets.Select(w => w.Id));
+        Assert.True(t.Widgets[1].X < t.Widgets[0].X); // b was higher, so it comes first
+        Assert.Equal(t.Widgets[0].Y, t.Widgets[1].Y);
+        Assert.Null(t.Tidied(1600, 900));
+    }
+
+    [Fact]
+    public void Keeping_TakesTheContents_NotTheLook()
+    {
+        var before = new DesktopLayout([new(WidgetKind.Photo, new(2, 2), 0, 0, "a", new WidgetConfig(Shape: "square"))]);
+        var kept = before.Keeping("a", new WidgetConfig(Title: "new", Shape: "circle"));
+        Assert.Equal(("new", "square"), (kept.Widgets[0].Config!.Title, kept.Widgets[0].Config!.Shape));
+        Assert.Same(before, before.Keeping("gone", new WidgetConfig()));
+    }
 }

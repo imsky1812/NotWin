@@ -1,6 +1,7 @@
 <Window x:Class="NotWin.Dock.DockPopup"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:look="clr-namespace:NotWin.Theme"
         Title="NotWin Dock Popup"
         WindowStyle="None"
         AllowsTransparency="True"
@@ -18,9 +19,12 @@
         FontWeight="Medium"
         FontSize="12.5"
         Foreground="{DynamicResource Dock.Text}">
+    <Window.Resources>
+        <Style TargetType="ToolTip" BasedOn="{StaticResource Dock.ToolTip}" />
+    </Window.Resources>
     <!-- Small glass list shown above a dock item: window titles, or the right-click actions. Themed via Dock.* so it
          recolours with the dock pill in Windows light mode (it used dark-only Brush.* before). -->
-    <Border CornerRadius="18"
+    <look:Plate CornerRadius="18"
             Background="{DynamicResource Dock.Bg}"
             BorderBrush="{DynamicResource Dock.Line}"
             BorderThickness="1"
@@ -28,7 +32,9 @@
         <ItemsControl x:Name="Rows" MinWidth="140" MaxWidth="320">
             <ItemsControl.ItemTemplate>
                 <DataTemplate>
-                    <Border x:Name="Row" CornerRadius="12" Padding="10,7" Background="Transparent"
+                    <StackPanel>
+                    <Rectangle x:Name="Line" Height="1" Margin="10,5" Fill="{DynamicResource Dock.Line}" Visibility="Collapsed" />
+                    <look:Plate look:Plate.Pressable="True" x:Name="Row" CornerRadius="12" Padding="10,7" Background="Transparent"
                             MouseLeftButtonUp="OnRowUp">
                         <StackPanel Orientation="Horizontal">
                             <!-- Tick column only on checkable rows (Checked is not null). -->
@@ -36,9 +42,11 @@
                                   Stretch="Uniform" Data="M2,6.5 L5,9.5 L10,3" Stroke="{DynamicResource Dock.Text}"
                                   StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                                   StrokeLineJoin="Round" Opacity="0" VerticalAlignment="Center" />
-                            <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock x:Name="Words" Text="{Binding Text}" TextTrimming="CharacterEllipsis" MaxWidth="280" />
+                            <ContentPresenter Content="{Binding Part}" />
                         </StackPanel>
-                    </Border>
+                    </look:Plate>
+                    </StackPanel>
                     <DataTemplate.Triggers>
                         <DataTrigger Binding="{Binding Checked}" Value="False">
                             <Setter TargetName="Tick" Property="Visibility" Value="Visible" />
@@ -50,9 +58,16 @@
                         <Trigger SourceName="Row" Property="IsMouseOver" Value="True">
                             <Setter TargetName="Row" Property="Background" Value="{DynamicResource Dock.Hover}" />
                         </Trigger>
+                        <DataTrigger Binding="{Binding Line}" Value="True">
+                            <Setter TargetName="Line" Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding IsPart}" Value="True">
+                            <Setter TargetName="Row" Property="Background" Value="Transparent" />
+                            <Setter TargetName="Words" Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
                     </DataTemplate.Triggers>
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>
-    </Border>
+    </look:Plate>
 </Window>

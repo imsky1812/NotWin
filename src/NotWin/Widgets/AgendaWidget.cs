@@ -89,7 +89,7 @@ public sealed class AgendaWidget : IDesktopWidget
     private static string Hm(DateTimeOffset t, TimeZoneInfo zone) => TimeZoneInfo.ConvertTime(t, zone).ToString("HH:mm", CultureInfo.InvariantCulture);
     private static string Time(CalEvent e, TimeZoneInfo zone) => e.AllDay ? "ALL DAY" : Hm(e.Start, zone);
     private static string WithPlace(string time, CalEvent e) => string.IsNullOrWhiteSpace(e.Location) ? time : $"{time} · {e.Location}";
-    private static Brush Ink(AgendaHero hero) => hero.Soon ? WidgetTheme.RedText : WidgetTheme.Text;
+    private static Brush Ink(AgendaHero hero) => hero.Soon ? WidgetTheme.AccentText : WidgetTheme.Text;
 
     // 2×1: the wait on the left, the plan on the right.
     private static FrameworkElement Wide(CalEvent e, AgendaHero hero, TimeZoneInfo zone)
@@ -166,7 +166,7 @@ public sealed class AgendaWidget : IDesktopWidget
             var hot = hero.Soon && ReferenceEquals(b.Event, e);
             var w = b.Lanes == 2 ? 105.0 : 214.0;
             var (x, y, h) = (346 + b.Lane * 109.0, top + b.From * hourHeight + 2, (b.To - b.From) * hourHeight - 3);
-            f.Box(x, y, w, h, 10, hot ? TileChrome.Red : WidgetTheme.Unlit);
+            f.Box(x, y, w, h, 10, hot ? TileChrome.Accent : WidgetTheme.Unlit);
             f.Text(b.Event.Title, x + 12, y + Math.Min(h / 2 + 4.8, 20), 13.5, FontWeights.Medium, hot ? Brushes.White : null, max: w - 20);
             if (h > 45) f.Label(WithPlace(Hm(b.Event.Start, zone), b.Event), x + 12, y + 38, hot ? Brushes.White : null, max: w - 20);
             Open(f, x, y, w, h, b.Event);
@@ -174,8 +174,8 @@ public sealed class AgendaWidget : IDesktopWidget
         if (day == today)
         {
             var y = top + (TimeZoneInfo.ConvertTime(now, zone).TimeOfDay.TotalHours - hour) * hourHeight;
-            f.Line(338, y, 560, y, TileChrome.Red, 1.6).IsHitTestVisible = false;
-            f.Dot(338, y, 8, TileChrome.Red);
+            f.Line(338, y, 560, y, TileChrome.Accent, 1.6).IsHitTestVisible = false;
+            f.Dot(338, y, 8, TileChrome.Accent);
         }
         if (events.FirstOrDefault(x => x.AllDay && !ReferenceEquals(x, e) && DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(x.Start, zone).DateTime) <= day) is { } allDay)
             f.Label("ALL DAY · " + allDay.Title, 346, 264, max: 214);
@@ -214,10 +214,11 @@ public sealed class AgendaWidget : IDesktopWidget
     {
         if (!CalendarFeed.IsSafeLink(e.Link)) return;
         var link = e.Link!;
-        f.Hit(x, y, w, h, () =>
+        var hit = f.Hit(x, y, w, h, () =>
         {
             if (!UnelevatedShell.Open(link, null, (m, _) => Log.Info("up next: " + m))) Log.Info("up next: the event did not open");
         });
+        System.Windows.Automation.AutomationProperties.SetName(hit, $"Open {e.Title}");
     }
 
     public void Dispose()

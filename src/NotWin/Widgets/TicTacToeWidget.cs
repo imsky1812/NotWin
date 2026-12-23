@@ -64,6 +64,7 @@ public sealed class TicTacToeWidget : IDesktopWidget
     public FrameworkElement Build(WidgetSize size)
     {
         _board = new TicTacToeBoard(_game) { Cursor = Cursors.Hand };
+        Theme.Plate.SetPressable(_board, false); // a click plays the square under the pointer
         _board.CellClicked += OnCell;
         _host = new Border();
         _face = null;
@@ -180,6 +181,9 @@ public sealed class TicTacToeBoard(TicTacToe game) : FrameworkElement
 
     public event Action<int>? CellClicked;
 
+    protected override System.Windows.Automation.Peers.AutomationPeer OnCreateAutomationPeer() =>
+        new Theme.Reading.WordsPeer(this, () => "Board: " + string.Join(", ", game.Cells.Chunk(3).Select(row => string.Join(" ", row.Select(c => c == '.' ? "empty" : c.ToString())))));
+
     /// <summary>The winning line's blink: its marks drawn faint.</summary>
     public bool Dim
     {
@@ -224,7 +228,7 @@ public sealed class TicTacToeBoard(TicTacToe game) : FrameworkElement
         {
             var c = game.Cells[i];
             if (c == '.') continue;
-            var brush = !line.Contains(i) ? WidgetTheme.Text : _dim ? GridBrush : TileChrome.Red;
+            var brush = !line.Contains(i) ? WidgetTheme.Text : _dim ? GridBrush : TileChrome.Accent;
             double cx = left + (i % 3 + 0.5) * cell, cy = top + (i / 3 + 0.5) * cell, p = cell * 0.118, r = cell * 0.045;
             void Mark(double x, double y) => dc.DrawEllipse(brush, null, new Point(x, y), r, r);
             if (c == 'X')

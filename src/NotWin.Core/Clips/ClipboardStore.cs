@@ -23,7 +23,7 @@ public sealed class ClipboardStore(string directory)
             {
                 if (e.ValueKind == JsonValueKind.String) items.Add(ClipItem.OfText(e.GetString()!)); // Plan 4 text-only file
                 else if (e.ValueKind == JsonValueKind.Object && e.Deserialize<ClipItem>(JsonFile.Options) is { } item
-                         && (item.Text is not null || item.ImageId is not null))
+                         && (item.Text is not null || item.ImageId is not null || item.Files is { Count: > 0 }))
                     items.Add(item);
             }
             return items;

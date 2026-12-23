@@ -38,13 +38,13 @@ public static class AppBarNative
     {
         var d = Data(hwnd);
         d.uCallbackMessage = callbackMessage;
-        return PInvoke.SHAppBarMessage(AbmNew, ref d) != 0;
+        return Send(AbmNew, ref d) != 0;
     }
 
     public static void Remove(nint hwnd)
     {
         var d = Data(hwnd);
-        PInvoke.SHAppBarMessage(AbmRemove, ref d);
+        Send(AbmRemove, ref d);
     }
 
     /// <summary>
@@ -56,12 +56,21 @@ public static class AppBarNative
         var d = Data(hwnd);
         d.uEdge = AbeBottom;
         d.rc = new RECT { left = monitor.Left, top = monitor.Bottom - heightPx, right = monitor.Right, bottom = monitor.Bottom };
-        PInvoke.SHAppBarMessage(AbmQueryPos, ref d);
+        Send(AbmQueryPos, ref d);
         d.rc.top = d.rc.bottom - heightPx; // QUERYPOS may move the bottom edge up (other bottom appbars); keep our height
         var queried = new RectI(d.rc.left, d.rc.top, d.rc.right, d.rc.bottom);
         if (queried == current) return queried; // unchanged: skip SETPOS so it can't ping-pong ABN_POSCHANGED
-        PInvoke.SHAppBarMessage(AbmSetPos, ref d);
+        Send(AbmSetPos, ref d);
         return new RectI(d.rc.left, d.rc.top, d.rc.right, d.rc.bottom);
+    }
+
+    // Never through NotWin's own tray window: the answer would be lost.
+    internal static nuint Send(uint message, ref APPBARDATA data)
+    {
+        var d = data;
+        var answer = TrayHostNative.Aside(() => PInvoke.SHAppBarMessage(message, ref d));
+        data = d;
+        return answer;
     }
 
     private static APPBARDATA Data(nint hwnd) => new()

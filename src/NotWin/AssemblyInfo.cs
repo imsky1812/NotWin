@@ -10,3 +10,5 @@ using System.Windows;
 )]
 
 [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("NotWin.Tests")]
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("NotWin.Files")]
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("NotWin.Apps")]

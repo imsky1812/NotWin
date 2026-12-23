@@ -98,12 +98,12 @@ public sealed class CalendarWidget : IDesktopWidget
     private static FrameworkElement One(DateTime now)
     {
         var f = Face.Card(new WidgetSize(1, 1));
-        f.Label(Up(now, "ddd"), 17, 30, WidgetTheme.RedText, size: 12);
+        f.Label(Up(now, "ddd"), 17, 30, WidgetTheme.AccentText, size: 12);
         f.Label(Up(now, "MMM"), 119, 30, null, At.End, 12);
         f.Text(N(now.Day), 14, 100, 80, font: Serif);
         // The week in dots, Sunday first, today red.
         f.Field(Enumerable.Range(0, 7).Where(i => i != (int)now.DayOfWeek).Select(i => (19 + i * 16.4, 117.0)), 4.4, WidgetTheme.Unlit);
-        f.Dot(19 + (int)now.DayOfWeek * 16.4, 117, 7, TileChrome.Red);
+        f.Dot(19 + (int)now.DayOfWeek * 16.4, 117, 7, TileChrome.Accent);
         return f;
     }
 
@@ -111,14 +111,14 @@ public sealed class CalendarWidget : IDesktopWidget
     private static FrameworkElement Wide(DateTime now, CalEvent? next, bool hint)
     {
         var f = Face.Card(new WidgetSize(2, 1));
-        f.Label(Up(now, "ddd"), 20, 31, WidgetTheme.RedText, size: 12);
+        f.Label(Up(now, "ddd"), 20, 31, WidgetTheme.AccentText, size: 12);
         f.Text(N(now.Day), 17, 103, 84, font: Serif);
         var sunday = now.Date.AddDays(-(int)now.DayOfWeek);
         for (var i = 0; i < 7; i++)
         {
             var (x, day) = (118 + i * 23.2, sunday.AddDays(i));
             var today = day == now.Date;
-            if (today) f.Circle(x, 51, 10.5, TileChrome.Red);
+            if (today) f.Circle(x, 51, 10.5, TileChrome.Accent);
             f.Text("SMTWTFS"[i].ToString(), x, 32, 10.5, null, WidgetTheme.Dim, At.Middle, font: TileChrome.Mono);
             f.Text(N(day.Day), x, 55.2, 12, FontWeights.Medium, today ? Brushes.White : day < now.Date ? WidgetTheme.Dim : WidgetTheme.Text, At.Middle);
         }
@@ -128,7 +128,7 @@ public sealed class CalendarWidget : IDesktopWidget
             var when = CalendarFeed.WhenLabel(next, DateTimeOffset.Now, TimeZoneInfo.Local);
             if (when.StartsWith("TODAY ", StringComparison.Ordinal)) when = when["TODAY ".Length..];
             f.Text(next.Title, 108, 95, 14, FontWeights.Medium, max: 158);
-            f.Label(next.Location is { } place ? $"{when} · {place}" : when, 108, 113, when == "NOW" ? WidgetTheme.RedText : null, max: 158);
+            f.Label(next.Location is { } place ? $"{when} · {place}" : when, 108, 113, when == "NOW" ? WidgetTheme.AccentText : null, max: 158);
         }
         else if (hint)
         {
@@ -160,9 +160,9 @@ public sealed class CalendarWidget : IDesktopWidget
             var date = new DateOnly(now.Year, now.Month, cell.Day);
             var (x, y) = (34.0 + i % 7 * 36, 100 + i / 7 * row);
             var ink = cell.IsToday ? Brushes.White : date < today ? WidgetTheme.Dim : WidgetTheme.Text;
-            if (cell.IsToday) f.Circle(x, y, 15, TileChrome.Red);
+            if (cell.IsToday) f.Circle(x, y, 15, TileChrome.Accent);
             f.Text(N(cell.Day), x, y + 4.5, 13, cell.IsToday ? FontWeights.Bold : FontWeights.Medium, ink, At.Middle);
-            if (busy.Contains(date)) f.Dot(x, y + (cell.IsToday ? 10.5 : 12), 3.6, cell.IsToday ? Brushes.White : date < today ? WidgetTheme.Dim : TileChrome.Red);
+            if (busy.Contains(date)) f.Dot(x, y + (cell.IsToday ? 10.5 : 12), 3.6, cell.IsToday ? Brushes.White : date < today ? WidgetTheme.Dim : TileChrome.Accent);
         }
         // Not signed in, edit mode only (spec §6.5): where to connect, over the bottom of the month.
         if (hint)

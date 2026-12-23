@@ -41,6 +41,17 @@ public sealed class AudioOutputService
     public AudioOutput? Current =>
         Outputs.FirstOrDefault(o => string.Equals(o.Id, CurrentId, StringComparison.OrdinalIgnoreCase)) is { Id: not null } c ? c : null;
 
+    /// <summary>Plays through this device from now on; false when Windows refused or it is gone.</summary>
+    public bool SwitchTo(string id)
+    {
+        Refresh();
+        if (Outputs.All(o => o.Id != id)) return false;
+        var ok = _setDefault(id);
+        Log.Info($"output choice ok={ok} devices={Outputs.Count}");
+        if (ok) CurrentId = id;
+        return ok;
+    }
+
     /// <summary>
     /// Switches to the next device. The list is re-read first, so headphones unplugged while the panel was open are
     /// never targeted. Returns the new device, or null if there is nothing to switch to.

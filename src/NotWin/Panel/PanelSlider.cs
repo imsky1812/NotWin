@@ -2,18 +2,20 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
+using NotWin.Theme;
 
 namespace NotWin.Panel;
 
 /// <summary>
-/// The panel's rounded slider (mockup .track): a 24 px Shell.Tile track with a Shell.Fill (red) fill and a white knob
-/// (user 2026-12-05) that rides the end of the fill at the current value. Drag or click to set 0-100.
+/// The panel's slider: a scale of dots, lit up to a round knob (user 2026-12-05) with a red heart. Drag, click or turn the
+/// wheel to set 0-100.
 /// <see cref="ValueChanged"/> fires while dragging (live) only for user input, not for <see cref="SetValueSilently"/>.
 /// </summary>
 public sealed class PanelSlider : Border
 {
-    private const double KnobSize = 20; // white handle inside the 24 px track (2 px inset all round), lifted by a soft shadow
-    private readonly Border _fill;
+    private const double KnobSize = 20;
+    private readonly DotScale _dots = new() { IsHitTestVisible = false };
     private readonly Border _knob;
     private int _value;
     private bool _dragging;
@@ -24,28 +26,34 @@ public sealed class PanelSlider : Border
     {
         Height = 24;
         CornerRadius = new CornerRadius(12);
-        SetResourceReference(BackgroundProperty, "Shell.Tile"); // follows light / dark (user 2026-11-26)
-        ClipToBounds = false; // let the knob (and its shadow) read cleanly at the track ends
+        Background = Brushes.Transparent; // the whole height takes the pointer
         Cursor = Cursors.Hand;
-        _fill = new Border
-        {
-            HorizontalAlignment = HorizontalAlignment.Left,
-            CornerRadius = new CornerRadius(12),
-            IsHitTestVisible = false,
-        };
-        _fill.SetResourceReference(BackgroundProperty, "Shell.Fill");
+        _dots.SetResourceReference(DotScale.OnProperty, "Shell.Text"); // follows light / dark (user 2026-11-26)
+        _dots.SetResourceReference(DotScale.OffProperty, "Shell.Line");
+        var heart = new System.Windows.Shapes.Ellipse { Width = 6, Height = 6, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        heart.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, "Shell.Fill");
         _knob = new Border
         {
             Width = KnobSize, Height = KnobSize, CornerRadius = new CornerRadius(KnobSize / 2),
-            Background = Brushes.White, HorizontalAlignment = HorizontalAlignment.Left,
+            Child = heart, HorizontalAlignment = HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false,
         };
-        Child = new Grid { Children = { _fill, _knob } };
+        _knob.SetResourceReference(BackgroundProperty, "Shell.Text");
+        Child = new Grid { Children = { _dots, _knob } };
         SizeChanged += (_, _) => Redraw();
-        MouseLeftButtonDown += (_, e) => { _dragging = CaptureMouse(); FromMouse(e); e.Handled = true; };
-        MouseMove += (_, e) => { if (_dragging) FromMouse(e); };
+        MouseLeftButtonDown += (_, e) => { FromMouse(e, true); _dragging = CaptureMouse(); e.Handled = true; };
+        MouseMove += (_, e) => { if (_dragging) FromMouse(e, false); };
         MouseLeftButtonUp += (_, _) => { _dragging = false; ReleaseMouseCapture(); };
         LostMouseCapture += (_, _) => _dragging = false;
+        (Focusable, FocusVisualStyle) = (true, PanelParts.Ring);
+        KeyDown += (_, e) =>
+        {
+            int? to = e.Key switch { Key.Left or Key.Down => _value - 2, Key.Right or Key.Up => _value + 2, Key.PageDown => _value - 10, Key.PageUp => _value + 10, Key.Home => 0, Key.End => 100, _ => null };
+            if (to is not { } v) return;
+            e.Handled = true;
+            Move(v, true);
+        };
+        MouseWheel += (_, e) => { e.Handled = true; Move(_value + (e.Delta > 0 ? 2 : -2), true); };
     }
 
     /// <summary>The knob's left offset (the white handle centred on the fill's end, kept fully inside the track).</summary>
@@ -58,23 +66,45 @@ public sealed class PanelSlider : Border
     {
         if (_dragging) return; // the user's drag wins
         _value = Math.Clamp(value, 0, 100);
-        Redraw();
+        Follow(true);
     }
 
-    private void FromMouse(MouseEventArgs e)
+    private void FromMouse(MouseEventArgs e, bool glide)
     {
         if (ActualWidth <= 0) return;
-        var v = (int)Math.Round(Math.Clamp(e.GetPosition(this).X / ActualWidth, 0, 1) * 100);
+        Move((int)Math.Round(Math.Clamp(e.GetPosition(this).X / ActualWidth, 0, 1) * 100), glide);
+    }
+
+    private void Move(int v, bool glide)
+    {
+        v = Math.Clamp(v, 0, 100);
         if (v == _value) return;
         _value = v;
-        Redraw();
+        Follow(glide);
         ValueChanged?.Invoke(v);
+    }
+
+    // Where the knob is drawn: a click or a turn of the wheel sends it there in a moment, a drag keeps it in the hand.
+    private static readonly DependencyProperty ShownProperty = DependencyProperty.Register("Shown", typeof(double), typeof(PanelSlider),
+        new PropertyMetadata(0.0, (d, _) => ((PanelSlider)d).Redraw()));
+
+    private void Follow(bool glide)
+    {
+        if (glide && IsVisible && Motion.On)
+        {
+            BeginAnimation(ShownProperty, new DoubleAnimation(_value, Motion.Quick) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+            return;
+        }
+        BeginAnimation(ShownProperty, null);
+        SetValue(ShownProperty, (double)_value);
+        Redraw();
     }
 
     private void Redraw()
     {
-        _fill.Width = ActualWidth * _value / 100.0;
+        var end = ActualWidth * (double)GetValue(ShownProperty) / 100.0;
+        _dots.Lit = end;
         // Centre the knob on the fill's end, clamped so the whole circle stays inside the rounded track.
-        _knob.Margin = new Thickness(Math.Clamp(_fill.Width - KnobSize / 2, 0, Math.Max(0, ActualWidth - KnobSize)), 0, 0, 0);
+        _knob.Margin = new Thickness(Math.Clamp(end - KnobSize / 2, 0, Math.Max(0, ActualWidth - KnobSize)), 0, 0, 0);
     }
 }

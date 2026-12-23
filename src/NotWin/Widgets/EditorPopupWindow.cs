@@ -26,6 +26,7 @@ public class EditorPopupWindow : Window
         Background = Brushes.Transparent;
         ShowInTaskbar = false;
         Topmost = true;
+        NotWin.Theme.Plate.SetKeys(this, true); // Tab and Enter work in it
         ResizeMode = ResizeMode.NoResize;
         SizeToContent = SizeToContent.Height;
         Width = width;

@@ -259,6 +259,21 @@ public sealed class TrayStatusService : INotifyPropertyChanged, IDisposable
         return _audio.SetMasterScalar(Math.Clamp(percent, 0, 100) / 100f);
     }
 
+    /// <summary>A volume key, as Windows does it: two points up or down, which also ends mute. What is set then.</summary>
+    public (int Percent, bool Muted) OnVolumeKey(Core.Launcher.VolumeKey key)
+    {
+        if (_disposed || _audio is null) return (0, true);
+        var (percent, muted) = key switch
+        {
+            Core.Launcher.VolumeKey.Mute => (VolumePercent, !Muted),
+            Core.Launcher.VolumeKey.Up => (Math.Min(100, VolumePercent + 2), false),
+            _ => (Math.Max(0, VolumePercent - 2), false),
+        };
+        if (percent != VolumePercent && !_audio.SetMasterScalar(percent / 100f) || muted != Muted && !_audio.SetMute(muted)) return (0, true); // no sound device
+        ApplyVolume(percent, muted); // the next key press counts from here, before the callback
+        return (percent, muted);
+    }
+
     // ---- plumbing ----
 
     private bool Set<T>(ref T field, T value, [CallerMemberName] string? name = null)

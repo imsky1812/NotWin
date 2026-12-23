@@ -20,7 +20,7 @@ namespace NotWin.Tools;
 /// screen and copies + saves the result; Settings opens NotWin's settings. Each result shows as a card in the notch. OCR text is never
 /// logged.
 /// </summary>
-public sealed class ToolRunner(NotchController notch, Action openSettings)
+public sealed class ToolRunner(NotchController notch, Action openSettings, string? dataDir = null)
 {
     private bool _busy;
 
@@ -69,17 +69,21 @@ public sealed class ToolRunner(NotchController notch, Action openSettings)
     private async Task GrabTextAsync()
     {
         var pick = await PickAsync(PickMode.Region);
-        if (pick is null) return;
+        if (pick is not null) await CopyTextOf(pick.Shot, "Grab text");
+    }
+
+    private async Task CopyTextOf(BitmapSource shot, string title)
+    {
         var engine = OcrEngine.TryCreateFromUserProfileLanguages();
-        if (engine is null) { notch.NotifyLocal("Grab text", "No text recognition language installed", "text"); return; }
-        using var bitmap = await ToSoftwareBitmapAsync(pick.Shot);
+        if (engine is null) { notch.NotifyLocal(title, "No text recognition language installed", "text"); return; }
+        using var bitmap = await ToSoftwareBitmapAsync(shot);
         var result = await engine.RecognizeAsync(bitmap);
         var text = ToolMath.JoinOcrLines(result.Lines.Select(l => l.Text));
-        if (text.Length == 0) { notch.NotifyLocal("Grab text", "No text found", "text"); return; }
-        if (!SetClipboard(() => Clipboard.SetText(text))) { notch.NotifyLocal("Grab text", "Clipboard is busy", "text"); return; }
+        if (text.Length == 0) { notch.NotifyLocal(title, "No text found", "text"); return; }
+        if (!SetClipboard(() => Clipboard.SetText(text))) { notch.NotifyLocal(title, "Clipboard is busy", "text"); return; }
         var words = ToolMath.WordCount(text);
         Log.Info($"grab text: {words} words");
-        notch.NotifyLocal("Grab text", words == 1 ? "Copied 1 word" : $"Copied {words} words", "text");
+        notch.NotifyLocal(title, words == 1 ? "Copied 1 word" : $"Copied {words} words", "text");
     }
 
     private async Task ColorAsync()
@@ -98,6 +102,60 @@ public sealed class ToolRunner(NotchController notch, Action openSettings)
         var copied = CopyAndSave(pick.Shot);
         Log.Info($"snip saved ({pick.Rect.Right - pick.Rect.Left}x{pick.Rect.Bottom - pick.Rect.Top}), copied={copied}");
         notch.NotifyLocal("Snip", copied ? "Copied and saved to Screenshots" : "Saved to Screenshots", "region");
+    }
+
+    /// <summary>Win+Shift+S: choose a part of the screen, draw on it, and copy, save, read or keep it.</summary>
+    public async void Shot()
+    {
+        if (_busy) return;
+        _busy = true;
+        try { await ShotAsync(); }
+        catch (Exception e)
+        {
+            Log.Error("screenshot failed", e);
+            notch.NotifyLocal("Screenshot", "Something went wrong", "settings");
+        }
+        finally { _busy = false; }
+    }
+
+    private async Task ShotAsync()
+    {
+        ShotAct act;
+        BitmapSource? picture;
+        while (true)
+        {
+            notch.SetSuppressed(true);
+            try
+            {
+                await Task.Delay(120);
+                (act, picture) = await ShotWindow.TakeAsync();
+            }
+            finally { notch.SetSuppressed(false); }
+            if (act != ShotAct.Later) break;
+            await Task.Delay(3000);
+        }
+        if (picture is null) return;
+        Log.Info($"screenshot {act} ({picture.PixelWidth}x{picture.PixelHeight})");
+        switch (act)
+        {
+            case ShotAct.Text: await CopyTextOf(picture, "Copy text"); break;
+            case ShotAct.Copy:
+                // Windows saves every screenshot too, so nothing is lost when the clipboard moves on.
+                notch.NotifyLocal("Screenshot", CopyAndSave(picture) ? "Copied and saved to Screenshots" : "Saved to Screenshots", "region");
+                break;
+            case ShotAct.Save:
+                Save(picture);
+                notch.NotifyLocal("Screenshot", "Saved to Screenshots", "region");
+                break;
+            case ShotAct.Shelf when dataDir is not null:
+                var path = Save(picture);
+                var store = new Core.Shelving.ShelfStore(dataDir);
+                var shelf = Core.Shelving.ShelfList.From(store.Load(), _ => true);
+                var kept = shelf.Add(path);
+                if (kept) store.Save(shelf.Paths);
+                notch.NotifyLocal("Screenshot", kept ? "On the Shelf" : "The Shelf is full, saved to Screenshots", "shelf");
+                break;
+        }
     }
 
     // Draw (user request 2026-11-19): pen on a frozen picture of the screen; Done copies it and saves a PNG.
@@ -121,12 +179,20 @@ public sealed class ToolRunner(NotchController notch, Action openSettings)
     private static bool CopyAndSave(BitmapSource picture)
     {
         var copied = SetClipboard(() => Clipboard.SetImage(picture));
+        Save(picture);
+        return copied;
+    }
+
+    private static string Save(BitmapSource picture)
+    {
         var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "Screenshots");
         Directory.CreateDirectory(dir);
         var encoder = new PngBitmapEncoder();
         encoder.Frames.Add(BitmapFrame.Create(picture));
-        using (var fs = File.Create(Path.Combine(dir, ToolMath.SnipFileName(DateTime.Now)))) encoder.Save(fs);
-        return copied;
+        var path = Path.Combine(dir, ToolMath.SnipFileName(DateTime.Now));
+        for (var n = 2; File.Exists(path); n++) path = Path.Combine(dir, ToolMath.SnipFileName(DateTime.Now).Replace(".png", $" ({n}).png")); // two within a second
+        using (var fs = File.Create(path)) encoder.Save(fs);
+        return path;
     }
 
     private void Phone()

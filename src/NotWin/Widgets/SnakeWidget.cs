@@ -67,7 +67,8 @@ public sealed class SnakeWidget : IDesktopWidget
             Width = side + 12, Height = side + 12, Margin = At(6), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top,
             BorderBrush = WidgetTheme.Text, BorderThickness = new Thickness(1.5), CornerRadius = new CornerRadius(14), Visibility = Visibility.Collapsed, IsHitTestVisible = false,
         };
-        var root = _root = new Grid { Margin = new Thickness(-17.5), Background = Brushes.Transparent, Cursor = Cursors.Hand, Children = { board, _overlay, _ring, _head } };
+        var root = _root = new Theme.PlateGrid { Margin = new Thickness(-17.5), Background = Brushes.Transparent, Cursor = Cursors.Hand, Children = { board, _overlay, _ring, _head } };
+        System.Windows.Automation.AutomationProperties.SetName(root, "Play snake");
         root.MouseLeftButtonUp += (_, e) => { e.Handled = true; Click(); };
         Sync();
         return root;
@@ -219,7 +220,7 @@ public sealed class SnakeWidget : IDesktopWidget
     {
         center.Children.Add(Centered(new DotMatrix { Text = score.ToString(CultureInfo.InvariantCulture), Dot = 5, Gap = 2, Fill = WidgetTheme.Text }));
         center.Children.Add(Centered(newBest
-            ? WidgetTheme.Label("New best", TileChrome.Red)
+            ? WidgetTheme.Label("New best", TileChrome.Accent)
             : WidgetTheme.Label("Best " + best.ToString(CultureInfo.InvariantCulture)), 10));
         center.Children.Add(Centered(WidgetTheme.Label("Space to retry", WidgetTheme.Soft), 4));
     }
@@ -293,12 +294,12 @@ public sealed class SnakeWidget : IDesktopWidget
                 line.Freeze();
                 var ink = over ? Dead : WidgetTheme.Text;
                 dc.DrawGeometry(null, new Pen(ink, pitch * 0.66) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round }, line);
-                if (over) dc.DrawEllipse(TileChrome.Red, null, At(body[0]), pitch * 0.4, pitch * 0.4);
+                if (over) dc.DrawEllipse(TileChrome.Accent, null, At(body[0]), pitch * 0.4, pitch * 0.4);
                 else dc.DrawEllipse(ink, null, At(body[0]), pitch * 0.36, pitch * 0.36);
                 dc.DrawEllipse(WidgetTheme.Popup, null, At(body[0]), pitch * 0.13, pitch * 0.13);
             }
             var pulse = 0.36 + 0.06 * Math.Sin(Pulse * 0.6);
-            dc.DrawEllipse(TileChrome.Red, null, At(game.Food), pitch * pulse, pitch * pulse);
+            dc.DrawEllipse(TileChrome.Accent, null, At(game.Food), pitch * pulse, pitch * pulse);
         }
     }
 }

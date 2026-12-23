@@ -61,6 +61,10 @@ if (Test-Path $outApp) { Remove-Item $outApp -Recurse -Force }
 # The shelf's drag helper runs at normal level (no uiAccess). Published first: if the two share a file, the shell's
 # own publish below is the copy that stays.
 Invoke-Native $dotnet @('publish', (Join-Path $repo 'src/NotWin.DragHelper'), '-c', 'Release', '-o', $outApp)
+# The programs of their own bring a NotWin.exe without uiAccess: also before the shell's own.
+foreach ($program in 'Files', 'Calculator', 'Notepad', 'Tasks', 'Photos') {
+    Invoke-Native $dotnet @('publish', (Join-Path $repo "src/NotWin.$program"), '-c', 'Release', '-o', $outApp)
+}
 # A plain Release build leaves obj/bin output with the normal manifest that publish would reuse (2026-11-20).
 foreach ($stale in 'src/NotWin/obj/Release', 'src/NotWin/bin/Release') {
     $path = Join-Path $repo $stale

@@ -46,28 +46,34 @@ public sealed class NotificationsSection
         var version = ++_version;
         var items = _service.Available ? await _service.GetAllAsync() : [];
         if (version != _version) return; // a newer refresh is on its way
-        Render(NotificationGroups.Build(items));
+        Render(NotificationGroups.Build(items), _service.Available);
     }
 
-    private void Render(IReadOnlyList<NotificationGroup> groups)
+    internal void Render(IReadOnlyList<NotificationGroup> groups, bool available)
     {
         _host.Children.Clear();
 
-        var header = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
+        var header = new DockPanel { Margin = new Thickness(6, 0, 0, 10), LastChildFill = false };
         if (groups.Count > 0)
         {
-            var clear = Label("CLEAR ALL");
-            clear.Cursor = Cursors.Hand;
-            clear.MouseLeftButtonUp += (_, _) => _service.ClearAll();
+            var clear = PanelParts.Pill("Clear all", _service.ClearAll);
             DockPanel.SetDock(clear, System.Windows.Controls.Dock.Right);
             header.Children.Add(clear);
         }
-        header.Children.Add(Label("NOTIFICATIONS"));
+        header.MinHeight = 28;
+        var title = PanelParts.Words("Notifications", 15, strong: true);
+        header.Children.Add(title);
+        if (groups.Count > 0)
+        {
+            var count = new Notch.DotMatrix { Text = Look.Count(groups.Sum(g => g.Count)), Dot = 1.7, Gap = 0.7, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, Margin = new(10, 1, 0, 0) };
+            count.SetResourceReference(Notch.DotMatrix.FillProperty, "Shell.Dim");
+            header.Children.Add(count);
+        }
         _host.Children.Add(header);
 
-        if (!_settings().BannerTipDismissed && _service.Available) _host.Children.Add(BannerTip());
+        if (!_settings().BannerTipDismissed && available) _host.Children.Add(BannerTip());
 
-        if (!_service.Available)
+        if (!available)
         {
             _host.Children.Add(Dim(_service.UnavailableReason switch
             {
@@ -88,15 +94,13 @@ public sealed class NotificationsSection
     {
         var icon = new Border
         {
-            Width = 32, Height = 32, CornerRadius = new CornerRadius(16),
+            Width = 40, Height = 40, CornerRadius = new CornerRadius(13),
             VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 0, 12, 0),
-            Child = new Image { Width = 20, Height = 20, Source = string.IsNullOrEmpty(g.AppId) ? null : _icons.Get(g.AppId, 40) },
-        }.Themed(Border.BackgroundProperty, "Shell.Tile");
-        var title = new TextBlock
-        {
-            Text = g.Count > 1 ? $"{g.AppName}  ·  {g.Count}" : g.AppName, FontSize = 13, FontWeight = FontWeights.SemiBold,
-            TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 0, 20, 0),
-        };
+            Child = new Image { Width = 22, Height = 22, Source = string.IsNullOrEmpty(g.AppId) ? null : _icons.Get(g.AppId, 40) },
+        }.Themed(Border.BackgroundProperty, "Shell.Disc");
+        var when = PanelParts.Mono(RelativeTime(g.LatestTime), 10.5);
+        when.Margin = new Thickness(8, 0, 22, 0); // clear of the close button
+        var title = Look.Columns("* Auto", PanelParts.Words(g.AppName, 13, strong: true), when);
         var summary = new TextBlock
         {
             Text = g.LatestText, FontSize = 12,
@@ -110,7 +114,7 @@ public sealed class NotificationsSection
             var items = new StackPanel { Visibility = Visibility.Collapsed, Margin = new Thickness(0, 4, 0, 0) };
             foreach (var it in g.Items) items.Children.Add(ItemRow(it));
 
-            var toggleLabel = Label($"SHOW ALL · {g.Count}");
+            var toggleLabel = PanelParts.Words($"{g.Count - 1} more", 12, "Shell.Dim");
             var toggle = new Border { Padding = new Thickness(0, 7, 0, 1), Background = Brushes.Transparent, Cursor = Cursors.Hand, Child = toggleLabel };
             toggle.MouseLeftButtonUp += (_, e) =>
             {
@@ -118,7 +122,7 @@ public sealed class NotificationsSection
                 var expand = items.Visibility != Visibility.Visible;
                 items.Visibility = expand ? Visibility.Visible : Visibility.Collapsed;
                 summary.Visibility = expand ? Visibility.Collapsed : Visibility.Visible;
-                toggleLabel.Text = expand ? "SHOW LESS" : $"SHOW ALL · {g.Count}";
+                toggleLabel.Text = expand ? "Show less" : $"{g.Count - 1} more";
             };
             text.Children.Add(items);
             text.Children.Add(toggle);
@@ -128,15 +132,15 @@ public sealed class NotificationsSection
         row.Children.Add(icon);
         row.Children.Add(text);
 
-        var close = new TextBlock
+        var close = new Border
         {
-            Text = "✕", FontSize = 12, Cursor = Cursors.Hand,
-            HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, ToolTip = "Dismiss all",
-        }.Themed(TextBlock.ForegroundProperty, "Shell.Faint");
+            Width = 24, Height = 24, Margin = new(0, -4, -6, 0), Background = Brushes.Transparent,
+            HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Child = PanelParts.Icon("x", 13, "Shell.Dim"),
+        };
 
         var card = new Border
         {
-            CornerRadius = new CornerRadius(18),
+            CornerRadius = new CornerRadius(24),
             Padding = new Thickness(14, 12, 14, 12), Margin = new Thickness(0, 0, 0, 8), Cursor = Cursors.Hand,
             Child = new Grid { Children = { row, close } },
         }.Themed(Border.BackgroundProperty, "Shell.Card");
@@ -148,7 +152,7 @@ public sealed class NotificationsSection
             else _service.OpenApp(g.AppId);
             _closePanel();
         };
-        close.MouseLeftButtonUp += (_, e) => { e.Handled = true; DismissCard(card, g.AppId, () => _service.Remove(g.Ids)); };
+        close.Press($"Dismiss {g.AppName}", () => DismissCard(card, g.AppId, () => _service.Remove(g.Ids)));
         return card;
     }
 
@@ -198,14 +202,14 @@ public sealed class NotificationsSection
         return row;
     }
 
-    // Compact "time ago" for a notification row (mono caps to match the labels): NOW / 4M / 2H / 3D.
+    // Compact "time ago": now / 4 min / 2 h / 3 d.
     private static string RelativeTime(DateTimeOffset t)
     {
         var d = DateTimeOffset.Now - t;
-        if (d < TimeSpan.FromMinutes(1)) return "NOW";
-        if (d < TimeSpan.FromHours(1)) return $"{(int)d.TotalMinutes}M";
-        if (d < TimeSpan.FromDays(1)) return $"{(int)d.TotalHours}H";
-        return $"{(int)d.TotalDays}D";
+        if (d < TimeSpan.FromMinutes(1)) return "now";
+        if (d < TimeSpan.FromHours(1)) return $"{(int)d.TotalMinutes} min";
+        if (d < TimeSpan.FromDays(1)) return $"{(int)d.TotalHours} h";
+        return $"{(int)d.TotalDays} d";
     }
 
     private Border BannerTip()
@@ -224,7 +228,7 @@ public sealed class NotificationsSection
         gotIt.Margin = new Thickness(8, 0, 0, 0);
         return new Border
         {
-            CornerRadius = new CornerRadius(18),
+            CornerRadius = new CornerRadius(24),
             Padding = new Thickness(14, 12, 14, 12), Margin = new Thickness(0, 0, 0, 8),
             Child = new StackPanel
             {
@@ -237,23 +241,9 @@ public sealed class NotificationsSection
         }.Themed(Border.BackgroundProperty, "Shell.Card");
     }
 
-    private static Border Button(string text, Action onClick)
-    {
-        var b = new Border
-        {
-            CornerRadius = new CornerRadius(12),
-            Padding = new Thickness(10, 6, 10, 6), Cursor = Cursors.Hand,
-            Child = new TextBlock { Text = text.ToUpperInvariant(), FontFamily = (FontFamily)Application.Current.FindResource("Font.Mono"), FontSize = 11, FontWeight = FontWeights.Medium },
-        }.Themed(Border.BackgroundProperty, "Shell.Tile");
-        b.MouseLeftButtonUp += (_, _) => onClick();
-        return b;
-    }
+    private static Border Button(string text, Action onClick) => PanelParts.Pill(text, onClick);
 
-    private static TextBlock Label(string text) => new TextBlock
-    {
-        Text = text, FontFamily = (FontFamily)Application.Current.FindResource("Font.Mono"), FontSize = 11,
-        FontWeight = FontWeights.Medium, VerticalAlignment = VerticalAlignment.Center,
-    }.Themed(TextBlock.ForegroundProperty, "Shell.Dim");
+    private static TextBlock Label(string text) => PanelParts.Mono(text, 10.5);
 
     private static TextBlock Dim(string text) => new TextBlock
     {
@@ -268,7 +258,7 @@ public sealed class NotificationsSection
     {
         var box = new Border
         {
-            CornerRadius = new CornerRadius(18),
+            CornerRadius = new CornerRadius(24),
             Padding = new Thickness(14, 20, 14, 20),
             Opacity = 0,
             Child = new TextBlock

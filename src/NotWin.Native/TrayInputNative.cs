@@ -32,6 +32,12 @@ public static unsafe class TrayInputNative
     /// <summary>Win+A (Windows quick settings).</summary>
     public static bool SendQuickSettings() => SendChord(VIRTUAL_KEY.VK_LWIN, VIRTUAL_KEY.VK_A);
 
+    /// <summary>Win+Tab: Windows' own view of the windows and desktops.</summary>
+    public static bool SendTaskView() => SendChord(VIRTUAL_KEY.VK_LWIN, VIRTUAL_KEY.VK_TAB);
+
+    /// <summary>Win+D: every window away, or all back.</summary>
+    public static bool SendShowDesktop() => SendChord(VIRTUAL_KEY.VK_LWIN, VIRTUAL_KEY.VK_D);
+
     // The last foreground window that was NOT the explorer tray: where focus goes back to after the flyout.
     private static nint s_previous;
 

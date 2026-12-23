@@ -56,20 +56,20 @@ public sealed class NotesWidget : IDesktopWidget
         {
             f.Text("Notes", 20, 40, 20, FontWeights.Medium);
             var count = open.Count.ToString(CultureInfo.InvariantCulture);
-            f.Dots(count, 264, 21, 2.8, 1, open.Count > 0 ? WidgetTheme.RedText : WidgetTheme.Dim, At.End);
+            f.Dots(count, 264, 21, 2.8, 1, open.Count > 0 ? WidgetTheme.AccentText : WidgetTheme.Dim, At.End);
             if (list.Count > 5) f.Label($"+{list.Count - 5} more", 264 - Face.DotsWidth(count, 2.8, 1) - 12, 40, null, At.End);
             Rows(f, list.Take(5), 20, 88, 42, 244, 15, true);
         }
         else if (_size.H == 1)
         {
-            f.Circle(27, 31, 6.2, null, open.Count > 0 ? TileChrome.Red : WidgetTheme.Dim, 1.8);
+            f.Circle(27, 31, 6.2, null, open.Count > 0 ? TileChrome.Accent : WidgetTheme.Dim, 1.8);
             f.Label(open.Count > 0 ? "Next" : "Notes", 44, 35);
             if (open.Count > 1) f.Label($"+{open.Count - 1}", 264, 35, WidgetTheme.Text, At.End, 12);
             if (open.Count > 0) f.Lines(open[0].Text, 20, 74, 244, 2, 24, 28);
         }
         else
         {
-            f.Label(open.Count > 0 ? "Next" : "Notes", 24, 38, open.Count > 0 ? WidgetTheme.RedText : null, size: 12);
+            f.Label(open.Count > 0 ? "Next" : "Notes", 24, 38, open.Count > 0 ? WidgetTheme.AccentText : null, size: 12);
             if (open.Count > 0)
             {
                 var text = open[0].Text;
@@ -148,7 +148,7 @@ public sealed class NotesEditorPopup : EditorPopupWindow
     {
         var list = new NotesChecklist(notes, new NotesChecklistTheme
         {
-            Text = WidgetTheme.Text, Dim = WidgetTheme.Dim, Red = TileChrome.Red,
+            Text = WidgetTheme.Text, Dim = WidgetTheme.Dim, Red = TileChrome.Accent,
             Caret = WidgetTheme.Text, Selection = TileChrome.Frozen(0x88, 0x88, 0x88), Font = TileChrome.Font,
         });
         var panel = new DockPanel();

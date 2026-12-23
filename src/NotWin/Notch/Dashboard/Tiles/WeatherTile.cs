@@ -51,7 +51,7 @@ public sealed class WeatherTile : ITileView
         if (place is null || r is null)
         {
             f.Label(place is null ? "Set a city" : "No data yet", f.Width / 2, f.Height / 2 + 3.5, at: At.Middle, size: 10);
-            if (place is null) f.Hit(0, 0, f.Width, f.Height, _openSettings);
+            if (place is null) f.Hit(0, 0, f.Width, f.Height, _openSettings).ToolTip = "Set a city";
             return f;
         }
         var stale = WeatherRules.IsStale(r, DateTimeOffset.Now);

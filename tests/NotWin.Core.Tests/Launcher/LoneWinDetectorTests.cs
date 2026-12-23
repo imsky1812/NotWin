@@ -171,6 +171,28 @@ public sealed class LoneWinDetectorTests
     }
 
     [Fact]
+    public void WinE_WithNotWinFiles_IsOurs_AndStartStaysClosed()
+    {
+        var d = new LoneWinDetector { FilesKey = true };
+        d.OnKey(LWin, true, false);
+        Assert.Equal(new KeyVerdict(Swallow: true, InjectMaskFirst: false, OpenLauncher: false, OpenFiles: true), d.OnKey(KeyE, true, false));
+        Assert.False(d.OnKey(KeyE, true, false).OpenFiles); // held down
+        Assert.True(d.OnKey(KeyE, false, false).Swallow);
+        Assert.Equal(new KeyVerdict(Swallow: false, InjectMaskFirst: true, OpenLauncher: false), d.OnKey(LWin, false, false));
+    }
+
+    [Fact]
+    public void E_WithoutWin_OrWithShift_IsNeverTaken()
+    {
+        var d = new LoneWinDetector { FilesKey = true };
+        Assert.Equal(Nothing, d.OnKey(KeyE, true, false));
+        d.OnKey(KeyE, false, false);
+        d.OnKey(LWin, true, false);
+        d.OnKey(LShift, true, false);
+        Assert.Equal(Nothing, d.OnKey(KeyE, true, false));
+    }
+
+    [Fact]
     public void LetterUpAfterWinReleased_IsStillSwallowed()
     {
         var d = new LoneWinDetector();

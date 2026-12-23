@@ -21,7 +21,7 @@ namespace NotWin.Notch.Dashboard.Tiles;
 public sealed class ShelfTile : ITileView, IFileDropTarget
 {
     private readonly ShelfStore _store;
-    private readonly ShelfList _shelf;
+    private ShelfList _shelf;
     private TileSize _size;
     private Border? _tile;
     private Point _down;
@@ -137,7 +137,7 @@ public sealed class ShelfTile : ITileView, IFileDropTarget
             Child = new TextBlock { Text = "✕", FontSize = 8, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
         };
         chip.Put(x, big ? 134 : 20, big ? 8 : 0);
-        x.MouseLeftButtonUp += (_, e) => { e.Handled = true; _shelf.Remove(index); Save(); };
+        x.MouseLeftButtonUp += (_, e) => { e.Handled = true; Reload(); _shelf.Remove(_shelf.Paths.ToList().IndexOf(path)); Save(); };
         chip.MouseEnter += (_, _) => x.Visibility = Visibility.Visible;
         chip.MouseLeave += (_, _) => x.Visibility = Visibility.Hidden;
         var pressedHere = false;
@@ -189,6 +189,7 @@ public sealed class ShelfTile : ITileView, IFileDropTarget
 
     public void AddFiles(IEnumerable<string> paths)
     {
+        Reload();
         var added = paths.Count(_shelf.Add);
         if (added > 0) Save();
         Log.Info($"shelf: {added} added, {_shelf.Paths.Count} held");
@@ -201,7 +202,14 @@ public sealed class ShelfTile : ITileView, IFileDropTarget
         Fill();
     }
 
-    public void Opened() => Fill();
+    // NotWin Files puts things on the Shelf too. What was held already isn't looked up again: its drive may be asleep.
+    private void Reload()
+    {
+        var held = _shelf.Paths.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        _shelf = ShelfList.From(_store.Load(), p => held.Contains(p) || File.Exists(p) || Directory.Exists(p));
+    }
+
+    public void Opened() { Reload(); Fill(); }
     public void Closed() { }
     public void Dispose() { }
 }

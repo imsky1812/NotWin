@@ -15,7 +15,9 @@ public sealed record LauncherSources(
     Func<string, CancellationToken, Task<IReadOnlyList<LaunchItem>>> FileSearch,
     Func<IReadOnlyList<LaunchItem>> Pinned,
     Func<string, bool> IsPinned,
-    Func<string, bool> IsPinnedToTaskbar = null!);
+    Func<string, bool> IsPinnedToTaskbar = null!,
+    Func<Task<IReadOnlyList<LaunchItem>>>? Recent = null,
+    Func<string, int>? Windows = null);
 
 /// <summary>
 /// The launcher's state. Apps and settings rank synchronously on every keystroke; file rows arrive later
@@ -33,7 +35,8 @@ public sealed class LauncherViewModel : INotifyPropertyChanged
     private IReadOnlyList<LaunchItem> _pinned = [];
     private IReadOnlyList<LaunchItem> _allApps = [];
     private IReadOnlyList<LaunchItem> _files = [];
-    private bool _homeIsSearch; // Start home shows (and selects within) Pinned; Search home shows MostUsed
+    private IReadOnlyList<LaunchItem> _recent = [];
+    private bool _homeIsSearch; // Start home shows (and selects within) Pinned, then Recent; Search home shows MostUsed
     private int _selected = -1;
     private int _version;
     private bool _pointerMoved;
@@ -72,6 +75,46 @@ public sealed class LauncherViewModel : INotifyPropertyChanged
     public IReadOnlyList<LaunchItem> Results { get => _results; private set => Set(ref _results, value); }
     public IReadOnlyList<LaunchItem> MostUsed { get => _mostUsed; private set => Set(ref _mostUsed, value); }
     public IReadOnlyList<LaunchItem> Pinned { get => _pinned; private set => Set(ref _pinned, value); }
+    /// <summary>The files and folders opened last (Start, under the pins). Kept between openings, so Start does not grow under the pointer.</summary>
+    public IReadOnlyList<LaunchItem> Recent { get => _recent; private set => Set(ref _recent, value); }
+
+    /// <summary>Reads the recent files again. Never throws.</summary>
+    public async Task LoadRecentAsync()
+    {
+        if (_src.Recent is not { } read) return;
+        try
+        {
+            var now = await read();
+            if (!now.Select(i => i.Id).SequenceEqual(_recent.Select(i => i.Id), StringComparer.OrdinalIgnoreCase)) Recent = now;
+        }
+        catch (Exception e) { Log.Error("recent files failed", e); }
+    }
+
+    /// <summary>How many windows the app has open.</summary>
+    public int Windows(LaunchItem item) => item.Kind == LaunchKind.App ? _src.Windows?.Invoke(item.Id) ?? 0 : 0;
+
+    private SearchScope _scope;
+
+    /// <summary>Only apps, settings or files. Goes back to all when the field is emptied.</summary>
+    public SearchScope Scope
+    {
+        get => _scope;
+        set
+        {
+            if (_scope == value) return;
+            _scope = value;
+            if (_view == LauncherView.Results) Rerank(keepSelectionId: null);
+            OnChanged();
+        }
+    }
+
+    public const int PinColumns = 6, RecentColumns = 2, SuggestColumns = 3;
+
+    /// <summary>An arrow key on Home, where things stand in rows.</summary>
+    public void MoveHome(HomeMove move) => Selected = _homeIsSearch
+        ? HomeGrid.Move(_selected, move, _mostUsed.Count, SuggestColumns, _recent.Count, RecentColumns)
+        : HomeGrid.Move(_selected, move, _pinned.Count, PinColumns, _recent.Count, RecentColumns);
+
     public IReadOnlyList<LaunchItem> AllApps { get => _allApps; private set => Set(ref _allApps, value); }
 
     /// <summary>True when the item is pinned to Start (drives the right-click menu's Pin/Unpin label).</summary>
@@ -93,6 +136,9 @@ public sealed class LauncherViewModel : INotifyPropertyChanged
         }
     }
 
+    /// <summary>The query is a sum or a measure: its answer comes before all results.</summary>
+    public Core.Calc.Answer? Answer { get; private set; }
+
     public LaunchItem? SelectedItem
     {
         get
@@ -108,7 +154,7 @@ public sealed class LauncherViewModel : INotifyPropertyChanged
     {
         LauncherView.Results => _results,
         LauncherView.AllApps => _allApps,
-        _ => _homeIsSearch ? _mostUsed : _pinned,
+        _ => [.. _homeIsSearch ? _mostUsed : _pinned, .. _recent],
     };
 
     /// <summary>Tells the model which Home surface is showing, so keyboard/hover selection targets the list the user
@@ -179,6 +225,7 @@ public sealed class LauncherViewModel : INotifyPropertyChanged
         _pointerMoved = false;
         _query = "";
         OnChanged(nameof(Query));
+        _scope = SearchScope.All;
         _files = [];
         Results = [];
         AllApps = [];
@@ -195,6 +242,7 @@ public sealed class LauncherViewModel : INotifyPropertyChanged
         _files = [];
         if (string.IsNullOrWhiteSpace(_query))
         {
+            _scope = SearchScope.All;
             Results = [];
             View = LauncherView.Home;
             Selected = -1;
@@ -224,11 +272,18 @@ public sealed class LauncherViewModel : INotifyPropertyChanged
 
     private void Rerank(string? keepSelectionId)
     {
-        Results = SearchRanker.Rank(_query, _src.Searchable().Concat(_files), _src.Usage());
+        var all = _scope == SearchScope.All;
+        Answer = all ? Core.Calc.Answer.For(_query) : null;
+        var found = SearchRanker.Rank(_query, _src.Searchable().Concat(_files).Where(i => _scope.Has(i.Kind)), _src.Usage());
+        if (all && TypedPlace.For(_query, Find) is { } typed) found = [typed, .. found.Where(i => !string.Equals(i.Id, typed.Id, StringComparison.OrdinalIgnoreCase))];
+        Results = Answer is not { } a ? found
+            : [new("answer:0", a.Value, LaunchKind.Answer, a.Copied, []), .. a.More.Select((m, i) => new LaunchItem("answer:" + (i + 1), m.Asked, LaunchKind.Answer, m.Value, [m.Label])), .. found];
         var i = keepSelectionId is null ? -1 : IndexOf(Results, keepSelectionId);
         Selected = i >= 0 ? i : (Results.Count > 0 ? 0 : -1);
         OnChanged(nameof(SelectedItem));
     }
+
+    private static LaunchKind? Find(string path) => System.IO.Directory.Exists(path) ? LaunchKind.Folder : System.IO.File.Exists(path) ? LaunchKind.File : null;
 
     private void CancelFiles()
     {

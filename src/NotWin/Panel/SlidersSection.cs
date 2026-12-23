@@ -1,66 +1,75 @@
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Media;
-using System.Windows.Shapes;
 using NotWin.Core.Panel;
 using NotWin.Dock;
+using NotWin.Notch;
+using NotWin.Theme;
 
 namespace NotWin.Panel;
 
 /// <summary>
-/// The panel's slider rows (mockup .sl): volume + output chip, and brightness (when the display supports it).
+/// The panel's card of sliders: volume (its icon mutes) with the output device, and brightness when the display supports it.
 /// Rows are built once; values refresh each time the panel opens and follow external changes while it is open.
 /// </summary>
 public sealed class SlidersSection
 {
     private readonly TrayStatusService _tray;
-    private readonly AudioOutputService _outputs = new();
+    private readonly AudioOutputService _outputs;
+    private readonly TileList _choices = new() { Margin = new(0, 6, 0, 0) };
+    private readonly Border _sun;
+    private int _bright; // what the sun goes back to
+    private const int Dimmed = 10;
     private readonly PanelSlider _volume = new();
-    private readonly Border _chip;
-    private readonly TextBlock _chipText;
+    private readonly Border _speaker, _output;
+    private readonly DotMatrix _volumeDigits = Digits(), _brightnessDigits = Digits();
     private readonly FrameworkElement _brightnessRow;
     private readonly PanelSlider _brightness = new();
     private readonly BrightnessService _brightnessService;
 
-    public SlidersSection(StackPanel host, TrayStatusService tray, BrightnessService brightness)
+    public SlidersSection(StackPanel host, TrayStatusService tray, BrightnessService brightness) : this(host, tray, brightness, new()) { }
+
+    internal SlidersSection(StackPanel host, TrayStatusService tray, BrightnessService brightness, SoundHands sounds, AudioOutputService? outputs = null)
     {
+        _outputs = outputs ?? new();
+        Apps = new(sounds);
         _tray = tray;
         _brightnessService = brightness;
+        _speaker = PanelParts.Disc(PanelParts.Icon("vol", 18), 34).Press("Mute", () => _tray.OnVolumeKey(Core.Launcher.VolumeKey.Mute));
+        _output = new Border { CornerRadius = new(17), Height = 34, Padding = new(12, 0, 12, 0), Margin = new(0, 6, 0, 0) }.Themed(Border.BackgroundProperty, "Shell.Disc").Press("Switch output device", () => _ = SwitchOutput());
+        _sun = PanelParts.Disc(PanelParts.Icon("sun", 18), 34).Press("Dim the screen", FlipDim);
+        _brightnessRow = Row(_sun, _brightness, _brightnessDigits);
+        host.Children.Add(PanelParts.Card(new StackPanel { Margin = new(12, 8, 12, 12), Children = { Row(_speaker, _volume, _volumeDigits), _brightnessRow, _output, _choices, Apps } }));
 
-        _chipText = new TextBlock
-        {
-            FontFamily = (FontFamily)Application.Current.FindResource("Font.Mono"),
-            FontWeight = FontWeights.Medium, FontSize = 11,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        _chipText.SetResourceReference(TextBlock.ForegroundProperty, "Shell.Text");
-        _chip = new Border
-        {
-            CornerRadius = new CornerRadius(12),
-            Padding = new Thickness(10, 6, 10, 6), Child = _chipText, Cursor = System.Windows.Input.Cursors.Hand,
-            ToolTip = "Switch output device",
-        };
-        _chip.SetResourceReference(Border.BackgroundProperty, "Shell.Tile");
-        _chip.MouseLeftButtonUp += (_, _) => SwitchOutput();
-
-        host.Children.Add(Row(SpeakerGlyph(), _volume, _chip));
-        _brightnessRow = Row(SunGlyph(), _brightness, null);
-        host.Children.Add(_brightnessRow);
-
-        _volume.ValueChanged += v => _tray.SetVolume(v);
-        _brightness.ValueChanged += v => _brightnessService.Set(v);
+        _volume.ValueChanged += v => { _volumeDigits.Text = Look.Count(v); _tray.SetVolume(v); };
+        _brightness.ValueChanged += v => { ShowSun(); _brightnessService.Set(v); };
+        System.Windows.Automation.AutomationProperties.SetName(_volume, "Volume");
+        System.Windows.Automation.AutomationProperties.SetName(_brightness, "Brightness");
+        ShowVolume();
+        ShowSun();
         _tray.PropertyChanged += OnTrayChanged;
         // Headphones plugged in/out while the panel is open: re-read the devices so the chip never shows a stale one.
-        _tray.DefaultDeviceChanged += () => { _outputs.Refresh(); UpdateChip(); };
+        _tray.DefaultDeviceChanged += () => _ = RefreshOutputs();
+    }
+
+    /// <summary>The volume of each program.</summary>
+    internal AppVolumes Apps { get; }
+
+    /// <summary>The panel closed: nothing is read any more.</summary>
+    public void Rest() { Apps.Open(false); _choices.Visibility = Visibility.Collapsed; }
+
+    private static DotMatrix Digits()
+    {
+        var d = new DotMatrix { Dot = 1.7, Gap = 0.7, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+        d.SetResourceReference(DotMatrix.FillProperty, "Shell.Text");
+        return d;
     }
 
     /// <summary>Called when the panel opens: re-read devices, volume and brightness.</summary>
     public void Refresh()
     {
-        _volume.SetValueSilently(_tray.VolumePercent);
-        _outputs.Refresh();
-        UpdateChip();
+        ShowVolume();
+        _ = RefreshOutputs();
         _ = RefreshBrightnessAsync();
     }
 
@@ -68,64 +77,99 @@ public sealed class SlidersSection
     {
         var level = await _brightnessService.GetAsync();
         _brightnessRow.Visibility = level is null ? Visibility.Collapsed : Visibility.Visible;
-        if (level is { } l) _brightness.SetValueSilently(l);
+        if (level is { } l) ShowBrightness(l);
+    }
+
+    /// <summary>A key or Windows changed it.</summary>
+    public void ShowBrightness(int percent)
+    {
+        _brightness.SetValueSilently(percent);
+        ShowSun();
+    }
+
+    private void ShowSun()
+    {
+        _brightnessDigits.Text = Look.Count(_brightness.Value);
+        if (_brightness.Value > Dimmed) _bright = _brightness.Value;
+        var says = _brightness.Value > Dimmed ? "Dim the screen" : "Brighten the screen";
+        _sun.ToolTip = says;
+        System.Windows.Automation.AutomationProperties.SetName(_sun, says);
+    }
+
+    // Down to a dim screen, and back to what it was.
+    private void FlipDim()
+    {
+        var to = _brightness.Value > Dimmed ? Dimmed : _bright > Dimmed ? _bright : 70;
+        ShowBrightness(to);
+        _brightnessService.Set(to);
+    }
+
+    private void ShowVolume()
+    {
+        _volume.SetValueSilently(_tray.VolumePercent);
+        _volumeDigits.Text = Look.Count(_volume.Value);
+        _volume.Opacity = _volumeDigits.Opacity = _tray.Muted ? 0.35 : 1;
+        _speaker.Child = PanelParts.Icon(_tray.Muted ? "mute" : "vol", 18, _tray.Muted ? "Shell.Danger" : "Shell.Text");
+        _speaker.ToolTip = _tray.Muted ? "Unmute" : "Mute";
     }
 
     private void OnTrayChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(TrayStatusService.VolumePercent)) _volume.SetValueSilently(_tray.VolumePercent);
+        if (e.PropertyName is nameof(TrayStatusService.VolumePercent) or nameof(TrayStatusService.Muted)) ShowVolume();
     }
 
-    private void SwitchOutput()
+    // Windows takes a moment to list the devices: the panel opens with the last known one meanwhile.
+    internal async Task RefreshOutputs()
     {
-        _outputs.SwitchToNext();
+        await Task.Run(_outputs.Refresh);
+        UpdateChip();
+    }
+
+    // Between two it goes to the other one; from more the user chooses.
+    internal async Task SwitchOutput()
+    {
+        if (_choices.Visibility == Visibility.Visible) { _choices.Visibility = Visibility.Collapsed; return; }
+        if (_outputs.Outputs.Count > 2) { Choices(); _choices.Visibility = Visibility.Visible; return; }
+        await Task.Run(_outputs.SwitchToNext);
+        UpdateChip();
+    }
+
+    private void Choices()
+    {
+        _choices.Clear();
+        foreach (var o in _outputs.Outputs)
+        {
+            var on = string.Equals(o.Id, _outputs.CurrentId, StringComparison.OrdinalIgnoreCase);
+            _choices.AddRow(o.Name, on ? "Playing" : "Use", on ? null : () => _ = Use(o.Id));
+        }
+    }
+
+    private async Task Use(string id)
+    {
+        _choices.Visibility = Visibility.Collapsed;
+        await Task.Run(() => _outputs.SwitchTo(id));
         UpdateChip();
     }
 
     private void UpdateChip()
     {
-        var current = _outputs.Current;
-        _chipText.Text = AudioOutputs.ShortName(current?.Name ?? "Output").ToUpperInvariant();
-        var canSwitch = _outputs.Outputs.Count > 1;
-        _chip.Opacity = canSwitch ? 1 : 0.55;
-        _chip.IsHitTestVisible = canSwitch;
+        ShowOutput(_outputs.Current?.Name ?? "Output", _outputs.Outputs.Count > 1);
+        if (_choices.Visibility == Visibility.Visible) Choices();
     }
 
-    private static Grid Row(FrameworkElement icon, PanelSlider slider, FrameworkElement? chip)
+    internal void ShowOutput(string full, bool canSwitch)
     {
-        var g = new Grid { Margin = new Thickness(0, 5, 0, 5) };
-        g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        icon.Margin = new Thickness(0, 0, 12, 0);
-        Grid.SetColumn(slider, 1);
-        g.Children.Add(icon);
-        g.Children.Add(slider);
-        if (chip is not null)
-        {
-            chip.Margin = new Thickness(12, 0, 0, 0);
-            Grid.SetColumn(chip, 2);
-            g.Children.Add(chip);
-        }
+        var name = AudioOutputs.ShortName(full);
+        _output.Focusable = canSwitch;
+        var action = PanelParts.Words(!canSwitch ? "" : _outputs.Outputs.Count > 2 ? "Choose" : "Switch", 12, "Shell.Dim");
+        _output.Child = Look.Columns("Auto 10 * Auto", PanelParts.Icon(Core.Notch.LevelCard.IsWorn(name) ? "head" : "vol", 15, "Shell.Dim"), new Border(), PanelParts.Words(name, 12.5), action);
+        _output.IsHitTestVisible = canSwitch;
+    }
+
+    private static Grid Row(FrameworkElement icon, PanelSlider slider, FrameworkElement digits)
+    {
+        var g = Look.Columns("34 12 * 12 38", icon, new Border(), slider, new Border(), digits);
+        g.Margin = new(0, 5, 0, 5);
         return g;
     }
-
-    private static FrameworkElement Glyph(string data)
-    {
-        var path = new Path
-        {
-            Data = Geometry.Parse(data), StrokeThickness = 1.8,
-            StrokeLineJoin = PenLineJoin.Round, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round,
-        };
-        path.SetResourceReference(Shape.StrokeProperty, "Shell.Text"); // follows light / dark
-        return new Viewbox
-        {
-            Width = 18, Height = 18, VerticalAlignment = VerticalAlignment.Center,
-            Child = new Canvas { Width = 24, Height = 24, Children = { path } },
-        };
-    }
-
-    private static FrameworkElement SpeakerGlyph() => Glyph("M4,9 L8,9 L13,5 L13,19 L8,15 L4,15 Z M16.5,8.5 A5,5 0 0 1 16.5,15.5 M19,6 A8.5,8.5 0 0 1 19,18");
-
-    private static FrameworkElement SunGlyph() => Glyph("M12,8 A4,4 0 1 1 11.99,8 M12,2 L12,4 M12,20 L12,22 M2,12 L4,12 M20,12 L22,12 M4.9,4.9 L6.3,6.3 M17.7,17.7 L19.1,19.1 M4.9,19.1 L6.3,17.7 M17.7,6.3 L19.1,4.9");
 }

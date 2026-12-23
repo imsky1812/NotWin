@@ -70,6 +70,7 @@ public sealed class WidgetGalleryTests : IDisposable
                     root.Arrange(new Rect(0, 0, root.Width, root.Height));
                     Pump();
                     root.UpdateLayout();
+                    ReadAloudTests.Check(card, $"{name} {size.W}x{size.H}");
                     problems.AddRange(Problems(card, size.PxW, size.PxH).Select(p => $"{name} {size.W}x{size.H} at {scale:P0}: {p}"));
                     if (output is not null) Save(card, size.PxW, size.PxH, light, Path.Combine(output, $"{(light ? "light" : "dark")}-{name}-{size.W}x{size.H}.png"));
                 }
@@ -81,9 +82,13 @@ public sealed class WidgetGalleryTests : IDisposable
         Assert.True(problems.Count == 0, string.Join("\n", problems));
     });
 
+    private static readonly object OneApplication = new();
+
     /// <summary>The shell's own fonts, for pictures that look like the desktop.</summary>
     internal static void LoadFonts()
     {
+        if (Environment.GetEnvironmentVariable("NOTWIN_ACCENT") is { Length: > 0 } accent) Theme.Accent.Use(accent); // to look at the pictures in another colour
+        lock (OneApplication) // test classes run at the same time, and a process has only one
         if (Application.Current is null)
             new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown }.Resources.MergedDictionaries.Add(
                 new ResourceDictionary { Source = new Uri("pack://application:,,,/NotWin;component/Theme/Tokens.xaml") });

@@ -117,8 +117,8 @@ internal sealed class MediaFace
         _f.Icon("prev", prev.X, prev.Y, size, OnArt);
         _f.Icon("next", next.X, next.Y, size, OnArt);
         if (!_has) foreach (UIElement e in _f.Children.Cast<UIElement>().Skip(from)) e.Opacity = 0.4;
-        _f.Hit(prev.X - 6, prev.Y - 7, size + 12, size + 14, () => _ = _media.PreviousAsync());
-        _f.Hit(next.X - 6, next.Y - 7, size + 12, size + 14, () => _ = _media.NextAsync());
+        _f.Hit(prev.X - 6, prev.Y - 7, size + 12, size + 14, () => _ = _media.PreviousAsync()).ToolTip = "Previous";
+        _f.Hit(next.X - 6, next.Y - 7, size + 12, size + 14, () => _ = _media.NextAsync()).ToolTip = "Next";
     }
 
     /// <summary>The waveform, its middle at <paramref name="y"/>. <paramref name="seeking"/>: see <see cref="SeekBar"/>.</summary>
@@ -126,7 +126,7 @@ internal sealed class MediaFace
     {
         _bar = new DotBar
         {
-            Count = count, Dot = dot, Gap = gap, Wave = 2, HeadScale = 2.1, On = OnArt, Off = OnArtFaint, Accent = TileChrome.Red,
+            Count = count, Dot = dot, Gap = gap, Wave = 2, HeadScale = 2.1, On = OnArt, Off = OnArtFaint, Accent = TileChrome.Accent,
             Lit = _has ? MediaProgress.Dots(Now(_m), _m.Duration, count) : 0, Width = width, Spread = true,
         };
         var tall = dot + 2 * 2 * (dot + gap);

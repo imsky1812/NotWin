@@ -152,6 +152,54 @@ public sealed record DesktopLayout(IReadOnlyList<WidgetPlacement> Widgets)
         return (With(index, p with { X = nx, Y = ny }), true);
     }
 
+    /// <summary>
+    /// With what a widget holds now (its notes, photos, apps) but the look it had here: undoing a move must never bring
+    /// back an old note.
+    /// </summary>
+    public DesktopLayout Keeping(string id, WidgetConfig config)
+    {
+        var i = IndexOf(id);
+        return i < 0 ? this : WithConfig(id, config with { Choice = Widgets[i].Config?.Choice, Shape = Widgets[i].Config?.Shape });
+    }
+
+    /// <summary>
+    /// In another size, where it is or else in the nearest place that is free; null when there is no room for it.
+    /// </summary>
+    public DesktopLayout? Resized(int index, WidgetSize size, int areaW, int areaH)
+    {
+        var p = Widgets[index];
+        if (!WidgetRules.Sizes(p.Kind).Contains(size)) return null;
+        if (p.X + size.PxW <= areaW && p.Y + size.PxH <= areaH && !OverlapsAt(Widgets, index, size, p.X, p.Y)) return With(index, p with { Size = size });
+        (int X, int Y)? best = null;
+        var far = long.MaxValue;
+        for (var y = 0; y + size.PxH <= areaH; y += Snap)
+            for (var x = 0; x + size.PxW <= areaW; x += Snap)
+            {
+                long dx = x - p.X, dy = y - p.Y, d = dx * dx + dy * dy;
+                if (d < far && !OverlapsAt(Widgets, index, size, x, y)) (best, far) = ((x, y), d);
+            }
+        return best is { } at ? With(index, p with { Size = size, X = at.X, Y = at.Y }) : null;
+    }
+
+    /// <summary>
+    /// Everything moved together from the top left, in the order it is read now, without gaps; null when that does not
+    /// fit or changes nothing.
+    /// </summary>
+    public DesktopLayout? Tidied(int areaW, int areaH)
+    {
+        var places = new Dictionary<int, WidgetPlacement>();
+        var done = new List<WidgetPlacement>();
+        foreach (var (p, i) in Widgets.Select((p, i) => (p, i)).OrderBy(t => t.p.Y).ThenBy(t => t.p.X))
+        {
+            if (FirstFree(done, p.Size, areaW, areaH, Snap * 2) is not { } at) return null;
+            var moved = p with { X = at.X, Y = at.Y };
+            done.Add(moved);
+            places[i] = moved;
+        }
+        var tidy = Enumerable.Range(0, Widgets.Count).Select(i => places[i]).ToList();
+        return tidy.SequenceEqual(Widgets) ? null : new(tidy);
+    }
+
     /// <summary>The next allowed size; may overlap (then <see cref="Overlaps"/> flags it until moved).</summary>
     public DesktopLayout CycleSize(int index)
     {
@@ -192,6 +240,18 @@ public sealed record DesktopLayout(IReadOnlyList<WidgetPlacement> Widgets)
         return new DesktopLayout(list);
     }
 
+    /// <summary>
+    /// For an arrangement made on another screen: a widget that ended up on an earlier one moves to the first free
+    /// place. With no room left it stays, flagged as overlapping.
+    /// </summary>
+    public DesktopLayout Settled(int areaW, int areaH)
+    {
+        var list = new List<WidgetPlacement>();
+        foreach (var p in Widgets)
+            list.Add(OverlapsAt(list, -1, p.Size, p.X, p.Y) && FirstFree(list, p.Size, areaW, areaH) is { } free ? p with { X = free.X, Y = free.Y } : p);
+        return new(list);
+    }
+
     /// <summary>A new instance id: 8 lowercase hex characters.</summary>
     public static string NewId(Random rng) => rng.Next().ToString("x8", System.Globalization.CultureInfo.InvariantCulture)[..8];
 
@@ -230,10 +290,10 @@ public sealed record DesktopLayout(IReadOnlyList<WidgetPlacement> Widgets)
         return i < 0 ? this : With(i, Widgets[i] with { Config = config });
     }
 
-    private static (int X, int Y)? FirstFree(IReadOnlyList<WidgetPlacement> list, WidgetSize size, int areaW, int areaH)
+    private static (int X, int Y)? FirstFree(IReadOnlyList<WidgetPlacement> list, WidgetSize size, int areaW, int areaH, int step = Snap)
     {
-        for (var y = 0; y + size.PxH <= areaH; y += Snap)
-            for (var x = 0; x + size.PxW <= areaW; x += Snap)
+        for (var y = 0; y + size.PxH <= areaH; y += step)
+            for (var x = 0; x + size.PxW <= areaW; x += step)
                 if (!OverlapsAt(list, -1, size, x, y)) return (x, y);
         return null;
     }

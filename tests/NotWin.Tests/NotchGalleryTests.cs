@@ -60,6 +60,7 @@ public sealed class NotchGalleryTests : IDisposable
             root.Arrange(new Rect(0, 0, w, h));
             Pump(wait: name.StartsWith("Shelf", StringComparison.Ordinal)); // file sizes are read on another thread
             root.UpdateLayout();
+            ReadAloudTests.Check(root, "notch " + name);
             problems.AddRange(Problems(card, w, h, slack: 0.75, one: !name.StartsWith("o", StringComparison.Ordinal)).Select(p => $"{name} at {scale:P0}: {p}"));
             if (output is not null) Save(card, w, h, light, Path.Combine(output, $"{(light ? "light" : "dark")}-{scale * 100:0}-{name}.png"));
         }
@@ -139,9 +140,9 @@ public sealed class NotchGalleryTests : IDisposable
             var until = DateTime.Now.AddMilliseconds(1300); // the power dots take a second
             while (DateTime.Now < until) { Pump(wait: false); Thread.Sleep(15); }
             if (state == NotchState.Hidden) continue;
-            var pill = (Border)w.FindName("Pill");
+            var pill = (System.Windows.Controls.Border)w.FindName("Pill");
             Assert.Equal(state is NotchState.Resting or NotchState.Music or NotchState.Timer or NotchState.Opening or NotchState.Power or NotchState.Notification ? 1 : 0,
-                pill.Child is Grid g ? g.Children.OfType<Border>().Count(b => b.Opacity > 0.99) : -1);
+                pill.Child is Grid g ? g.Children.OfType<System.Windows.Controls.Border>().Count(b => b.Opacity > 0.99) : -1);
             Save(pill, pill.ActualWidth, pill.ActualHeight, false, Path.Combine(output, $"window-{state}.png"));
         }
         w.Close();

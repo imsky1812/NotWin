@@ -48,6 +48,7 @@ public partial class DockWindow : Window
         Pill.Width = ContentWidth;
         Pill.MouseEnter += (_, _) => HoverChanged?.Invoke(true);
         Pill.MouseLeave += (_, _) => HoverChanged?.Invoke(false);
+        foreach (var b in new[] { StartButton, SearchButton, Arrow }) Theme.Motion.Press(b, (FrameworkElement)b.Child);
         SourceInitialized += OnSourceInitialized;
         SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
         Closed += (_, _) => SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
@@ -88,8 +89,40 @@ public partial class DockWindow : Window
 
     private void OnStartRightUp(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
+        e.Handled = true; // the bar's own menu is for its empty places
         if (sender is FrameworkElement el) StartContext?.Invoke(el);
     }
+
+    /// <summary>An empty place of the bar (or the tray) was right-clicked, at this point on the screen (physical px).</summary>
+    public event Action<Point>? BarContext;
+
+    private void OnBarRightUp(object sender, System.Windows.Input.MouseButtonEventArgs e) => BarContext?.Invoke(Pill.PointToScreen(e.GetPosition(Pill)));
+
+    /// <summary>Another window of the app is wanted: middle click, or Shift+click; true: as administrator (Ctrl+Shift+click).</summary>
+    public event Action<DockItemViewModel, bool>? ItemNewWindow;
+
+    /// <summary>The wheel turned over an app's icon: +1 or -1 for every notch.</summary>
+    public event Action<DockItemViewModel, int>? ItemWheel;
+
+    private void OnItemMouseUp(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton != System.Windows.Input.MouseButton.Middle || sender is not FrameworkElement { DataContext: DockItemViewModel item }) return;
+        e.Handled = true;
+        ItemNewWindow?.Invoke(item, false);
+    }
+
+    private int _wheel;
+
+    private void OnItemWheel(object sender, System.Windows.Input.MouseWheelEventArgs e)
+    {
+        if (sender is not FrameworkElement { DataContext: DockItemViewModel item }) return;
+        e.Handled = true;
+        if (Steps(ref _wheel, e.Delta) is var steps and not 0) ItemWheel?.Invoke(item, steps);
+    }
+
+    /// <summary>A window asked for attention (its handle).</summary>
+    public event Action<nint>? WindowFlashed;
+    private uint _flashMessage;
 
     private void OnTrayUp(object sender, System.Windows.Input.MouseButtonEventArgs e) => TrayClicked?.Invoke();
 
@@ -97,6 +130,44 @@ public partial class DockWindow : Window
     {
         e.Handled = true; // the chevron is part of the tray: do not also open quick settings
         OverflowClicked?.Invoke();
+    }
+
+    /// <summary>The wheel turned over the tray: +1 or -1 for every notch.</summary>
+    public event Action<int>? VolumeWheel;
+    private int _trayWheel;
+
+    private void OnTrayWheel(object sender, System.Windows.Input.MouseWheelEventArgs e)
+    {
+        e.Handled = true;
+        if (Steps(ref _trayWheel, e.Delta) is var steps and not 0) VolumeWheel?.Invoke(steps);
+    }
+
+    // A touchpad sends many small turns: 120 of them are one notch.
+    private static int Steps(ref int sum, int delta)
+    {
+        if (Math.Sign(delta) != Math.Sign(sum)) sum = 0;
+        sum += delta;
+        var steps = sum / 120;
+        sum -= steps * 120;
+        return steps;
+    }
+
+    /// <summary>The middle of the arrow on screen (physical px).</summary>
+    public double ArrowCentre => Arrow.PointToScreen(new Point(Arrow.ActualWidth / 2, 0)).X;
+
+    /// <summary>The arrow points down while its list is open.</summary>
+    public void TurnArrow(bool open) => Theme.Motion.Turn(ArrowTurn, open ? 180 : 0);
+
+    /// <summary>The Start or Search button stays lit while its window is open.</summary>
+    public void ShowOpen(Launcher.LauncherSurface? open)
+    {
+        Light(StartButton, open == Launcher.LauncherSurface.Start);
+        Light(SearchButton, open == Launcher.LauncherSurface.Search);
+        static void Light(System.Windows.Controls.Border b, bool on)
+        {
+            if (on) b.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, "Dock.Active");
+            else b.ClearValue(System.Windows.Controls.Border.BackgroundProperty);
+        }
     }
 
     // --- Drag to rearrange dock items ---
@@ -204,11 +275,21 @@ public partial class DockWindow : Window
             ItemReordered?.Invoke(dragItem, target); // a drag rearranges; it is not a launch
             return;
         }
-        if (sender is FrameworkElement { DataContext: DockItemViewModel item } el) ItemClicked?.Invoke(item, el);
+        if (sender is not FrameworkElement { DataContext: DockItemViewModel item } el) return;
+        // The dock never has the keyboard, so WPF does not know about Shift: ask Windows.
+        if (KeyboardHookNative.IsPhysicallyDown(0x10)) ItemNewWindow?.Invoke(item, KeyboardHookNative.IsPhysicallyDown(0x11));
+        else ItemClicked?.Invoke(item, el);
     }
 
     /// <summary>The pointer is on an app icon (its view model and element) or left one (nulls) — window previews.</summary>
     public event Action<DockItemViewModel?, FrameworkElement?>? ItemHover;
+
+    private void OnItemLoaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is not System.Windows.Controls.Border { Tag: null, Child: System.Windows.Controls.Grid g } slot) return;
+        slot.Tag = this; // loaded can come again
+        Theme.Motion.Press(slot, (FrameworkElement)g.Children[0]);
+    }
 
     private void OnItemEnter(object sender, System.Windows.Input.MouseEventArgs e)
     {
@@ -219,6 +300,7 @@ public partial class DockWindow : Window
 
     private void OnItemRightUp(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
+        e.Handled = true;
         if (sender is FrameworkElement { DataContext: DockItemViewModel item } el) ItemContext?.Invoke(item, el);
     }
 
@@ -279,10 +361,14 @@ public partial class DockWindow : Window
         var hwnd = new WindowInteropHelper(this).Handle;
         DockWindowNative.ApplyDockStyles(hwnd);
         HwndSource.FromHwnd(hwnd)?.AddHook(WndProc);
+        _flashMessage = FlashNative.Listen(hwnd);
+        Log.Info($"dock attention messages={_flashMessage != 0}");
+        Closed += (_, _) => FlashNative.Stop(hwnd);
     }
 
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
+        if (_flashMessage != 0 && msg == _flashMessage && FlashNative.IsFlash(wParam)) WindowFlashed?.Invoke(lParam);
         // Let WPF rescale on DPI changes, then put the dock back where it belongs.
         if (msg is DockWindowNative.WmDpiChanged or DockWindowNative.WmDisplayChange) QueueReposition();
         return IntPtr.Zero;

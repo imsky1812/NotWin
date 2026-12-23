@@ -33,10 +33,10 @@ public sealed class ClipboardService : IDisposable
         _clipsDir = Path.Combine(dataDir, "clips");
         var savedAt = _store.SavedAtUtc();
         var fromBeforeThisBoot = savedAt is { } t && t < (bootTimeUtc ?? DefaultBootTimeUtc)();
-        History = ClipboardHistory.From(fromBeforeThisBoot ? [] : _store.Load());
+        History = ClipboardHistory.From(fromBeforeThisBoot ? _store.Load().Where(i => i.Pinned) : _store.Load());
         if (fromBeforeThisBoot)
         {
-            _store.Save([]); // forget everything copied before this boot (its image files go in CleanStrayFiles below)
+            _store.Save(History.Items); // forget what was copied before this boot, except pins (its image files go in CleanStrayFiles below)
             Log.Info("clipboard history cleared for a new boot");
         }
         CleanStrayFiles();
@@ -46,7 +46,7 @@ public sealed class ClipboardService : IDisposable
         try
         {
             _watcher = new ClipboardWatcher();
-            _watcher.TextCopied += text => { if (History.Add(text)) Touched(); };
+            _watcher.Copied += item => { if (History.Add(item)) Touched(); };
             _watcher.ImageCopied += OnImageCopied;
         }
         catch (Exception e) { Log.Error("clipboard watcher failed to start", e); }
@@ -67,19 +67,20 @@ public sealed class ClipboardService : IDisposable
         id is { Length: > 0 and <= 64 } && id.All(char.IsAsciiLetterOrDigit) ? id + ".png" : null;
 
     /// <summary>A small cached thumbnail of a stored image (null if its file is gone).</summary>
-    public ImageSource? Thumbnail(string id)
+    public ImageSource? Thumbnail(string id, int height = 96)
     {
-        if (_thumbs.TryGetValue(id, out var t)) return t;
+        var key = height == 96 ? id : $"{id}@{height}";
+        if (_thumbs.TryGetValue(key, out var t)) return t;
         try
         {
             var bmp = new BitmapImage();
             bmp.BeginInit();
             bmp.CacheOption = BitmapCacheOption.OnLoad;
-            bmp.DecodePixelHeight = 96;
+            bmp.DecodePixelHeight = height;
             bmp.UriSource = new Uri(ImagePath(id));
             bmp.EndInit();
             bmp.Freeze();
-            return _thumbs[id] = bmp;
+            return _thumbs[key] = bmp;
         }
         catch (Exception) { return null; }
     }
@@ -96,6 +97,8 @@ public sealed class ClipboardService : IDisposable
         if (image is not null) StoreAsync(image);
     }
 
+    private readonly Lock _writing = new();
+
     private void StoreAsync(BitmapSource image)
     {
         if ((long)image.PixelWidth * image.PixelHeight > MaxPixels) { Log.Info("clipboard image too large, not kept"); return; }
@@ -110,7 +113,7 @@ public sealed class ClipboardService : IDisposable
             {
                 var id = Convert.ToHexString(SHA256.HashData(pixels))[..20].ToLowerInvariant();
                 var path = ImagePath(id);
-                if (!File.Exists(path))
+                lock (_writing) if (!File.Exists(path)) // one screenshot is often reported twice
                 {
                     Directory.CreateDirectory(_clipsDir);
                     var frozen = BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgra32, null, pixels, w * 4);
@@ -132,7 +135,8 @@ public sealed class ClipboardService : IDisposable
     }
 
     /// <summary>Puts an item back on the clipboard; the watcher then moves it to the top.</summary>
-    public bool Copy(ClipItem item)
+    /// <param name="plain">The text without its looks.</param>
+    public bool Copy(ClipItem item, bool plain = false)
     {
         if (item.IsImage)
         {
@@ -150,7 +154,31 @@ public sealed class ClipboardService : IDisposable
             catch (Exception e) { Log.Error("clipboard image file unreadable", e); return false; }
             return Set(() => Clipboard.SetImage(image));
         }
-        return item.Text is { } text && Set(() => Clipboard.SetText(text));
+        if (item.Files is { } files)
+        {
+            var list = new System.Collections.Specialized.StringCollection();
+            list.AddRange([.. files]);
+            return Set(() => Clipboard.SetFileDropList(list));
+        }
+        if (item.Text is not { } text) return false;
+        if (plain || item.Html is null && item.Rtf is null) return Set(() => Clipboard.SetText(text));
+        var data = new DataObject();
+        data.SetText(text);
+        if (item.Html is { } html) data.SetData(DataFormats.Html, html);
+        if (item.Rtf is { } rtf) data.SetData(DataFormats.Rtf, rtf);
+        return Set(() => Clipboard.SetDataObject(data, true));
+    }
+
+    public void Pin(ClipItem item, bool on)
+    {
+        History.Pin(item, on);
+        Touched();
+    }
+
+    public void Remove(ClipItem item)
+    {
+        History.Remove(item);
+        Touched();
     }
 
     private static bool Set(Action set)
@@ -187,7 +215,7 @@ public sealed class ClipboardService : IDisposable
     {
         foreach (var gone in History.TakeDropped())
         {
-            _thumbs.Remove(gone.ImageId!);
+            foreach (var key in _thumbs.Keys.Where(k => k.StartsWith(gone.ImageId!, StringComparison.Ordinal)).ToList()) _thumbs.Remove(key);
             try { File.Delete(ImagePath(gone.ImageId!)); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         }

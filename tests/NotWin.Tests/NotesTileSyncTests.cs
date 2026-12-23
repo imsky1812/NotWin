@@ -74,7 +74,7 @@ public sealed class NotesTileSyncTests : IDisposable
 
     private static NotesChecklistTheme Theme() => new()
     {
-        Text = WidgetTheme.Text, Dim = WidgetTheme.Dim, Red = TileChrome.Red,
+        Text = WidgetTheme.Text, Dim = WidgetTheme.Dim, Red = TileChrome.Accent,
         Caret = WidgetTheme.Text, Selection = TileChrome.Frozen(0x88, 0x88, 0x88), Font = TileChrome.Font,
     };
 }

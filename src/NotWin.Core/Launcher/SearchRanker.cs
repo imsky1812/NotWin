@@ -44,7 +44,7 @@ public static class SearchRanker
         return items
             .Select(i => (Item: i, Score: Score(query, i)))
             .Where(x => x.Score > 0)
-            .OrderBy(x => Group(x.Item.Kind))
+            .OrderBy(x => x.Item.Kind == LaunchKind.Command && x.Score == 100 ? -1 : Group(x.Item.Kind)) // "lock" typed in full is meant
             .ThenByDescending(x => x.Score)
             .ThenByDescending(x => usage.TryGetValue(x.Item.Id, out var u) ? u.Count : 0)
             .ThenByDescending(x => usage.TryGetValue(x.Item.Id, out var u) ? u.LastLaunched : DateTimeOffset.MinValue)
@@ -57,7 +57,7 @@ public static class SearchRanker
     private static int Group(LaunchKind k) => k switch
     {
         LaunchKind.App => 0,
-        LaunchKind.Setting => 1,
+        LaunchKind.Setting or LaunchKind.Command => 1,
         _ => 2, // files and folders share a group
     };
 

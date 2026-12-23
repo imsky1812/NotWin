@@ -37,13 +37,13 @@ public static class EditBackdrop
     /// <em>above</em> the widgets, so a widget near the top centre never covers it; the empty (fully transparent) area
     /// passes clicks through to the widgets below, exactly like a bare clock's transparent corners.
     /// </summary>
-    public static FrameworkElement Overlay(double widthDip, double heightDip, Action done, Action<FrameworkElement>? add)
+    public static FrameworkElement Overlay(double widthDip, double heightDip, Action done, Action<FrameworkElement>? add, Action? tidy = null, Action? undo = null)
     {
         // Background left null: a fully transparent per-pixel-alpha pixel passes clicks through to the widget windows below.
-        return new Grid { Width = widthDip, Height = heightDip, Children = { Pill(done, add) } };
+        return new Grid { Width = widthDip, Height = heightDip, Children = { Pill(done, add, tidy, undo) } };
     }
 
-    private static FrameworkElement Pill(Action done, Action<FrameworkElement>? add)
+    private static FrameworkElement Pill(Action done, Action<FrameworkElement>? add, Action? tidy, Action? undo)
     {
         var text = TileChrome.Body("Drag widgets · size chips change size", 13, FontWeights.Medium);
         text.VerticalAlignment = VerticalAlignment.Center;
@@ -55,23 +55,26 @@ public static class EditBackdrop
         };
         button.MouseLeftButtonUp += (_, e) => { e.Handled = true; done(); };
         var row = new StackPanel { Orientation = Orientation.Horizontal, Children = { text } };
-        if (add is not null)
+        void Extra(string says, Action<FrameworkElement> act)
         {
-            var addButton = new Border
+            var extra = new Border
             {
                 BorderBrush = TileChrome.Text, BorderThickness = new Thickness(1.2), CornerRadius = new CornerRadius(14),
-                Padding = new Thickness(12, 4, 14, 4), Margin = new Thickness(14, 0, 0, 0), Cursor = Cursors.Hand,
+                Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(row.Children.Count == 1 ? 14 : 8, 0, 0, 0), Cursor = Cursors.Hand,
                 Background = Brushes.Transparent,
-                Child = new TextBlock { Text = "＋ Add", FontFamily = TileChrome.Font, FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = TileChrome.Text },
+                Child = new TextBlock { Text = says, FontFamily = TileChrome.Font, FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = TileChrome.Text },
             };
-            addButton.MouseLeftButtonUp += (_, e) =>
+            extra.MouseLeftButtonUp += (_, e) =>
             {
                 e.Handled = true;
-                try { add(addButton); }
-                catch (Exception ex) { Log.Error("opening the widget picker failed", ex); } // never crash the shell
+                try { act(extra); }
+                catch (Exception ex) { Log.Error("widget edit button failed", ex); } // never crash the shell
             };
-            row.Children.Add(addButton);
+            row.Children.Add(extra);
         }
+        if (undo is not null) Extra("Undo", _ => undo());
+        if (tidy is not null) Extra("Tidy up", _ => tidy());
+        if (add is not null) Extra("\uFF0B Add", add);
         row.Children.Add(button);
         return new Border
         {
@@ -109,7 +112,7 @@ public sealed class EditChrome
     {
         Outline = new Rectangle
         {
-            Stroke = TileChrome.Red, StrokeThickness = 2 / scale, StrokeDashArray = [4, 3],
+            Stroke = TileChrome.Accent, StrokeThickness = 2 / scale, StrokeDashArray = [4, 3],
             // A round card (a circle photo frame, Plan 13's round tiles) has a round overlap outline too.
             RadiusX = WidgetRules.IsRound(p) ? Math.Min(p.Size.PxW, p.Size.PxH) / 2.0 : 26,
             RadiusY = WidgetRules.IsRound(p) ? Math.Min(p.Size.PxW, p.Size.PxH) / 2.0 : 26,

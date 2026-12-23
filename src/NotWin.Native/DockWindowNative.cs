@@ -65,6 +65,17 @@ public static unsafe class DockWindowNative
         return (new RectI(r.left, r.top, r.right, r.bottom), dpi);
     }
 
+    /// <summary>The monitor at a point (the nearest one): its full bounds and effective DPI.</summary>
+    public static (RectI Bounds, uint Dpi) MonitorAt(PointI p)
+    {
+        var mon = PInvoke.MonitorFromPoint(new System.Drawing.Point(p.X, p.Y), MONITOR_FROM_FLAGS.MONITOR_DEFAULTTONEAREST);
+        var mi = new MONITORINFO { cbSize = (uint)sizeof(MONITORINFO) };
+        if (!PInvoke.GetMonitorInfo(mon, ref mi)) return GetPrimaryMonitor();
+        uint dpi = 96;
+        if (OperatingSystem.IsWindowsVersionAtLeast(10) && PInvoke.GetDpiForMonitor(mon, MONITOR_DPI_TYPE.MDT_EFFECTIVE_DPI, out var dx, out _).Succeeded && dx > 0) dpi = dx;
+        return (new RectI(mi.rcMonitor.left, mi.rcMonitor.top, mi.rcMonitor.right, mi.rcMonitor.bottom), dpi);
+    }
+
     /// <summary>The full bounds of the monitor showing most of <paramref name="r"/> (physical px; the nearest one).</summary>
     public static RectI MonitorOf(RectI r)
     {

@@ -37,11 +37,12 @@ public sealed class QuickPanelController : IDisposable
     public void Open()
     {
         if (_disposed || IsOpen) return;
+        var began = System.Diagnostics.Stopwatch.GetTimestamp();
         try { Opening?.Invoke(); }
         catch (Exception e) { Log.Error("panel section refresh failed", e); }
         _reveal?.SetPanelOpen("panel", true);
         Window.ShowAndFocus();
-        Log.Info("panel opened");
+        Log.Info($"panel opened in {System.Diagnostics.Stopwatch.GetElapsedTime(began).TotalMilliseconds:0} ms");
     }
 
     public void Close()

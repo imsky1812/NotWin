@@ -16,7 +16,7 @@ public sealed class DotRingView : FrameworkElement
     public int Count { get; set; } = 60;
     public double Radius { get; set; } = 40;
     public double Dot { get; set; } = 3;
-    public Brush LitFill { get; set; } = TileChrome.Red;
+    public Brush LitFill { get; set; } = TileChrome.Accent;
     public Brush DimFill { get; set; } = TileChrome.FrozenArgb(0x40, 0xE8, 0xE8, 0xE8);
 
     /// <summary>The last lit dot, larger, in this colour; null = like the others.</summary>

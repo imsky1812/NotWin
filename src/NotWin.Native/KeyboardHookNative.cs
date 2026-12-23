@@ -35,6 +35,22 @@ public static unsafe class KeyboardHookNative
         PInvoke.SendInput(2, inputs, sizeof(INPUT));
     }
 
+    /// <summary>Presses Ctrl+V in the window in front.</summary>
+    public static void SendPaste()
+    {
+        ReadOnlySpan<(ushort Vk, bool Up)> keys = [(0x11, false), (0x56, false), (0x56, true), (0x11, true)];
+        var inputs = stackalloc INPUT[4];
+        for (var i = 0; i < 4; i++)
+        {
+            inputs[i] = default;
+            inputs[i].type = INPUT_TYPE.INPUT_KEYBOARD;
+            inputs[i].Anonymous.ki.wVk = (VIRTUAL_KEY)keys[i].Vk;
+            inputs[i].Anonymous.ki.dwFlags = keys[i].Up ? KEYBD_EVENT_FLAGS.KEYEVENTF_KEYUP : 0;
+            inputs[i].Anonymous.ki.dwExtraInfo = OurMarker;
+        }
+        PInvoke.SendInput(4, inputs, sizeof(INPUT));
+    }
+
     /// <summary>True while the key is physically down (GetAsyncKeyState high bit).</summary>
     public static bool IsPhysicallyDown(uint vk) => (PInvoke.GetAsyncKeyState((int)vk) & 0x8000) != 0;
 

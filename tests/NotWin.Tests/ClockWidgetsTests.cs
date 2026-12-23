@@ -88,7 +88,7 @@ public sealed class ClockWidgetsTests
             var tree = Tree(Laid(w.Build(size), size)).ToList();
             Assert.Equal(["22", "10"], tree.OfType<DotMatrix>().Select(d => d.Text).ToList());
             // The separator is a blinking colon: two red dots between the hours and minutes.
-            var reds = tree.OfType<System.Windows.Shapes.Ellipse>().Where(e => ReferenceEquals(e.Fill, NotWin.Notch.Dashboard.TileChrome.Red)).ToList();
+            var reds = tree.OfType<System.Windows.Shapes.Ellipse>().Where(e => ReferenceEquals(e.Fill, NotWin.Notch.Dashboard.TileChrome.Accent)).ToList();
             Assert.Equal(2, reds.Count);
         }
         w.Dispose();

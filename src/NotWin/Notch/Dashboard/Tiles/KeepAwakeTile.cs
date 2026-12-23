@@ -37,7 +37,9 @@ public sealed class KeepAwakeTile : ITileView
 
     private void Fill()
     {
-        if (_tile is not null) _tile.Child = Draw(_size, _awake.On);
+        if (_tile is null) return;
+        _tile.Child = Draw(_size, _awake.On);
+        System.Windows.Automation.AutomationProperties.SetName(_tile, "Keep awake " + (_awake.On ? "on" : "off"));
     }
 
     internal static Border Draw(TileSize size, bool on)
@@ -47,14 +49,14 @@ public sealed class KeepAwakeTile : ITileView
         {
             if (!on) f.Ring(42, 42, 35, 40, 1.8, 0);
             f.Icon("cup", 29, 29, 26, on ? Brushes.White : null);
-            return DashChrome.Card(f, 42, on ? DashChrome.Red : null);
+            return DashChrome.Card(f, 42, on ? DashChrome.Accent : null);
         }
         var knob = on ? 136 : 42;
-        f.Circle(knob, 42, 35, on ? DashChrome.Red : DashChrome.Disc);
+        f.Circle(knob, 42, 35, on ? DashChrome.Accent : DashChrome.Disc);
         f.Icon("cup", knob - 12, 30, 24, on ? Brushes.White : null);
         var x = on ? 24 : 90;
         f.Text("Awake", x, 41, 14.5, FontWeights.Medium);
-        f.Label(on ? "On" : "Off", x, 56, on ? DashChrome.RedText : null, size: 10);
+        f.Label(on ? "On" : "Off", x, 56, on ? DashChrome.AccentText : null, size: 10);
         return DashChrome.Card(f, 42);
     }
 

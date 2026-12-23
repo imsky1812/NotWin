@@ -226,6 +226,7 @@ public abstract class WidgetPopupWindow : Window
         Background = Brushes.Transparent;
         ShowInTaskbar = false;
         Topmost = true;
+        NotWin.Theme.Plate.SetKeys(this, true); // Tab and Enter work in it
         SizeToContent = SizeToContent.WidthAndHeight;
         ResizeMode = ResizeMode.NoResize;
         Deactivated += (_, _) => CloseIfOpen();

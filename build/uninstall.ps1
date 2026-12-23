@@ -13,7 +13,7 @@ if (-not ([Security.Principal.WindowsPrincipal]$id).IsInRole([Security.Principal
 $install = Join-Path $env:ProgramFiles 'NotWin'
 
 # 1. Stop shell and watchdog
-foreach ($name in 'NotWin', 'NotWin.Watchdog') {
+foreach ($name in 'NotWin', 'NotWin.Watchdog', 'NotWin.Files', 'NotWin.Calculator', 'NotWin.Notepad', 'NotWin.Tasks', 'NotWin.Photos') {
     $procs = @(Get-Process -Name $name -ErrorAction SilentlyContinue)
     if ($procs.Count -gt 0) {
         $procs | Stop-Process -Force

@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- NotWin's own Calculator, Notepad, Tasks and Photos (2026-12-23). One library; each program is only Host\. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.22621.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- Published for one kind of Windows as the programs are: else NotWin and Files are built twice and their files clash. -->
+    <IsRidAgnostic>false</IsRidAgnostic>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Remove="Host\**" />
+    <InternalsVisibleTo Include="NotWin.Tests" />
+    <InternalsVisibleTo Include="NotWin.Calculator" />
+    <InternalsVisibleTo Include="NotWin.Notepad" />
+    <InternalsVisibleTo Include="NotWin.Tasks" />
+    <InternalsVisibleTo Include="NotWin.Photos" />
+    <Using Include="NotWin.Theme" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\NotWin.Core\NotWin.Core.csproj" />
+    <ProjectReference Include="..\NotWin.Native\NotWin.Native.csproj" />
+    <ProjectReference Include="..\NotWin\NotWin.csproj" />
+    <ProjectReference Include="..\NotWin.Files\NotWin.Files.csproj" />
+  </ItemGroup>
+
+</Project>

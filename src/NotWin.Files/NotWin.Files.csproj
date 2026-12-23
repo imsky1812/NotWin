@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The file explorer (user, 2026-12-23): its own process at normal level, never uiAccess. Drag and drop with other apps
+    needs that, and other programs' menu extensions load in here instead of in the shell. Uses NotWin.dll for the fonts,
+    the theme and the dot matrix.
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.22621.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\NotWin\app.ico</ApplicationIcon>
+    <TieredPGO>true</TieredPGO>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="NotWin.Tests" />
+    <InternalsVisibleTo Include="NotWin.Apps" />
+    <Using Include="NotWin.Theme" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\NotWin.Core\NotWin.Core.csproj" />
+    <ProjectReference Include="..\NotWin.Native\NotWin.Native.csproj" />
+    <ProjectReference Include="..\NotWin\NotWin.csproj" />
+  </ItemGroup>
+
+</Project>

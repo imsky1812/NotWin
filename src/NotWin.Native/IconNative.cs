@@ -13,7 +13,30 @@ public static unsafe class IconNative
     /// The item's icon as a square 32-bit top-down BGRA image (straight, non-premultiplied alpha, as measured on this machine),
     /// or null if the shell cannot resolve it. <paramref name="parsingName"/> is a path or "shell:AppsFolder\AUMID".
     /// </summary>
-    public static (int Size, byte[] Bgra)? GetIcon(string parsingName, int size)
+    public static (int Size, byte[] Bgra)? GetIcon(string parsingName, int size) =>
+        // SIIGBF_BIGGERSIZEOK (0x1) | SIIGBF_ICONONLY (0x4)
+        Get(parsingName, size, 0x5) is var (w, h, bgra) ? (Math.Max(w, h), w == h ? bgra : Pad(bgra, w, h)) : null;
+
+    /// <summary>
+    /// A file's picture as Explorer would show it, in its own shape; null when it has none (never its type's icon).
+    /// <paramref name="cachedOnly"/>: only one Windows has already, so a file that lives in the cloud is not downloaded.
+    /// </summary>
+    public static (int Width, int Height, byte[] Bgra)? GetThumbnail(string path, int size, bool cachedOnly = false) =>
+        // SIIGBF_THUMBNAILONLY (0x8) | SIIGBF_INCACHEONLY (0x10)
+        Get(path, size, cachedOnly ? 0x18 : 0x8, askGdi: true);
+
+    /// <summary>The same for a shell item without a path (a photo on a phone).</summary>
+    public static (int Width, int Height, byte[] Bgra)? GetThumbnailOf(object shellItem, int size)
+    {
+        var unknown = System.Runtime.InteropServices.Marshal.GetIUnknownForObject(shellItem);
+        try
+        {
+            return System.Runtime.InteropServices.Marshal.QueryInterface(unknown, IShellItemImageFactory.IID_Guid, out var raw) < 0 ? null : Draw((IShellItemImageFactory*)raw, size, 0x8, true);
+        }
+        finally { System.Runtime.InteropServices.Marshal.Release(unknown); }
+    }
+
+    private static (int Width, int Height, byte[] Bgra)? Get(string parsingName, int size, int flags, bool askGdi = false)
     {
         var iid = IShellItemImageFactory.IID_Guid;
         void* raw;
@@ -24,12 +47,16 @@ public static unsafe class IconNative
         }
         catch { return null; }
 
-        var factory = (IShellItemImageFactory*)raw;
+        return Draw((IShellItemImageFactory*)raw, size, flags, askGdi);
+    }
+
+    // Releases the factory.
+    private static (int Width, int Height, byte[] Bgra)? Draw(IShellItemImageFactory* factory, int size, int flags, bool askGdi)
+    {
         HBITMAP hbm = default;
         try
         {
-            // SIIGBF_BIGGERSIZEOK (0x1) | SIIGBF_ICONONLY (0x4)
-            factory->GetImage(new SIZE { cx = size, cy = size }, (SIIGBF)0x5, &hbm);
+            factory->GetImage(new SIZE { cx = size, cy = size }, (SIIGBF)flags, &hbm);
             if (hbm.IsNull) return null;
 
             DIBSECTION ds;
@@ -38,6 +65,8 @@ public static unsafe class IconNative
             int w = ds.dsBm.bmWidth, h = ds.dsBm.bmHeight;
             if (w <= 0 || h <= 0) return null;
             var stride = w * 4;
+            // The header of a thumbnail says "bottom row first" even when it isn't; GDI knows how the bitmap really lies.
+            if (askGdi) return Rows(hbm, w, h) is { } rows ? (w, h, rows) : null;
             var src = new ReadOnlySpan<byte>(ds.dsBm.bmBits, ds.dsBm.bmWidthBytes * h);
             var dst = new byte[stride * h];
             var bottomUp = ds.dsBmih.biHeight > 0;
@@ -46,7 +75,7 @@ public static unsafe class IconNative
                 var from = (bottomUp ? h - 1 - y : y) * ds.dsBm.bmWidthBytes;
                 src.Slice(from, stride).CopyTo(dst.AsSpan(y * stride, stride));
             }
-            return (w == h ? w : Math.Max(w, h), w == h ? dst : Pad(dst, w, h));
+            return (w, h, dst);
         }
         catch { return null; }
         finally
@@ -55,6 +84,24 @@ public static unsafe class IconNative
             factory->Release();
         }
     }
+
+    private static byte[]? Rows(HBITMAP bitmap, int w, int h)
+    {
+        var header = stackalloc int[12]; // BITMAPINFOHEADER, and room for the masks
+        new Span<int>(header, 12).Clear();
+        (header[0], header[1], header[2], header[3]) = (40, w, -h, 1 | 32 << 16); // minus: top row first
+        var rows = new byte[w * h * 4];
+        var dc = CreateCompatibleDC(0);
+        try
+        {
+            fixed (byte* to = rows) return GetDIBits(dc, (nint)bitmap.Value, 0, (uint)h, to, header, 0) == h ? rows : null;
+        }
+        finally { DeleteDC(dc); }
+    }
+
+    [DllImport("gdi32.dll")] private static extern nint CreateCompatibleDC(nint dc);
+    [DllImport("gdi32.dll")] private static extern int DeleteDC(nint dc);
+    [DllImport("gdi32.dll")] private static extern int GetDIBits(nint dc, nint bitmap, uint start, uint lines, void* bits, void* info, uint usage);
 
     // Non-square results are rare; letterbox into a square so the consumer only handles one shape.
     private static byte[] Pad(byte[] src, int w, int h)

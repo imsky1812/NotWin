@@ -49,7 +49,7 @@ public sealed class NotesTile : ITileView
         var f = Face.Tile(_size);
         var open = _notes.Items.Where(n => !n.Done).ToList();
         var count = Math.Min(open.Count, 99).ToString(CultureInfo.InvariantCulture);
-        var ink = open.Count > 0 ? DashChrome.RedText : DashChrome.Dim;
+        var ink = open.Count > 0 ? DashChrome.AccentText : DashChrome.Dim;
         switch (_size)
         {
             case TileSize.One:
@@ -58,7 +58,7 @@ public sealed class NotesTile : ITileView
                 f.Icon("notes", 57, 57, 15, DashChrome.Dim);
                 break;
             case TileSize.Wide:
-                f.Circle(18, 21.5, 4, null, open.Count > 0 ? DashChrome.Red : DashChrome.Dim, 1.4);
+                f.Circle(18, 21.5, 4, null, open.Count > 0 ? DashChrome.Accent : DashChrome.Dim, 1.4);
                 f.Label(open.Count > 0 ? "Next" : "Notes", 29, 25, size: 10);
                 if (open.Count > 1) f.Label($"+{open.Count - 1}", 164, 25, DashChrome.Text, At.End, 10);
                 if (open.Count > 0) f.Lines(open[0].Text.ReplaceLineEndings(" "), 14, 48, 152, 2, 15, 19);
@@ -83,7 +83,7 @@ public sealed class NotesTile : ITileView
             _notes,
             new NotesChecklistTheme
             {
-                Text = DashChrome.Text, Dim = DashChrome.Dim, Red = DashChrome.Red,
+                Text = DashChrome.Text, Dim = DashChrome.Dim, Red = DashChrome.Accent,
                 Caret = DashChrome.Text, Selection = DashChrome.Frozen(0x55, 0x55, 0x55), Font = DashChrome.Font,
             },
             requestFocus: box =>
@@ -94,9 +94,10 @@ public sealed class NotesTile : ITileView
             endTyping: () => _host().EndTyping());
 
         var root = new DockPanel();
-        var back = new StackPanel { Orientation = Orientation.Horizontal, Background = Brushes.Transparent, Cursor = Cursors.Hand, Margin = new Thickness(4, 0, 4, 8) };
+        var back = new Theme.PlateRow { Orientation = Orientation.Horizontal, Background = Brushes.Transparent, Cursor = Cursors.Hand, Margin = new Thickness(4, 0, 4, 8) };
         back.Children.Add(DashChrome.Body("‹  Notes", 15, FontWeights.Medium));
         back.MouseLeftButtonUp += (_, e) => { e.Handled = true; _host().CloseOverlay(); };
+        System.Windows.Automation.AutomationProperties.SetName(back, "Back");
         DockPanel.SetDock(back, WpfDock.Top);
         root.Children.Add(back);
         root.Children.Add(new Border

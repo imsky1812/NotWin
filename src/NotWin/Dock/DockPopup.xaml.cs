@@ -7,7 +7,12 @@ using NotWin.Native;
 namespace NotWin.Dock;
 
 /// <param name="Checked">null = plain row; true/false = checkable row showing a tick when true.</param>
-public sealed record PopupRow(string Text, Action Invoke, bool? Checked = null);
+/// <param name="Line">A thin line above the row: another group begins.</param>
+/// <param name="Part">Something to use inside the menu (a slider, a heading) in place of a row to choose.</param>
+public sealed record PopupRow(string Text, Action Invoke, bool? Checked = null, bool Line = false, FrameworkElement? Part = null)
+{
+    public bool IsPart => Part is not null;
+}
 
 /// <summary>
 /// A tiny non-activating glass popup (window list / context menu). It stays open until a row is chosen, a mouse
@@ -112,6 +117,7 @@ public partial class DockPopup : Window
     {
         if (e.ChangedButton != MouseButton.Left) return;
         var row = (PopupRow)((FrameworkElement)sender).DataContext;
+        if (row.IsPart) return;
         CloseIfOpen();
         try { row.Invoke(); }
         catch (Exception ex) { Log.Error("popup row failed", ex); }

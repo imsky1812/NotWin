@@ -50,9 +50,37 @@ dashboard, and right-click any widget for **Edit widgets**. Settings is in the s
 **Updating:** run a newer `NotWin-Setup.exe` the same way. Your widgets, notes and settings are kept.
 **Uninstalling:** go to **Settings > Apps > Installed apps > NotWin > Uninstall**. Your taskbar comes back.
 
+## In place of Windows' own
+
+Each of these answers the keys you already use. **Settings > Instead of Windows** gives any of them back to Windows.
+The same card has **Quiet clicks**, off until you want them: a small click when a switch moves or the timer starts or stops.
+
+| | |
+|---|---|
+| **Files** (Win+E) | Tabs, search, undo, zip, the Recycle Bin and quick look |
+| **Alt+Tab** | Live windows, with closing and searching |
+| **Volume and brightness** | A dot scale that comes down from the notch |
+| **Clipboard** (Win+V) | The last 50 copies, with pins and search; paste as text |
+| **Screenshots** (Win+Shift+S) | Region, window, screen or freehand; draw, blur, copy the text |
+| **Tasks** (Ctrl+Shift+Esc) | Apps with their network use, app history, hardware, startup and its impact, services and every process |
+| **Photos** | Photos and videos, with crop, light, drawing, captions, video trimming and a small window on top |
+| **Notepad** | Tabs that come back, find and replace, encodings, printing |
+| **Calculator** | Standard, scientific, programmer, graphs, units, currency and dates; sums work in the launcher too |
+| **Window layouts** | Drag a window to the notch and drop it on a layout |
+
+To open photos, videos or text files with NotWin from everywhere, use **Photos by default** and **Notepad by default**
+in the same Settings card: Windows only lets you choose that yourself. Windows has its own bar of layouts at the top
+of the screen; **Windows' own layouts bar** opens the page where you can turn it off.
+
+## Colours and layouts
+
+**Settings > Theme** has eight accent colours. **Settings > Layouts** keeps the places and sizes of your widgets and
+notch tiles, with the colour, under a name, and saves them to a small `.notwin` file you can give to others. Your
+photos, apps, links and files are never in it.
+
 ## Widgets
 
-Every widget follows the theme. Toggles turn red when they're on. Round widgets sit in circles, the rest in
+Every widget follows the theme. Toggles take the accent colour when they're on. Round widgets sit in circles, the rest in
 rounded cards that snap to a dot grid.
 
 | | |
@@ -80,7 +108,8 @@ The full list:
 | Part | What it does |
 |---|---|
 | **Dock** | Start and search, pinned and running apps, tray (Wi-Fi, volume, battery, clock). Hides until the mouse touches the bottom edge, or stays up. Rest on an app for live window previews. |
-| **Launcher** | Tap **Win**. Search apps, settings and files on this PC (no web), **Most used**, **All apps**, power. |
+| **Start** | Tap **Win**. The time, the day and the weather in dots, the next alarm, pinned apps (drag to rearrange), recent files, **All apps**, power. Type to search. |
+| **Search** | The dock's search button. Apps, settings and files on this PC (nothing is looked up on the web), with a tile for each action: switch to it, open, run as administrator, file location, pin, close, uninstall. Finishes what you type (**Right** takes it), does sums, opens an address or path typed in full, and knows *lock*, *sleep*, *restart*, *shut down*, *dark mode*, *screenshot*, *clipboard* and *quick settings*. **Ctrl+1** to **Ctrl+4** list everything, apps, settings or files. |
 | **Quick settings** | **Win+A** or **Win+N**. Wi-Fi, Bluetooth, volume and output device, brightness, and notifications grouped by app. |
 | **Notch** | A black pill at the top: the time in a serif font, battery, the playing song, new notifications, a running timer, charging. |
 | **Notch dashboard** | Rest the mouse on the notch. Two pages of tiles: Timer, Media, Clipboard, Notes, Shelf, Keep awake, Weather, and tools (Grab text, Color, Snip, Phone, Draw, Settings). **Edit** resizes, removes and adds tiles. |
@@ -127,11 +156,11 @@ notification text, network or device names, or window titles.
 | Do this | To |
 |---|---|
 | Mouse to the bottom edge | Show the dock |
-| **Win** | Open the launcher (type to search, ↑ ↓, **Enter**, **Esc**) |
+| **Win** | Open the launcher (type to search, arrows, **Tab** for the next action, **Enter**, **Esc**) |
 | **Win+A** · **Win+N** · click the tray | Open quick settings and notifications |
 | Rest on the notch | Open the dashboard. The mouse wheel or the dots switch pages, **Esc** closes it |
 | Rest on a dock app | See live previews of its windows. Red ✕ closes one |
-| Right-click a widget | **Edit widgets**: drag, change size, ✕ to remove, **＋ Add** for more |
+| Right-click a widget | Change its size or what it shows, remove it, undo; **Edit widgets**: drag, **Tidy up**, **Undo**, **＋ Add** for more |
 | Right-click the start button | **Settings…**, keep the dock visible, start with Windows, quit |
 
 ## Add your Google Calendar
@@ -217,6 +246,8 @@ copy runs at a time.
      │
   NotWin.Watchdog.exe ─── restores the taskbar if the shell is gone
   NotWin.DragHelper.exe ─ drags shelf files out to other apps
+  NotWin.Files.exe ────── the file explorer (Win+E), at normal rights
+  NotWin.Calculator, .Notepad, .Tasks, .Photos ─ programs of their own, at normal rights
 ```
 
 ```
@@ -225,6 +256,8 @@ src/NotWin.Core/      pure logic (layouts, rules, sun maths, meters, sync, setti
 src/NotWin.Native/    Win32 interop (CsWin32): taskbar, appbar, hooks, icons, wallpaper
 src/NotWin.Watchdog/  restores the taskbar if the shell dies
 src/NotWin.DragHelper/ drag-out for the shelf
+src/NotWin.Files/     the file explorer; Windows does the copying, moving and deleting
+src/NotWin.Apps/      Calculator, Notepad, Tasks and Photos; the four small projects beside it only start them
 src/NotWin.Setup/     the one-file installer: signs NotWin on each PC, installs, uninstalls
 tests/                NotWin.Core.Tests and NotWin.Tests (xUnit), about 970 tests
 build/                build.ps1 · install.ps1 · uninstall.ps1 · make-setup.ps1
@@ -243,6 +276,11 @@ docs/superpowers/     specs and plans for each part
 | `shelf.json` | The files on the shelf (paths, not copies) |
 | `screentime.json` | Minutes the PC was in use per day, for the Screen time widget |
 | `weather.json` · `calendar.dat` | The last weather report; your calendar events, encrypted for your Windows account |
+| `notepad.json` · `notepad-tabs.json` | Notepad's settings, and the text of tabs you have not saved |
+| `photos.json` | Your favourite photos and where you left long videos (paths, not copies) |
+| `calculator.json` · `tasks.json` · `windows.json` | Calculator history, Tasks' settings and window sizes |
+| `appuse.json` | What each program used (processor and network), for Tasks' history |
+| `files.json` · `rates.json` | Files' settings and folder views; the last exchange rates |
 | `launcher-usage.json` | What you open from the launcher, for **Most used** |
 | `log.txt` | Startup and shell events, never personal content |
 

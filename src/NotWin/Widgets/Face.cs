@@ -93,7 +93,7 @@ internal sealed class Face : Canvas
             y += (1 - k) * (DotFont.Rows * (dot + gap) - gap);
             (dot, gap) = (dot * k, gap * k);
         }
-        return Put(new DotMatrix { Text = text, Dot = dot, Gap = gap, Fill = fill ?? Inks.Text, ColonFill = TileChrome.Red }, x, y, at);
+        return Put(new DotMatrix { Text = text, Dot = dot, Gap = gap, Fill = fill ?? Inks.Text, ColonFill = TileChrome.Accent }, x, y, at);
     }
 
     /// <summary>How wide <paramref name="text"/> is in dots.</summary>
@@ -176,7 +176,7 @@ internal sealed class Face : Canvas
             cx - r - dot / 2, cy - r - dot / 2);
 
     public DotTrackView Track(double x, double y, double w, double h, double r, int count, double dot) =>
-        Put(new DotTrackView(w, h, r, count, dot) { On = Inks.Text, Off = Inks.Unlit, Head = TileChrome.Red }, x - dot, y - dot);
+        Put(new DotTrackView(w, h, r, count, dot) { On = Inks.Text, Off = Inks.Unlit, Head = TileChrome.Accent }, x - dot, y - dot);
 
     /// <summary>A ring of short strokes from <paramref name="r1"/> to <paramref name="r2"/>, the first <paramref name="lit"/> lit.</summary>
     public void Ticks(double cx, double cy, double r1, double r2, int count, int lit, double width, Brush on)
@@ -216,6 +216,8 @@ internal sealed class Face : Canvas
         var a = degrees * Math.PI / 180;
         return (cx + r * Math.Sin(a), cy - r * Math.Cos(a));
     }
+
+    protected override System.Windows.Automation.Peers.AutomationPeer? OnCreateAutomationPeer() => Theme.Reading.PeerFor(this);
 
     /// <summary>An unseen area over part of the tile that takes clicks.</summary>
     public Border Hit(double x, double y, double w, double h, Action click)
@@ -293,7 +295,12 @@ public sealed class PlayMark : FrameworkElement
         _r = r;
         _playing = playing;
         Width = Height = 2 * r;
+        Say();
     }
+
+    protected override System.Windows.Automation.Peers.AutomationPeer? OnCreateAutomationPeer() => Theme.Reading.IsButton(this) ? Theme.Reading.PeerFor(this) : null;
+
+    private void Say() => System.Windows.Automation.AutomationProperties.SetName(this, _playing ? "Pause" : "Play");
 
     public Brush Fill { get; init; } = WidgetTheme.Text;
     public Brush Ink { get; init; } = WidgetTheme.Popup;
@@ -305,6 +312,7 @@ public sealed class PlayMark : FrameworkElement
         {
             if (_playing == value) return;
             _playing = value;
+            Say();
             InvalidateVisual();
         }
     }

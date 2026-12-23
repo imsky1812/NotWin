@@ -170,7 +170,7 @@ public sealed class BatteryWidget : IDesktopWidget
         {
             var index = i;
             f.Dot(left + i * 11, y, 6, i == _pages.Current ? WidgetTheme.Text : WidgetTheme.Unlit);
-            f.Hit(left + i * 11 - 5.5, y - 7, 11, 14, () => { _pages.Go(index); Fill(); });
+            f.Hit(left + i * 11 - 5.5, y - 7, 11, 14, () => { _pages.Go(index); Fill(); }).ToolTip = _pages.Devices[index].Name;
         }
     }
 

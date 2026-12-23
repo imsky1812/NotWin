@@ -36,6 +36,7 @@ public static class ToggleBackends
         "mic" => new PrivacyToggle("microphone"),
         "camera" => new PrivacyToggle("webcam"),
         "nightlight" => new NightLightToggle(),
+        "saver" => new SaverToggle(),
         "notifs" => new NotificationPrivacyToggle(notifPrivacy?.Get ?? (() => false), notifPrivacy?.Set ?? (_ => { })),
         _ => new RadioToggle(RadioKind.WiFi, "ms-settings:network-wifi"),
     };

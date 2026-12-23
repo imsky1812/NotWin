@@ -126,8 +126,8 @@ public sealed class AnalogClockWidget : IDesktopWidget
             var (h, m, s) = ClockHands.Angles(_time);
             Hand(dc, h, _r * 0.48, _r * 0.095, _ink);
             Hand(dc, m, _r * 0.7, _r * 0.07, _ink);
-            Hand(dc, s, _r * 0.78, Math.Max(1.6, _r * 0.016), TileChrome.Red);
-            dc.DrawEllipse(TileChrome.Red, null, new Point(_r, _r), _r * 0.055, _r * 0.055);
+            Hand(dc, s, _r * 0.78, Math.Max(1.6, _r * 0.016), TileChrome.Accent);
+            dc.DrawEllipse(TileChrome.Accent, null, new Point(_r, _r), _r * 0.055, _r * 0.055);
         }
 
         private void Hand(DrawingContext dc, double angle, double length, double width, Brush brush)

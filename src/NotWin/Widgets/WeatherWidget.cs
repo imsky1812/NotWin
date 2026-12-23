@@ -139,7 +139,7 @@ public sealed class WeatherWidget : IDesktopWidget
         (double, double) At(int k) => (x, y + k * pitch);
         f.Field(Enumerable.Range(0, Rows).Where(k => k < first || k > last).Select(At), dot, f.Inks.Unlit);
         f.Field(Enumerable.Range(first, last - first + 1).Select(At), dot, f.Inks.Text);
-        if (i == 0) f.Field([At(WeatherScale.Row(r.Temp, days.Max(d => d.High), days.Min(d => d.Low), Rows))], dot * 1.75, TileChrome.Red);
+        if (i == 0) f.Field([At(WeatherScale.Row(r.Temp, days.Max(d => d.High), days.Min(d => d.Low), Rows))], dot * 1.75, TileChrome.Accent);
     }
 
     public void Dispose() => _weather.Changed -= Fill;

@@ -23,16 +23,16 @@ public static class TaskbarNative
     public static bool GetAutoHide()
     {
         var data = NewAppBarData(FindPrimary());
-        var state = (uint)PInvoke.SHAppBarMessage(AbmGetState, ref data);
+        var state = (uint)AppBarNative.Send(AbmGetState, ref data);
         return (state & AbsAutoHide) != 0;
     }
 
     public static void SetAutoHide(bool on)
     {
         var data = NewAppBarData(FindPrimary());
-        var state = (uint)PInvoke.SHAppBarMessage(AbmGetState, ref data);
+        var state = (uint)AppBarNative.Send(AbmGetState, ref data);
         data.lParam = (nint)(on ? (state | AbsAutoHide) : (state & ~AbsAutoHide));
-        PInvoke.SHAppBarMessage(AbmSetState, ref data);
+        AppBarNative.Send(AbmSetState, ref data);
     }
 
     /// <summary>Hides every explorer-owned tray window without waiting for Explorer (see ShowAllWindows).</summary>

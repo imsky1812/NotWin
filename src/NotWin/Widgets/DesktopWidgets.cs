@@ -68,14 +68,16 @@ public sealed class DesktopWidgets : IDisposable
     public bool Editing { get; private set; }
 
     /// <summary>Unscaled layout area (the part of the monitor right/below the origin, with the same margins).</summary>
-    public (int W, int H) Area
+    public (int W, int H) Area => AreaAt(_px);
+
+    /// <summary>The same for another widget size (S, M or L); null: the one now.</summary>
+    public (int W, int H) AreaFor(string? scale) => AreaAt(scale is null ? _px : _px / _scale * ShellSettings.ScaleFactor(scale));
+
+    private (int W, int H) AreaAt(double px)
     {
-        get
-        {
-            var w = (int)((_monitor.Right - _monitor.Left) / _px - OriginX * 2);
-            var h = (int)((_monitor.Bottom - _monitor.Top) / _px - OriginY * 2);
-            return (Math.Max(0, w), Math.Max(0, h));
-        }
+        var w = (int)((_monitor.Right - _monitor.Left) / px - OriginX * 2);
+        var h = (int)((_monitor.Bottom - _monitor.Top) / px - OriginY * 2);
+        return (Math.Max(0, w), Math.Max(0, h));
     }
 
     public void Start()
@@ -119,6 +121,7 @@ public sealed class DesktopWidgets : IDisposable
 
     private void RebuildCore()
     {
+        _settle.Finish();
         Measure();
         var saved = _get();
         _layout = DesktopLayout.Sanitize(saved.WidgetList ?? saved.Widgets, Area.W, Area.H, () => DesktopLayout.NewId(Random.Shared));
@@ -151,7 +154,7 @@ public sealed class DesktopWidgets : IDisposable
                 }
                 if (made is null) continue;
                 var root = WidgetRoots.Fill(null, new Grid(), p.Size, _scale);
-                root.MouseRightButtonUp += (_, e) => OnContext(e);
+                root.MouseRightButtonUp += (_, e) => OnContext(e, id);
                 var wh = new WidgetHost(root);
                 wh.Lost += OnLost;
                 wh.DpiChanged += OnDpiChanged;
@@ -161,19 +164,22 @@ public sealed class DesktopWidgets : IDisposable
                 if (_paused) Safe(() => made.SetPaused(true));
             }
             var widget = slot.Widget;
-            if (!Present(slot, p, NotWin.Theme.Motion.Stagger(shown))) continue;
+            (WidgetSize Size, RectI Rect)? was = _was is { } all && all.TryGetValue(p.Id, out var before) && before.Size.Equals(p.Size) ? before : null;
+            if (!Present(slot, p, NotWin.Theme.Motion.Stagger(shown), still: was is not null)) continue;
             shown++;
             var rect = ScreenRect(p);
             slot.Host.Room = (int)Math.Ceiling(WidgetRoots.Room(p.Size) * _px);
             if (host != 0)
             {
-                try { slot.Host.Attach(host, rect); }
+                var glides = was is { } w && !w.Rect.Equals(rect) && slot.Host.IsAttachedTo(host);
+                try { slot.Host.Attach(host, glides ? was!.Value.Rect : rect); }
                 catch (Exception e)
                 {
                     Log.Error($"widget {p.Kind} could not attach to the desktop", e);
                     StartReattach();
                     continue;
                 }
+                if (glides) _moving.Add((slot.Host.Place, was!.Value.Rect, rect));
             }
             Safe(() => widget.Placed(rect, _monitor));
         }
@@ -181,7 +187,7 @@ public sealed class DesktopWidgets : IDisposable
     }
 
     // Builds the widget's card (its surface and shape, Plan 13) into its window's root; false when the widget failed.
-    private bool Present(Slot slot, WidgetPlacement p, TimeSpan delay = default)
+    private bool Present(Slot slot, WidgetPlacement p, TimeSpan delay = default, bool still = false)
     {
         var widget = slot.Widget;
         FrameworkElement card;
@@ -196,12 +202,13 @@ public sealed class DesktopWidgets : IDisposable
             Log.Error($"widget {p.Kind} failed to build", e);
             return false;
         }
+        if (!Editing) System.Windows.Automation.AutomationProperties.SetName(card, AddPicker.KindName(p.Kind));
         WidgetRoots.Fill(slot.Root, card, p.Size, _scale);
         // Smooth transitions (user 2026-12-03): a card fades and scales in when it is built (desktop shown, a toggle
         // flipped, theme or edit mode changed), and lifts a little under the pointer. Per-second content updates happen
         // inside the widget, not here, so the clock does not animate every tick.
         if (!Editing) NotWin.Theme.Motion.Hover(card);
-        NotWin.Theme.Motion.PopIn(card, fromScale: 0.98, fromY: 0, delay: delay);
+        if (!still) NotWin.Theme.Motion.PopIn(card, fromScale: 0.98, fromY: 0, delay: delay);
         return true;
     }
 
@@ -232,9 +239,26 @@ public sealed class DesktopWidgets : IDisposable
     /// <summary>A full-screen app came to the front or left: every widget pauses / resumes its animation.</summary>
     public void SetFullscreen(bool fullscreen)
     {
-        _paused = fullscreen;
-        foreach (var slot in _slots.Values) Safe(() => slot.Widget.SetPaused(fullscreen));
+        _fullscreen = fullscreen;
+        Rest();
         if (fullscreen) EndEdit();
+    }
+
+    /// <summary>Windows cover the whole desktop: nobody sees the widgets, so they rest too.</summary>
+    public void SetCovered(bool covered)
+    {
+        _covered = covered;
+        Rest();
+    }
+
+    private bool _fullscreen, _covered;
+
+    private void Rest()
+    {
+        var rest = _fullscreen || _covered;
+        if (rest == _paused) return;
+        _paused = rest;
+        foreach (var slot in _slots.Values) Safe(() => slot.Widget.SetPaused(rest));
     }
 
     // A widget's own settings changed (photos, apps): saved without a rebuild (the widget already shows it).
@@ -242,6 +266,7 @@ public sealed class DesktopWidgets : IDisposable
     {
         if (_layout.IndexOf(id) < 0) return;
         _layout = _layout.WithConfig(id, config);
+        for (var i = 0; i < _before.Count; i++) _before[i] = _before[i].Keeping(id, config);
         var saved = _layout;
         _update(s => s with { WidgetList = saved });
     }
@@ -253,11 +278,90 @@ public sealed class DesktopWidgets : IDisposable
         Safe(slot.Widget.Dispose);
     }
 
-    /// <summary>Applies a layout change (edit mode) and saves it.</summary>
-    public void Apply(DesktopLayout layout)
+    /// <summary>Another arrangement altogether (a saved one, or another PC's): what came before it cannot be undone.</summary>
+    public void Replace(DesktopLayout layout)
+    {
+        Apply(layout);
+        ForgetRemoved();
+    }
+
+    private void Apply(DesktopLayout layout)
     {
         _update(s => s with { WidgetList = layout });
         Rebuild();
+    }
+
+    // The same for a change the user just made: a widget that only changes its place goes there from where it was.
+    private void ApplyMoving(DesktopLayout layout)
+    {
+        _settle.Finish();
+        _was = NotWin.Theme.Motion.On && _slots.Count > 0 ? _layout.Widgets.Where(p => _slots.ContainsKey(p.Id)).ToDictionary(p => p.Id, p => (p.Size, ScreenRect(p))) : null;
+        _moving.Clear();
+        try { Apply(layout); }
+        finally { _was = null; }
+    }
+
+    private Dictionary<string, (WidgetSize Size, RectI Rect)>? _was;
+    private readonly List<(Action<RectI> Place, RectI From, RectI To)> _moving = [];
+
+    // Last: showing the edit bar raises every widget at the place it has then.
+    private void Glide()
+    {
+        if (_moving.Count > 0) _settle.Start([.. _moving], 260);
+        _moving.Clear();
+    }
+
+    // ---- changes the user makes, and taking them back
+
+    private readonly List<DesktopLayout> _before = [];
+    private readonly List<(string Id, IDesktopWidget Widget)> _removed = [];
+
+    private void Change(DesktopLayout layout)
+    {
+        Remember();
+        ApplyMoving(layout);
+        if (Editing) ShowBackdrop(); // its Undo button
+        Glide();
+    }
+
+    private void Remember()
+    {
+        _before.Add(_layout);
+        if (_before.Count > 30) _before.RemoveAt(0);
+    }
+
+    /// <summary>Takes back the last move, size, addition or removal.</summary>
+    public void Undo()
+    {
+        if (_before.Count == 0) return;
+        var last = _before[^1];
+        _before.RemoveAt(_before.Count - 1);
+        Log.Info("widget change undone");
+        ApplyMoving(last);
+        if (Editing) ShowBackdrop();
+        Glide();
+    }
+
+    private void Remove(string id)
+    {
+        var i = _layout.IndexOf(id);
+        if (i < 0) return;
+        Log.Info($"widget removed: {_layout.Widgets[i].Kind}");
+        if (_slots.TryGetValue(id, out var slot)) _removed.Add((id, slot.Widget));
+        Change(_layout.Remove(id));
+    }
+
+    // What belongs only to a removed widget (a frame's photos) is deleted once it cannot be brought back.
+    internal void ForgetRemoved()
+    {
+        foreach (var (id, widget) in _removed) if (_layout.IndexOf(id) < 0) Safe(widget.Removed);
+        _removed.Clear();
+        _before.Clear();
+    }
+
+    private void Tidy()
+    {
+        if (_layout.Tidied(Area.W, Area.H) is { } tidy) Change(tidy);
     }
 
     /// <summary>Raised when edit mode starts (true) or ends (false).</summary>
@@ -281,6 +385,7 @@ public sealed class DesktopWidgets : IDisposable
     {
         if (!Editing) return;
         Editing = false;
+        ForgetRemoved();
         _drag = null;
         _settle.Finish();
         ClosePicker();
@@ -313,7 +418,7 @@ public sealed class DesktopWidgets : IDisposable
         _backdrop.Attach(host, _monitor);
         foreach (var slot in _slots.Values) slot.Host.Raise(); // the widgets above the backdrop
         // Top layer: the edit pill, raised above the widgets so no widget ever covers it (user 2026-12-13).
-        _pillOverlay = new WidgetHost(EditBackdrop.Overlay(widthDip, heightDip, EndEdit, ShowPicker));
+        _pillOverlay = new WidgetHost(EditBackdrop.Overlay(widthDip, heightDip, EndEdit, ShowPicker, Tidy, _before.Count > 0 ? Undo : null));
         _pillOverlay.Attach(host, _monitor);
         _pillOverlay.Raise();
     }
@@ -333,7 +438,7 @@ public sealed class DesktopWidgets : IDisposable
             var config = WidgetChoices.ConfigFor(kind, _layout.Widgets); // Plan 13: the next unused toggle, UTC, the light face
             var (layout, _) = _layout.Add(kind, Area.W, Area.H, () => DesktopLayout.NewId(Random.Shared), config);
             Log.Info($"widget added: {kind}");
-            Apply(layout);
+            Change(layout);
         });
     }
 
@@ -351,7 +456,7 @@ public sealed class DesktopWidgets : IDisposable
             if (at < 0) return;
             var config = _layout.Widgets[at].Config ?? new WidgetConfig();
             Log.Info($"widget choice: {p.Kind}");
-            Apply(_layout.WithConfig(id, config with { Choice = choice }));
+            Change(_layout.WithConfig(id, config with { Choice = choice }));
         });
     }
 
@@ -381,7 +486,7 @@ public sealed class DesktopWidgets : IDisposable
             {
                 e.Handled = true;
                 var i = _layout.IndexOf(id);
-                if (i >= 0) Apply(_layout.CycleSize(i)); // may overlap: the outline stays until it is moved
+                if (i >= 0) Change(_layout.CycleSize(i)); // may overlap: the outline stays until it is moved
             };
         if (chrome.ShapeChip is { } shape)
             shape.MouseLeftButtonUp += (_, e) =>
@@ -389,15 +494,12 @@ public sealed class DesktopWidgets : IDisposable
                 e.Handled = true;
                 var i = _layout.IndexOf(id);
                 if (i < 0) return;
-                var config = _layout.Widgets[i].Config ?? new WidgetConfig();
-                Apply(_layout.WithConfig(id, config with { Shape = config.Shape == "circle" ? "square" : "circle" }));
+                SwapShape(id);
             };
         chrome.Close.MouseLeftButtonUp += (_, e) =>
         {
             e.Handled = true;
-            if (_slots.TryGetValue(id, out var slot)) Safe(slot.Widget.Removed);
-            Log.Info($"widget removed: {p.Kind}");
-            Apply(_layout.Remove(id));
+            Remove(id);
         };
         return chrome.Root;
     }
@@ -451,6 +553,8 @@ public sealed class DesktopWidgets : IDisposable
         }
         if (target is { Moved: true } t && i >= 0)
         {
+            var first = _before.Count == 0;
+            if (!t.Layout.Widgets[i].Equals(_layout.Widgets[i])) Remember();
             _layout = t.Layout;
             var saved = _layout;
             _update(s => s with { WidgetList = saved });
@@ -458,6 +562,7 @@ public sealed class DesktopWidgets : IDisposable
             Animate(h.Host, t.Rect, rect);
             d.Chrome.ShowOverlap(_layout.Overlaps(i));
             Safe(() => h.Widget.Placed(rect, _monitor));
+            if (first && _before.Count > 0) ShowBackdrop(); // there is something to undo now
             return;
         }
         // Refused (overlap) or cancelled: back to where it was.
@@ -468,18 +573,60 @@ public sealed class DesktopWidgets : IDisposable
     // 180 ms ease-out slide of the widget window between two screen rectangles (a slide cut short ends at its spot).
     private void Animate(WidgetHost host, RectI from, RectI to) => _settle.Start(host.Place, from, to);
 
-    private void OnContext(MouseButtonEventArgs e)
+    private void SwapShape(string id)
+    {
+        var i = _layout.IndexOf(id);
+        if (i < 0) return;
+        var config = _layout.Widgets[i].Config ?? new WidgetConfig();
+        Change(_layout.WithConfig(id, config with { Shape = config.Shape == "circle" ? "square" : "circle" }));
+    }
+
+    private void OnContext(MouseButtonEventArgs e, string id)
     {
         e.Handled = true;
         _popup?.CloseIfOpen();
         if (DockWindowNative.GetCursorPos() is not { } c) return;
-        var popup = new Dock.DockPopup([Editing ? new Dock.PopupRow("Done editing", EndEdit) : new Dock.PopupRow("Edit widgets", BeginEdit)]);
+        var popup = new Dock.DockPopup(MenuFor(id));
         popup.Dismissed += () => { if (ReferenceEquals(_popup, popup)) _popup = null; };
         _popup = popup;
         popup.ShowAbove(0, c.X, c.Y - 4, _monitor);
     }
 
 
+
+    /// <summary>A widget's right-click menu: what it shows, its sizes, and taking it away, without going through edit mode.</summary>
+    internal IReadOnlyList<Dock.PopupRow> MenuFor(string id)
+    {
+        if (Editing) return [new("Done editing", EndEdit)];
+        var rows = new List<Dock.PopupRow>();
+        var i = _layout.IndexOf(id);
+        if (i >= 0)
+        {
+            var p = _layout.Widgets[i];
+            var sizes = WidgetRules.Sizes(p.Kind);
+            if (sizes.Count > 1)
+                foreach (var size in sizes)
+                {
+                    // A size there is no room for is not offered.
+                    if (size != p.Size && _layout.Resized(i, size, Area.W, Area.H) is null) continue;
+                    rows.Add(new($"{SizeName(size)}  {size.W}\u00D7{size.H}", () => Resize(id, size), size == p.Size));
+                }
+            if (p.Kind == WidgetKind.Photo) rows.Add(new("Round", () => SwapShape(id), p.Config?.Shape == "circle", Line: true));
+            if (WidgetChoices.HasChoice(p.Kind)) rows.Add(new("Choose what it shows", () => ShowChoices(id, ScreenRect(_layout.Widgets[_layout.IndexOf(id)])), Line: true));
+        }
+        rows.Add(new("Edit widgets", BeginEdit, Line: rows.Count > 0));
+        if (i >= 0) rows.Add(new($"Remove {AddPicker.KindName(_layout.Widgets[i].Kind).ToLowerInvariant()}", () => Remove(id)));
+        if (_before.Count > 0) rows.Add(new("Undo the last change", Undo));
+        return rows;
+    }
+
+    private static string SizeName(WidgetSize s) => (s.W * s.H) switch { 1 => "Small", 2 => "Medium", 4 => "Large", _ => "Extra large" };
+
+    private void Resize(string id, WidgetSize size)
+    {
+        var i = _layout.IndexOf(id);
+        if (i >= 0 && _layout.Widgets[i].Size != size && _layout.Resized(i, size, Area.W, Area.H) is { } next) Change(next);
+    }
 
     private void Measure()
     {
@@ -533,6 +680,7 @@ public sealed class DesktopWidgets : IDisposable
     public void Dispose()
     {
         _disposed = true;
+        ForgetRemoved();
         _reattach.Stop();
         _dpiDebounce.Stop();
         _settle.Finish();

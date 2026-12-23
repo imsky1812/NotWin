@@ -1,0 +1,16 @@
+<Project>
+  <!-- One small program around NotWin.Apps: its own name, icon and entry in Windows' lists. Never uiAccess. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.22621.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>NotWin.Apps.Host</RootNamespace>
+    <ApplicationManifest>$(MSBuildThisFileDirectory)app.manifest</ApplicationManifest>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <TieredPGO>true</TieredPGO>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)Program.cs" Link="Program.cs" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)..\NotWin.Apps.csproj" />
+  </ItemGroup>
+</Project>

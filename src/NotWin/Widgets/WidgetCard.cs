@@ -65,7 +65,7 @@ public static class WidgetCard
         var (background, edge) = surface switch
         {
             Surface.Light => (LightBrush, LightEdge),
-            Surface.Red => (TileChrome.Red, EdgeBrush),
+            Surface.Red => (TileChrome.Accent, EdgeBrush),
             _ => (WidgetTheme.Card, WidgetTheme.Edge),
         };
         return new Border

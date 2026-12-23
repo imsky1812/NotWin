@@ -121,11 +121,12 @@ public sealed class AppIndex
     }
 
     /// <summary>Records the launch and opens the item. Never throws; logs the name only (never a file path).</summary>
-    public bool Launch(LaunchItem item)
+    /// <param name="own">Opens NotWin's program instead; when that fails, the item itself is opened.</param>
+    public bool Launch(LaunchItem item, Func<bool>? own = null)
     {
         try { _usage.Record(item.Id, DateTimeOffset.Now); }
         catch (Exception e) { Log.Error("launcher usage save failed", e); }
-        var ok = ShellLinkNative.Open(item.Target);
+        var ok = own?.Invoke() == true || ShellLinkNative.Open(item.Target);
         Log.Info($"launch {item.Kind} ok={ok}" + (ok ? "" : $" error={ShellLinkNative.LastError}")); // never the name (privacy)
         return ok;
     }

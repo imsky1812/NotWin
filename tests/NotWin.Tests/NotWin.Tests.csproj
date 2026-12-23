@@ -22,6 +22,8 @@
     <ProjectReference Include="..\..\src\NotWin\NotWin.csproj" />
     <ProjectReference Include="..\..\src\NotWin.Core\NotWin.Core.csproj" />
     <ProjectReference Include="..\..\src\NotWin.Setup\NotWin.Setup.csproj" />
+    <ProjectReference Include="..\..\src\NotWin.Apps\NotWin.Apps.csproj" />
+    <ProjectReference Include="..\..\src\NotWin.Files\NotWin.Files.csproj" />
   </ItemGroup>
 
 </Project>

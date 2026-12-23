@@ -26,7 +26,7 @@ public sealed class WindowPreviewCard
     public const double CellWidth = PreviewRules.MaxW, CellGap = 12, AreaHeight = PreviewRules.MaxH;
     // Colours follow light / dark (user 2026-11-26): Shell.Glass card, Shell.Tile picture area, Shell.Text titles.
     private readonly List<PreviewCell> _cells = [];
-    private readonly List<DwmThumbnail> _thumbs = [];
+    private readonly List<(DwmThumbnail Picture, RectI At)> _thumbs = [];
     private readonly StackPanel _row = new() { Orientation = Orientation.Horizontal };
     private Window? _window;
     private RectI _anchor;
@@ -108,7 +108,8 @@ public sealed class WindowPreviewCard
             w.Closed += (_, _) =>
             {
                 if (!ReferenceEquals(_window, w)) return; // Close() did it and has already told everyone
-                foreach (var t in _thumbs) t.Dispose();
+                _rise.Stop();
+                foreach (var (t, _) in _thumbs) t.Dispose();
                 _thumbs.Clear();
                 _window = null;
                 Closed?.Invoke();
@@ -124,11 +125,39 @@ public sealed class WindowPreviewCard
             };
             _window = w;
             w.Show();
+            w.UpdateLayout();
+            Rise(w);
+            return;
         }
+        _rise.Finish();
         _window.UpdateLayout();
         Position();
         PlaceThumbs();
     }
+
+    private readonly Widgets.WidgetSlide _rise = new();
+
+    // It comes up out of the dock as it fades in; the live pictures are Windows' own and fade beside it.
+    private void Rise(Window w)
+    {
+        var to = Place();
+        if (to is not { } end || !Motion.On) { Position(); PlaceThumbs(); return; }
+        var way = (int)Math.Round(12 * VisualTreeHelper.GetDpi(w).DpiScaleX);
+        var h = new WindowInteropHelper(w).Handle;
+        var start = new RectI(end.Left, end.Top + way, end.Right, end.Bottom + way);
+        DockWindowNative.PlaceTopmost(h, start);
+        _seen = 0;
+        PlaceThumbs();
+        Motion.Arrive((UIElement)w.Content);
+        _rise.Start(r =>
+        {
+            DockWindowNative.PlaceTopmost(h, r);
+            _seen = (byte)(255 - 255 * (r.Top - end.Top) / way);
+            foreach (var (t, at) in _thumbs) t.Place(at, opacity: _seen);
+        }, start, end, 150);
+    }
+
+    private byte _seen = 255;
 
     /// <summary>The app's windows changed: drop the closed ones (the card closes when none are left).</summary>
     public void Refresh(IReadOnlyList<AppWindow> windows)
@@ -137,6 +166,7 @@ public sealed class WindowPreviewCard
         if (windows.Select(w => w.Handle).SequenceEqual(_cells.Select(c => c.Hwnd))) return;
         Build(windows);
         if (_window is null) return;
+        _rise.Finish();
         _window.UpdateLayout();
         Position();
         PlaceThumbs();
@@ -151,7 +181,8 @@ public sealed class WindowPreviewCard
 
     public void Close()
     {
-        foreach (var t in _thumbs) t.Dispose();
+        _rise.Stop();
+        foreach (var (t, _) in _thumbs) t.Dispose();
         _thumbs.Clear();
         var w = _window;
         _window = null;
@@ -162,22 +193,26 @@ public sealed class WindowPreviewCard
     // Centred above the item, inside the monitor, 10 px above the dock.
     private void Position()
     {
-        if (_window is null) return;
-        var h = new WindowInteropHelper(_window).Handle;
+        if (_window is { } w && Place() is { } to) DockWindowNative.PlaceTopmost(new WindowInteropHelper(w).Handle, to);
+    }
+
+    private RectI? Place()
+    {
+        if (_window is null) return null;
         var scale = VisualTreeHelper.GetDpi(_window).DpiScaleX;
         var wPx = (int)Math.Ceiling(_window.ActualWidth * scale);
         var hPx = (int)Math.Ceiling(_window.ActualHeight * scale);
         var (mon, _) = DockWindowNative.GetPrimaryMonitor();
         var left = Math.Clamp((_anchor.Left + _anchor.Right) / 2 - wPx / 2, mon.Left + 8, Math.Max(mon.Left + 8, mon.Right - wPx - 8));
         var bottom = _anchor.Top - (int)Math.Round(10 * scale);
-        DockWindowNative.PlaceTopmost(h, new RectI(left, bottom - hPx, left + wPx, bottom));
+        return new RectI(left, bottom - hPx, left + wPx, bottom);
     }
 
     // One live picture per cell, fit inside its area (client px), hidden when scrolled out of view.
     private void PlaceThumbs()
     {
         if (_window is null) return;
-        foreach (var t in _thumbs) t.Dispose();
+        foreach (var (t, _) in _thumbs) t.Dispose();
         _thumbs.Clear();
         var h = new WindowInteropHelper(_window).Handle;
         var scale = VisualTreeHelper.GetDpi(_window).DpiScaleX;
@@ -191,9 +226,9 @@ public sealed class WindowPreviewCard
             var topLeft = c.Area.TransformToAncestor(root).Transform(new Point((CellWidth - fw) / 2, (AreaHeight - fh) / 2));
             var r = new Rect(topLeft, new Size(fw, fh));
             if (!viewport.Contains(r.TopLeft) || !viewport.Contains(r.BottomRight)) { thumb.Dispose(); continue; }
-            thumb.Place(new RectI((int)Math.Round(r.Left * scale), (int)Math.Round(r.Top * scale),
-                (int)Math.Round(r.Right * scale), (int)Math.Round(r.Bottom * scale)));
-            _thumbs.Add(thumb);
+            var at = new RectI((int)Math.Round(r.Left * scale), (int)Math.Round(r.Top * scale), (int)Math.Round(r.Right * scale), (int)Math.Round(r.Bottom * scale));
+            thumb.Place(at, opacity: _seen);
+            _thumbs.Add((thumb, at));
         }
     }
 }

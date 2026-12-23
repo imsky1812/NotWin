@@ -27,6 +27,7 @@ public sealed class MediaWidget : IDesktopWidget
     private Border? _host;
     private MediaFace? _face;
     private WidgetSize _size;
+    private bool _paused;
     private bool _seeking; // no redraw while the dots are being dragged
 
     public MediaWidget(MediaSessionService media)
@@ -58,9 +59,16 @@ public sealed class MediaWidget : IDesktopWidget
         if (!_seeking) _face?.Tick();
     }
 
+    public void SetPaused(bool paused)
+    {
+        _paused = paused;
+        if (!paused) TickProgress();
+        Arm();
+    }
+
     private void Arm()
     {
-        if (_media.Current.Playing && _host is not null) _progress.Start();
+        if (_media.Current.Playing && _host is not null && !_paused) _progress.Start();
         else _progress.Stop();
     }
 

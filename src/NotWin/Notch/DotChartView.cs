@@ -23,7 +23,7 @@ public sealed class DotChartView : FrameworkElement
     public double ColumnGap { get; set; } = 2;
     public Brush On { get; set; } = TileChrome.Text;
     public Brush Off { get; set; } = TileChrome.FrozenArgb(0x26, 0xE8, 0xE8, 0xE8);
-    public Brush Accent { get; set; } = TileChrome.Red;
+    public Brush Accent { get; set; } = TileChrome.Accent;
     public int AccentColumn { get; set; } = -1;
 
     public IReadOnlyList<int> Columns

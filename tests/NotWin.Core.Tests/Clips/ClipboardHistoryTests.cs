@@ -80,7 +80,7 @@ public sealed class ClipboardHistoryTests
         Assert.True(h.AddImage("img1", 1920, 1080));
         h.Add("more");
         Assert.True(h.AddImage("img1", 1920, 1080));
-        Assert.Equal(ClipItem.OfImage("img1", 1920, 1080), h.Items[0]);
+        Assert.Equal(ClipItem.OfImage("img1", 1920, 1080), h.Items[0] with { At = null });
         Assert.Equal(3, h.Items.Count);
         Assert.True(h.Items[0].IsImage);
     }

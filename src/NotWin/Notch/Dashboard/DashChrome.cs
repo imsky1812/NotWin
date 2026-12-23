@@ -40,6 +40,7 @@ public static class DashChrome
     public static Brush ChipHover => Light ? Frozen(0xDA, 0xDA, 0xDA) : Frozen(0x26, 0x26, 0x26);
 
     public static Brush Red => TileChrome.Red;
+    public static Brush Accent => TileChrome.Accent;
 
     /// <summary>A notch tile, and the discs and chips on it (Settings and the update window keep <see cref="TileBrush"/>).</summary>
     public static Brush CardFill => Light ? LightTile : DarkCard;
@@ -54,6 +55,9 @@ public static class DashChrome
 
     /// <summary>Red for small text and digits (Nothing red itself is too dark to read on a dark tile).</summary>
     public static Brush RedText => Light ? LightRed : DarkRed;
+
+    /// <summary>The accent for small text and digits.</summary>
+    public static Brush AccentText => Light ? Theme.Accent.OnLight : Theme.Accent.OnDark;
 
     /// <summary>Charging.</summary>
     public static Brush Green => Light ? LightGreen : TileChrome.Green;
@@ -113,17 +117,24 @@ public static class DashChrome
     public static TextBlock Body(string text, double size, FontWeight weight, Brush? brush = null) => TileChrome.Body(text, size, weight, brush ?? Text);
 
     /// <summary>Toggle switch 40×24 in the theme's colours.</summary>
-    public static Border Toggle(bool on)
+    /// <param name="moved">It was just switched: the knob slides over and the colours change with it.</param>
+    public static Border Toggle(bool on, bool moved = false)
     {
         var knob = new Ellipse
         {
             Width = 18, Height = 18, Fill = on ? Dark : Text,
             HorizontalAlignment = on ? HorizontalAlignment.Right : HorizontalAlignment.Left, Margin = new Thickness(3),
         };
-        return new Border
+        var look = new Border
         {
             Width = 40, Height = 24, CornerRadius = new CornerRadius(12), Background = on ? Text : (Light ? LightOff : DarkOff),
             Child = new Grid { Children = { knob } }, Cursor = System.Windows.Input.Cursors.Hand,
         };
+        Theme.Plate.SetPressable(look, false); // the row it is in is what is pressed
+        if (!moved || !Theme.Motion.On) return look;
+        Theme.Motion.Slide(knob, on ? -16 : 16);
+        Theme.Shade.From(knob, Shape.FillProperty, ((SolidColorBrush)(on ? Text : Dark)).Color, Theme.Motion.Quick);
+        Theme.Shade.From(look, Border.BackgroundProperty, ((SolidColorBrush)(on ? (Light ? LightOff : DarkOff) : Text)).Color, Theme.Motion.Quick);
+        return look;
     }
 }

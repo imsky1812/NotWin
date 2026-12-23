@@ -84,7 +84,7 @@ public sealed class WorldClockWidget : IDesktopWidget
             (double, double) At24(double h) => Face.Polar(68, 68, 57, h * 15 + 180);
             f.Field(hours.Where(h => !Day(h)).Select(At24), 2.6, WidgetTheme.Unlit);
             f.Field(hours.Where(Day).Select(At24), 2.6, WidgetTheme.Text);
-            f.Field([At24(there.TimeOfDay.TotalHours)], 6.2, TileChrome.Red);
+            f.Field([At24(there.TimeOfDay.TotalHours)], 6.2, TileChrome.Accent);
             f.Label(name, 68, 50, WidgetTheme.Text, At.Middle, name.Length > 9 ? 10 : 11);
             f.Dots(time, 68, 59, 2.5, 1, at: At.Middle);
             f.Label(difference, 68, 97, at: At.Middle, size: 10);
@@ -98,8 +98,8 @@ public sealed class WorldClockWidget : IDesktopWidget
             if (city is { } p)
             {
                 var (x, y) = DotMap.At(p.Lon, p.Lat, 126);
-                f.Circle(142 + x, 44 + y, 7, null, TileChrome.Red, 1.2);
-                f.Dot(142 + x, 44 + y, 5.5, TileChrome.Red);
+                f.Circle(142 + x, 44 + y, 7, null, TileChrome.Accent, 1.2);
+                f.Dot(142 + x, 44 + y, 5.5, TileChrome.Accent);
             }
         }
         _host.Child = f;

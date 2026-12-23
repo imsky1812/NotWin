@@ -51,6 +51,7 @@ public sealed class AlarmRingWindow : Window
         ShowInTaskbar = false;
         ShowActivated = false;
         Topmost = true;
+        NotWin.Theme.Plate.SetKeys(this, true); // Tab and Enter work in it
         ResizeMode = ResizeMode.NoResize;
         SizeToContent = SizeToContent.WidthAndHeight;
         Opacity = 0; // shown once it sits in its place (Plan 10: it used to appear elsewhere and jump)
@@ -59,14 +60,14 @@ public sealed class AlarmRingWindow : Window
         var time = TileChrome.Body(AlarmLook.Time(alarm), 34, FontWeights.SemiBold);
         time.Margin = new Thickness(0, 2, 0, 12);
         time.HorizontalAlignment = HorizontalAlignment.Center;
-        var label = TileChrome.Label("ALARM", TileChrome.Red);
+        var label = TileChrome.Label("ALARM", TileChrome.Accent);
         label.HorizontalAlignment = HorizontalAlignment.Center;
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
         buttons.Children.Add(AlarmLook.Pill("Snooze 5 min", false, snooze));
         buttons.Children.Add(AlarmLook.Pill("Stop", true, stop));
         Content = new Border
         {
-            Background = WidgetCard.CardBrush, BorderBrush = TileChrome.Red, BorderThickness = new Thickness(1.5),
+            Background = WidgetCard.CardBrush, BorderBrush = TileChrome.Accent, BorderThickness = new Thickness(1.5),
             CornerRadius = new CornerRadius(26), Padding = new Thickness(22, 16, 22, 18), MinWidth = 260,
             Child = new StackPanel { Children = { label, time, buttons } },
         };
@@ -153,12 +154,12 @@ public sealed class AlarmWidget : IDesktopWidget
             : _alarms.SnoozedUntil is { } z ? "SNOOZED " + AlarmFace.In(z, now)["IN ".Length..]
             : alarm is null ? "TAP TO ADD"
             : AlarmRules.NextRing(alarm, now) is { } at ? AlarmFace.In(at, now) : "OFF";
-        var whenInk = ringing is not null ? WidgetTheme.RedText : null;
+        var whenInk = ringing is not null ? WidgetTheme.AccentText : null;
         var f = Face.Card(_size);
         if (_size.W == 1)
         {
             f.Icon("bell", 15, 15, 20);
-            if (on) f.Dot(117, 25, 8, TileChrome.Red);
+            if (on) f.Dot(117, 25, 8, TileChrome.Accent);
             f.Dots(time, 16, 56, 3, 1.15, ink);
             f.Label(when, 16, 118, whenInk);
         }
@@ -174,7 +175,7 @@ public sealed class AlarmWidget : IDesktopWidget
                 f.Text("SMTWTFS"[i].ToString(), 31 + i * 25, 107.8, 11, null, rings ? WidgetTheme.Popup : WidgetTheme.Dim, At.Middle, font: TileChrome.Mono);
             }
         }
-        _glow = new Border { BorderBrush = TileChrome.Red, BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(18), Margin = new Thickness(-10), Opacity = 0, IsHitTestVisible = false };
+        _glow = new Border { BorderBrush = TileChrome.Accent, BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(18), Margin = new Thickness(-10), Opacity = 0, IsHitTestVisible = false };
         _host.Child = new Grid { Children = { f, _glow } };
         if (ringing is not null) { _glow.Opacity = 0.9; _flash.Start(); }
         else _flash.Stop();
@@ -189,7 +190,7 @@ public sealed class AlarmWidget : IDesktopWidget
             HorizontalAlignment = alarm.On ? HorizontalAlignment.Right : HorizontalAlignment.Left,
         };
         var hit = f.Put(new Border { Background = Brushes.Transparent, Padding = new Thickness(8), Tag = "switch", ToolTip = alarm.On ? "Turn off" : "Turn on" }, 210, 16);
-        hit.Child = new Border { Width = 46, Height = 26, CornerRadius = new CornerRadius(13), Background = alarm.On ? TileChrome.Red : WidgetTheme.Unlit, Child = knob };
+        hit.Child = new Border { Width = 46, Height = 26, CornerRadius = new CornerRadius(13), Background = alarm.On ? TileChrome.Accent : WidgetTheme.Unlit, Child = knob };
         hit.MouseLeftButtonUp += (_, e) => { e.Handled = true; Flip(alarm.Id); };
     }
 
@@ -294,8 +295,13 @@ public sealed class AlarmEditorPopup : EditorPopupWindow
         };
         DockPanel.SetDock(box, System.Windows.Controls.Dock.Left);
         row.Children.Add(box);
+        System.Windows.Automation.AutomationProperties.SetName(box, "Time");
 
-        var remove = new TextBlock { Text = "✕", FontSize = 12, Foreground = Widgets.WidgetTheme.Dim, Cursor = Cursors.Hand, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Background = Brushes.Transparent };
+        var remove = new Border
+        {
+            Cursor = Cursors.Hand, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Background = Brushes.Transparent, ToolTip = "Remove",
+            Child = new TextBlock { Text = "✕", FontSize = 12, Foreground = Widgets.WidgetTheme.Dim },
+        };
         remove.MouseLeftButtonUp += (_, e) =>
         {
             e.Handled = true;
@@ -306,10 +312,15 @@ public sealed class AlarmEditorPopup : EditorPopupWindow
         row.Children.Add(remove);
 
         var toggle = new Border { Cursor = Cursors.Hand, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Child = NotWin.Notch.Dashboard.DashChrome.Toggle(alarm.On) };
+        void Say(bool on) => System.Windows.Automation.AutomationProperties.SetName(toggle, on ? "Alarm on" : "Alarm off");
+        Say(alarm.On);
         toggle.MouseLeftButtonUp += (_, e) =>
         {
             e.Handled = true;
-            if (Edit(alarm.Id, a => a with { On = !a.On }) && Current(alarm.Id) is { } now) toggle.Child = NotWin.Notch.Dashboard.DashChrome.Toggle(now.On);
+            if (!Edit(alarm.Id, a => a with { On = !a.On }) || Current(alarm.Id) is not { } now) return;
+            toggle.Child = NotWin.Notch.Dashboard.DashChrome.Toggle(now.On, moved: true);
+            NotWin.Theme.Clicks.Play(now.On);
+            Say(now.On);
         };
         DockPanel.SetDock(toggle, System.Windows.Controls.Dock.Right);
         row.Children.Add(toggle);
@@ -321,8 +332,10 @@ public sealed class AlarmEditorPopup : EditorPopupWindow
             var chip = new Border { Width = 22, Height = 22, CornerRadius = new CornerRadius(11), Margin = new Thickness(0, 0, 3, 0), Cursor = Cursors.Hand };
             var letter = new TextBlock { Text = DayLetters[d], FontFamily = TileChrome.Font, FontSize = 11, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
             chip.Child = letter;
+            var day = System.Globalization.CultureInfo.InvariantCulture.DateTimeFormat.GetDayName((DayOfWeek)d);
             void Paint(bool on)
             {
+                System.Windows.Automation.AutomationProperties.SetName(chip, day + (on ? " on" : " off"));
                 chip.Background = on ? Widgets.WidgetTheme.Text : Widgets.WidgetTheme.Hover;
                 letter.Foreground = on ? Widgets.WidgetTheme.Popup : Widgets.WidgetTheme.Dim;
             }

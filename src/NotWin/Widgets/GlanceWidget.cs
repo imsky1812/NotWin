@@ -85,7 +85,7 @@ public sealed class GlanceWidget : IDesktopWidget
         var f = Face.Bare(_size);
         f.Dots(Up(now, "HH:mm"), 24, 26, 10.6, 3.4);
         Dot(f, Up(now, "ddd"), 556, 50, 24, WidgetTheme.Soft, At.End);
-        Dot(f, now.Day.ToString(CultureInfo.InvariantCulture), 558, 100, 50, WidgetTheme.RedText, At.End);
+        Dot(f, now.Day.ToString(CultureInfo.InvariantCulture), 558, 100, 50, WidgetTheme.AccentText, At.End);
         Dot(f, Up(now, "MMM"), 556, 126, 24, WidgetTheme.Soft, At.End);
         f.Rule(24, 156, 532, 8.98, 3);
         var x = 24.0;
@@ -118,7 +118,7 @@ public sealed class GlanceWidget : IDesktopWidget
         var f = Face.Bare(_size);
         f.Dots(Up(now, "HH:mm"), 18, 20, 5.2, 1.7);
         Dot(f, Up(now, "ddd"), 266, 40, 18, WidgetTheme.Soft, At.End);
-        Dot(f, now.Day.ToString(CultureInfo.InvariantCulture), 266, 64, 22, WidgetTheme.RedText, At.End);
+        Dot(f, now.Day.ToString(CultureInfo.InvariantCulture), 266, 64, 22, WidgetTheme.AccentText, At.End);
         f.Rule(18, 82, 248, 9.1, 2.4);
         var x = 18.0;
         if (Weather is { } r)
@@ -139,14 +139,14 @@ public sealed class GlanceWidget : IDesktopWidget
         DockPanel.SetDock(when, WpfDock.Right);
         f.Put(new Border
         {
-            Height = 26, MaxWidth = 266 - x, CornerRadius = new CornerRadius(13), Padding = new Thickness(11, 0, 11, 0), Background = ev.Soon ? TileChrome.Red : WidgetTheme.Unlit,
+            Height = 26, MaxWidth = 266 - x, CornerRadius = new CornerRadius(13), Padding = new Thickness(11, 0, 11, 0), Background = ev.Soon ? TileChrome.Accent : WidgetTheme.Unlit,
             Child = new DockPanel { Children = { when, Part(ev.Title.ToUpperInvariant()) } },
         }, 266, 95, At.End);
         return f;
     }
 
     private static Border Pill(Face f, string text, double x, double y, double height, double size, bool red) =>
-        f.Pill(text, x, y, height, size, red ? TileChrome.Red : WidgetTheme.Unlit, red ? Brushes.White : WidgetTheme.Text, At.End);
+        f.Pill(text, x, y, height, size, red ? TileChrome.Accent : WidgetTheme.Unlit, red ? Brushes.White : WidgetTheme.Text, At.End);
 
     // Dot-matrix text (DotGothic16) — the Nothing lock-strip look (user 2026-12-05).
     private static TextBlock Dot(Face f, string text, double x, double baseline, double size, Brush fill, At at = At.Start, double max = double.PositiveInfinity) =>

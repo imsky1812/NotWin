@@ -23,7 +23,7 @@ public static class Motion
     /// <summary>Overrides the system setting (tests); null = follow Windows' animation effects.</summary>
     public static bool? Enabled { get; set; }
 
-    private static bool On => Enabled ?? SystemParameters.ClientAreaAnimation;
+    internal static bool On => Enabled ?? SystemParameters.ClientAreaAnimation;
 
     /// <summary>Arrives: fades in from clear while growing from <paramref name="fromScale"/> and rising <paramref name="fromY"/>.</summary>
     public static void PopIn(UIElement el, double fromScale = 0.96, double fromY = 6, TimeSpan? delay = null)
@@ -126,6 +126,61 @@ public static class Motion
         el.MouseLeave += (_, _) => To(1);
         el.PreviewMouseLeftButtonDown += (_, _) => To(0.98);
         el.PreviewMouseLeftButtonUp += (_, _) => To(el.IsMouseOver ? 1.02 : 1);
+    }
+
+    /// <summary>The picture in a button dips while the button is held down (the button itself keeps its size and place).</summary>
+    public static void Press(FrameworkElement button, FrameworkElement picture)
+    {
+        void To(double s)
+        {
+            if (!On || !button.IsLoaded) return;
+            var (scale, _) = Transforms(picture);
+            if (scale.ScaleX == s) return;
+            scale.BeginAnimation(ScaleTransform.ScaleXProperty, Anim(scale.ScaleX, s, Quick, EaseOut, TimeSpan.Zero));
+            scale.BeginAnimation(ScaleTransform.ScaleYProperty, Anim(scale.ScaleY, s, Quick, EaseOut, TimeSpan.Zero));
+        }
+        button.PreviewMouseDown += (_, _) => To(0.86);
+        button.PreviewMouseUp += (_, _) => To(1);
+        button.MouseLeave += (_, _) => To(1);
+    }
+
+    /// <summary>Another page in the same place: it fades in, and comes from the side it lies on when there is one.</summary>
+    public static void Arrive(UIElement el, double fromX = 0, double fromY = 0)
+    {
+        if (!On || !el.IsVisible) return;
+        el.BeginAnimation(UIElement.OpacityProperty, Passing(Anim(0, 1, Quick, EaseOut, TimeSpan.Zero)));
+        if (fromX == 0 && fromY == 0 || el.RenderTransform is not (null or MatrixTransform { Matrix.IsIdentity: true } or TransformGroup { Children.Count: 2 })) return;
+        var (_, shift) = Transforms(el);
+        shift.BeginAnimation(TranslateTransform.XProperty, Passing(Anim(fromX, 0, In, EaseOut, TimeSpan.Zero)));
+        shift.BeginAnimation(TranslateTransform.YProperty, Passing(Anim(fromY, 0, In, EaseOut, TimeSpan.Zero)));
+    }
+
+    /// <summary>Sets how solid something is, softly. Setting it anywhere else afterwards still counts.</summary>
+    public static void Dim(UIElement el, double to)
+    {
+        var from = el.Opacity;
+        el.Opacity = to;
+        if (On && el.IsVisible) el.BeginAnimation(UIElement.OpacityProperty, Passing(Anim(from, to, Quick, EaseOut, TimeSpan.Zero)));
+    }
+
+    /// <summary>A switch that was just moved: its knob slides over from the other side.</summary>
+    public static void Slide(UIElement knob, double fromX)
+    {
+        if (On) Transforms(knob).Shift.BeginAnimation(TranslateTransform.XProperty, Passing(Anim(fromX, 0, Quick, EaseOut, TimeSpan.Zero)));
+    }
+
+    // Leaves nothing behind once it is over.
+    private static DoubleAnimationUsingKeyFrames Passing(DoubleAnimationUsingKeyFrames a)
+    {
+        a.FillBehavior = FillBehavior.Stop;
+        return a;
+    }
+
+    /// <summary>Turns a picture to an angle.</summary>
+    public static void Turn(RotateTransform t, double angle)
+    {
+        if (On) t.BeginAnimation(RotateTransform.AngleProperty, Anim(t.Angle, angle, In, EaseOut, TimeSpan.Zero));
+        else { t.BeginAnimation(RotateTransform.AngleProperty, null); t.Angle = angle; }
     }
 
     // A scale and a translate the element owns (made once, reused by later animations).

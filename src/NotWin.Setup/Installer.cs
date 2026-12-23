@@ -83,6 +83,9 @@ public static class Installer
             u.SetValue("NoRepair", 1, RegistryValueKind.DWord);
             u.SetValue("EstimatedSize", (int)(DirectorySize(InstallDir) / 1024), RegistryValueKind.DWord);
         }
+        Programs.Register(Registry.LocalMachine, InstallDir);
+        Programs.Told();
+        if (PowerShell(Programs.StartEntries(Programs.StartFolder, InstallDir)) != 0) log("the Start entries could not be made");
         TryDelete(StageDir);
 
         // 7. Start NotWin as the signed-in user, not as admin (explorer.exe hands it to the user's own Explorer).
@@ -107,6 +110,9 @@ public static class Installer
         PowerShell("Get-AppxPackage -Name NotWin | Remove-AppxPackage");
         using (var state = Registry.LocalMachine.OpenSubKey(StateKey))
             if (state?.GetValue("Certificate") is string thumb) Untrust(thumb);
+        Programs.Unregister(Registry.LocalMachine);
+        Programs.Told();
+        TryDelete(Programs.StartFolder);
         Registry.LocalMachine.DeleteSubKeyTree(StateKey, throwOnMissingSubKey: false);
         Registry.LocalMachine.DeleteSubKeyTree(UninstallKey, throwOnMissingSubKey: false);
         log("removed the start entry, package, certificate and Apps entry");
@@ -146,6 +152,7 @@ public static class Installer
     // is replaced, so the taskbar can always be given back.
     private static void StopRunning(string watchdog, Action<string> log)
     {
+        WaitForFiles(log);
         var watchdogWasRunning = Running("NotWin.Watchdog");
         var shellWasRunning = Running("NotWin");
         Kill("NotWin");
@@ -163,8 +170,48 @@ public static class Installer
             Kill("NotWin.Watchdog");
         }
         Kill("NotWin.DragHelper");
+        Leave("NotWin.Notepad"); // it writes down what is not saved yet, and shows it again
+        foreach (var name in Programs.Names) Kill("NotWin." + name);
         if (shellWasRunning) log("stopped the running NotWin");
         Thread.Sleep(500);
+    }
+
+    // NotWin Files is copying or moving the user's files, or a photo has changes that are not saved: ending the program
+    // now would lose them.
+    private static void WaitForFiles(Action<string> log)
+    {
+        var deadline = Environment.TickCount64 + 10 * 60_000;
+        foreach (var (name, waits, problem) in new[]
+        {
+            (@"Local\NotWin.Files.Busy", "waiting for NotWin Files to finish copying", "NotWin Files is still copying. Let it finish"), // FilesArgs.BusyName
+            (@"Local\NotWin.Photos.Busy", "waiting for changes to a photo to be saved", "NotWin Photos has changes that are not saved. Save or discard them"), // EditStage.BusyName
+        })
+            for (var said = false; Busy(name); Thread.Sleep(500))
+            {
+                if (!said) { log(waits); said = true; }
+                if (Environment.TickCount64 > deadline) throw new InvalidOperationException(problem + ", then run setup again; nothing was changed");
+            }
+    }
+
+    // Asks a program to close by itself, as its own X does.
+    private static void Leave(string name)
+    {
+        foreach (var p in Process.GetProcessesByName(name))
+        {
+            try { if (p.CloseMainWindow()) p.WaitForExit(3000); } catch (Exception) { /* already gone */ }
+            p.Dispose();
+        }
+    }
+
+    private static bool Busy(string name)
+    {
+        try
+        {
+            if (!EventWaitHandle.TryOpenExisting(name, out var busy)) return false;
+            busy.Dispose();
+            return true;
+        }
+        catch (UnauthorizedAccessException) { return true; } // it exists, for another account
     }
 
     private static bool HasTaskbarState() =>

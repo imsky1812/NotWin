@@ -62,6 +62,7 @@ public static class ConflictGate
             WindowStyle = WindowStyle.None;
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
             Topmost = true;
+            NotWin.Theme.Plate.SetKeys(this, true); // Tab and Enter work in it
             AllowsTransparency = true;
             Background = Brushes.Transparent;
             UseLayoutRounding = true;

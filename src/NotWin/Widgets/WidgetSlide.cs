@@ -12,24 +12,25 @@ public sealed class WidgetSlide
 {
     private const double Ms = 180;
     private DispatcherTimer? _timer;
-    private Action<RectI>? _place;
-    private RectI _to;
+    private IReadOnlyList<(Action<RectI> Place, RectI From, RectI To)> _moves = [];
 
     public bool Running => _timer is not null;
 
-    public void Start(Action<RectI> place, RectI from, RectI to)
+    public void Start(Action<RectI> place, RectI from, RectI to, double ms = Ms) => Start([(place, from, to)], ms);
+
+    /// <summary>Several at once, in step.</summary>
+    public void Start(IReadOnlyList<(Action<RectI> Place, RectI From, RectI To)> moves, double ms = Ms)
     {
         Finish();
-        _place = place;
-        _to = to;
+        _moves = moves;
         var clock = Stopwatch.StartNew();
         var timer = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(15) };
         timer.Tick += (_, _) =>
         {
-            var t = Math.Min(1, clock.Elapsed.TotalMilliseconds / Ms);
+            var t = Math.Min(1, clock.Elapsed.TotalMilliseconds / ms);
             var k = 1 - Math.Pow(1 - t, 3);
             int L(int a, int b) => (int)Math.Round(a + (b - a) * k);
-            place(new RectI(L(from.Left, to.Left), L(from.Top, to.Top), L(from.Right, to.Right), L(from.Bottom, to.Bottom)));
+            foreach (var (place, from, to) in moves) place(new RectI(L(from.Left, to.Left), L(from.Top, to.Top), L(from.Right, to.Right), L(from.Bottom, to.Bottom)));
             if (t >= 1) Stop();
         };
         _timer = timer;
@@ -40,15 +41,16 @@ public sealed class WidgetSlide
     public void Finish()
     {
         if (_timer is null) return;
-        var place = _place;
+        var moves = _moves;
         Stop();
-        place?.Invoke(_to);
+        foreach (var (place, _, to) in moves) place(to);
     }
 
-    private void Stop()
+    /// <summary>Ends it where it is (what it moved is gone).</summary>
+    public void Stop()
     {
         _timer?.Stop();
         _timer = null;
-        _place = null;
+        _moves = [];
     }
 }

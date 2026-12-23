@@ -99,11 +99,11 @@ public sealed class SunCompassWidget : IDesktopWidget
         {
             if (big && letter == "S") continue; // the times are there
             var p = Face.Polar(c, c, c - (big ? 42 : 25), at);
-            f.Label(letter, p.X, p.Y + (big ? 4.9 : 3.7), letter == "N" ? WidgetTheme.RedText : null, At.Middle, big ? 14 : 10.5);
+            f.Label(letter, p.X, p.Y + (big ? 4.9 : 3.7), letter == "N" ? WidgetTheme.AccentText : null, At.Middle, big ? 14 : 10.5);
         }
         var sun = Face.Polar(c, c, r, azimuth);
         f.Circle(sun.X, sun.Y, big ? 10 : 6.5, WidgetTheme.Popup);
-        f.Circle(sun.X, sun.Y, big ? 7.5 : 5, SunDown ? WidgetTheme.Dim : TileChrome.Red);
+        f.Circle(sun.X, sun.Y, big ? 7.5 : 5, SunDown ? WidgetTheme.Dim : TileChrome.Accent);
         if (big)
         {
             if (SunDown) f.Label("Below horizon", c, 128, ink, At.Middle, 13);

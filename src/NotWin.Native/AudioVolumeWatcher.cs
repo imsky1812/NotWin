@@ -115,6 +115,14 @@ public sealed unsafe class AudioVolumeWatcher : IDisposable
         return hr.Succeeded;
     }
 
+    /// <summary>Mutes or unmutes the default device. UI thread.</summary>
+    public bool SetMute(bool muted)
+    {
+        if (_disposed || _volume is null) return false;
+        // IAudioEndpointVolume 14: SetMute(BOOL, LPCGUID eventContext)
+        return ((delegate* unmanaged[Stdcall]<IAudioEndpointVolume*, BOOL, Guid*, HRESULT>)(*(void***)_volume)[14])(_volume, muted, null).Succeeded;
+    }
+
     // The generated HRESULT-returning overloads are private and the public ones throw, so the checked calls go through
     // the vtable slots directly (IMMDeviceEnumerator: 4 GetDefaultAudioEndpoint, 6 RegisterEndpointNotificationCallback;
     // IMMDevice: 3 Activate; IAudioEndpointVolume: 3 RegisterControlChangeNotify, 9 GetMasterVolumeLevelScalar, 15 GetMute).

@@ -28,9 +28,14 @@ public sealed class DotMatrix : FrameworkElement
     public double Gap { get; set; } = 1;
 
     /// <summary>The colon's own colour (red on the big clocks); null = like the rest.</summary>
-    public Brush? ColonFill { get; set; }
+    public static readonly DependencyProperty ColonFillProperty = DependencyProperty.Register(nameof(ColonFill), typeof(Brush), typeof(DotMatrix),
+        new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    public Brush? ColonFill { get => (Brush?)GetValue(ColonFillProperty); set => SetValue(ColonFillProperty, value); }
 
     public DotMatrix() => SnapsToDevicePixels = true;
+
+    protected override System.Windows.Automation.Peers.AutomationPeer OnCreateAutomationPeer() => new Theme.Reading.WordsPeer(this, () => Text ?? "");
 
     protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
     {

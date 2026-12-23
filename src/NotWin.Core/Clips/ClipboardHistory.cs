@@ -8,6 +8,23 @@ public sealed record ClipItem(string? Text, string? ImageId, int Width = 0, int 
 {
     public bool IsImage => ImageId is not null;
 
+    /// <summary>Copied files, by path.</summary>
+    public IReadOnlyList<string>? Files { get; init; }
+
+    /// <summary>The same text with its looks, as the copying app gave it.</summary>
+    public string? Html { get; init; }
+    public string? Rtf { get; init; }
+
+    /// <summary>Stays through the caps, "clear" and a restart of the PC.</summary>
+    public bool Pinned { get; init; }
+    public DateTime? At { get; init; }
+
+    public static ClipItem OfFiles(IReadOnlyList<string> files) => new(null, null) { Files = files };
+
+    /// <summary>The same copy, whatever its looks, pin or time.</summary>
+    public bool Same(ClipItem o) => IsImage || o.IsImage ? ImageId == o.ImageId
+        : Files is not null || o.Files is not null ? Files is not null && o.Files is not null && Files.SequenceEqual(o.Files, StringComparer.OrdinalIgnoreCase) : Text == o.Text;
+
     public static ClipItem OfText(string text) => new(text, null);
 
     public static ClipItem OfImage(string id, int width, int height) => new(null, id, width, height);
@@ -20,18 +37,27 @@ public sealed record ClipItem(string? Text, string? ImageId, int Width = 0, int 
 /// </summary>
 public sealed class ClipboardHistory(int cap = 50, int imageCap = 20)
 {
-    public const int MaxLength = 10_000;
+    public const int MaxLength = 10_000, MaxLooks = 200_000, MaxFiles = 1000;
     private readonly List<ClipItem> _items = [];
     private readonly List<ClipItem> _dropped = [];
 
     public int Cap => cap;
+    public Func<DateTime> Now { get; init; } = () => DateTime.UtcNow;
     public IReadOnlyList<ClipItem> Items => _items;
 
     /// <summary>Adds text at the top; false when it is ignored (blank or too long).</summary>
-    public bool Add(string text)
+    public bool Add(string text) => Add(ClipItem.OfText(text));
+
+    public bool Add(ClipItem item)
     {
-        if (string.IsNullOrWhiteSpace(text) || text.Length > MaxLength) return false;
-        Put(ClipItem.OfText(text));
+        if (item.Files is { } files)
+        {
+            if (files.Count is 0 or > MaxFiles) return false;
+        }
+        else if (string.IsNullOrWhiteSpace(item.Text) || item.Text.Length > MaxLength) return false;
+        if (item.Html?.Length > MaxLooks) item = item with { Html = null };
+        if (item.Rtf?.Length > MaxLooks) item = item with { Rtf = null };
+        Put(item);
         return true;
     }
 
@@ -45,10 +71,11 @@ public sealed class ClipboardHistory(int cap = 50, int imageCap = 20)
 
     private void Put(ClipItem item)
     {
-        _items.RemoveAll(i => i.IsImage ? i.ImageId == item.ImageId : !item.IsImage && i.Text == item.Text);
-        _items.Insert(0, item);
-        while (_items.Count(i => i.IsImage) > imageCap) Drop(_items.FindLastIndex(i => i.IsImage));
-        while (_items.Count > cap) Drop(_items.Count - 1);
+        var pinned = item.Pinned || _items.Any(i => i.Pinned && i.Same(item));
+        _items.RemoveAll(i => i.Same(item));
+        _items.Insert(0, item with { Pinned = pinned, At = item.At ?? Now() });
+        while (_items.Count(i => i.IsImage && !i.Pinned) > imageCap) Drop(_items.FindLastIndex(i => i.IsImage && !i.Pinned));
+        while (_items.Count(i => !i.Pinned) > cap) Drop(_items.FindLastIndex(i => !i.Pinned));
     }
 
     public void Remove(int index)
@@ -56,9 +83,19 @@ public sealed class ClipboardHistory(int cap = 50, int imageCap = 20)
         if (index >= 0 && index < _items.Count) Drop(index);
     }
 
+    public void Pin(ClipItem item, bool on)
+    {
+        var at = _items.FindIndex(i => i.Same(item));
+        if (at >= 0) _items[at] = _items[at] with { Pinned = on };
+    }
+
+    public void Remove(ClipItem item) => Remove(_items.FindIndex(i => i.Same(item)));
+
+    /// <summary>All but what is pinned.</summary>
     public void Clear()
     {
-        while (_items.Count > 0) Drop(_items.Count - 1);
+        for (var i = _items.Count - 1; i >= 0; i--)
+            if (!_items[i].Pinned) Drop(i);
     }
 
     /// <summary>Image entries removed since the last call (their files can go).</summary>
@@ -82,8 +119,8 @@ public sealed class ClipboardHistory(int cap = 50, int imageCap = 20)
         if (saved is null) return h;
         foreach (var item in saved.Reverse())
         {
-            if (item.IsImage) h.AddImage(item.ImageId!, item.Width, item.Height);
-            else if (item.Text is { } t) h.Add(t);
+            if (item.IsImage) { if (!string.IsNullOrWhiteSpace(item.ImageId)) h.Put(item); }
+            else h.Add(item);
         }
         h._dropped.Clear(); // loading never deletes files
         return h;

@@ -93,7 +93,7 @@ public sealed class ScreenTimeWidget : IDesktopWidget
     private static void Letters(Face f, IReadOnlyList<(DateOnly Day, int Minutes)> week, double x, double pitch, double y, double size)
     {
         for (var i = 0; i < week.Count; i++)
-            f.Label(week[i].Day.DayOfWeek.ToString()[..1], x + i * pitch, y, i == week.Count - 1 ? WidgetTheme.RedText : null, At.Middle, size);
+            f.Label(week[i].Day.DayOfWeek.ToString()[..1], x + i * pitch, y, i == week.Count - 1 ? WidgetTheme.AccentText : null, At.Middle, size);
     }
 
     public void Dispose() => _tracker.Changed -= Fill;

@@ -57,7 +57,7 @@ public sealed class DashboardView : IDisposable
         {
             Text = "EDIT", FontFamily = DashChrome.Mono, FontSize = 11, Foreground = DashChrome.Dim, VerticalAlignment = VerticalAlignment.Center,
         };
-        _edit = new StackPanel
+        _edit = new Theme.PlateRow
         {
             Orientation = Orientation.Horizontal, Background = Brushes.Transparent, Cursor = Cursors.Hand,
             Children = { _editIcon, _editLabel },
@@ -68,7 +68,7 @@ public sealed class DashboardView : IDisposable
         // caret down = SHOW (back to always-on). The controller owns the state; SetAutoHide keeps the look in step.
         _hideGlyph = new Path { StrokeThickness = 1.6, Stroke = DashChrome.Dim, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center };
         _hideLabel = new TextBlock { FontFamily = DashChrome.Mono, FontSize = 11, Foreground = DashChrome.Dim, VerticalAlignment = VerticalAlignment.Center };
-        _hide = new StackPanel
+        _hide = new Theme.PlateRow
         {
             Orientation = Orientation.Horizontal, Background = Brushes.Transparent, Cursor = Cursors.Hand,
             Margin = new Thickness(16, 0, 0, 0), Children = { _hideGlyph, _hideLabel },
@@ -115,6 +115,7 @@ public sealed class DashboardView : IDisposable
         _autoHide = on;
         _hideGlyph.Data = Geometry.Parse(on ? "M 0 0 L 5 5 L 10 0" : "M 0 5 L 5 0 L 10 5");
         _hideLabel.Text = on ? "SHOW" : "HIDE";
+        System.Windows.Automation.AutomationProperties.SetName(_hide, on ? "Keep the notch in view" : "Hide the notch by itself");
     }
 
     /// <summary>Edit mode: tile <c>a</c> was dropped on tile <c>b</c>.</summary>
@@ -454,7 +455,7 @@ public sealed class DashboardView : IDisposable
     {
         tile.IsHitTestVisible = false;
         // A press on the tile body starts a drag (after 6 DIP of movement); chip and ✕ still take plain clicks.
-        var radius = tile is Border { CornerRadius.TopLeft: > 0 } b ? b.CornerRadius.TopLeft : 22; // round tiles stay round
+        var radius = tile is System.Windows.Controls.Border { CornerRadius.TopLeft: > 0 } b ? b.CornerRadius.TopLeft : 22; // round tiles stay round
         var outline = new Rectangle
         {
             Stroke = DashChrome.Dim, StrokeThickness = 1.5, StrokeDashArray = [3, 2], RadiusX = radius, RadiusY = radius,
@@ -469,9 +470,10 @@ public sealed class DashboardView : IDisposable
             Child = new TextBlock { Text = $"{cw}×{ch} ▸", FontFamily = DashChrome.Mono, FontSize = 11, Foreground = DashChrome.Dark },
         };
         chip.MouseLeftButtonUp += (_, e) => { e.Handled = true; SizeChipClicked?.Invoke(index); };
+        System.Windows.Automation.AutomationProperties.SetName(chip, "Change size");
         var x = new Border
         {
-            Width = 20, Height = 20, CornerRadius = new CornerRadius(10), Background = DashChrome.Red,
+            ToolTip = "Remove", Width = 20, Height = 20, CornerRadius = new CornerRadius(10), Background = DashChrome.Red,
             HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top,
             Margin = new Thickness(8), Cursor = Cursors.Hand,
             Child = new TextBlock
@@ -502,7 +504,7 @@ public sealed class DashboardView : IDisposable
             Stroke = DashChrome.Dim, StrokeThickness = 1.5, StrokeDashArray = [3, 2],
             RadiusX = 22, RadiusY = 22, IsHitTestVisible = false,
         };
-        var root = new Grid { Background = Brushes.Transparent, Cursor = Cursors.Hand, Children = { outline, stack } };
+        var root = new Theme.PlateGrid { Background = Brushes.Transparent, Cursor = Cursors.Hand, Children = { outline, stack } };
         root.MouseLeftButtonUp += (_, e) => { e.Handled = true; AddClicked?.Invoke(); };
         return root;
     }
@@ -519,6 +521,7 @@ public sealed class DashboardView : IDisposable
     private void RenderFooter()
     {
         _editLabel.Text = _editing ? "DONE" : "EDIT";
+        System.Windows.Automation.AutomationProperties.SetName(_edit, _editing ? "Done" : "Edit the tiles");
         _editLabel.Foreground = _editing ? DashChrome.Text : DashChrome.Dim;
         _dots.Children.Clear();
         _dotHits.Clear();
@@ -527,12 +530,13 @@ public sealed class DashboardView : IDisposable
             var page = p;
             var dot = new Ellipse
             {
-                Width = p == _page ? 7 : 5, Height = p == _page ? 7 : 5, Cursor = Cursors.Hand, // red = where you are now
+                Width = p == _page ? 7 : 5, Height = p == _page ? 7 : 5, // red = where you are now
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-                Fill = p == _page ? DashChrome.Red : DashChrome.Unlit,
+                Fill = p == _page ? DashChrome.Accent : DashChrome.Unlit,
             };
             // A wider transparent hit area: such small dots are hard to click.
-            var hit = new Border { Background = Brushes.Transparent, Width = 14, Height = 16, Child = dot };
+            var hit = new Border { Background = Brushes.Transparent, Width = 14, Height = 16, Cursor = Cursors.Hand, Child = dot };
+            System.Windows.Automation.AutomationProperties.SetName(hit, $"Page {p + 1}{(p == _page ? ", this one" : "")}");
             hit.MouseLeftButtonUp += (_, e) => { e.Handled = true; PageRequested?.Invoke(page); };
             _dots.Children.Add(hit);
             _dotHits.Add((hit, page));

@@ -83,7 +83,7 @@ public sealed class TimerWidget : IDesktopWidget
         if (_host is null) return;
         var text = Digits();
         if (_dots!.Text?.Length != text.Length) Draw(); // longer or shorter digits are fitted again
-        var flash = _timer.FlashOn ? TileChrome.Red : null;
+        var flash = _timer.FlashOn ? TileChrome.Accent : null;
         _track!.Show((int)Math.Ceiling(_timer.Fraction * _track.Count - 1e-6), flash);
         _dots.Text = text;
         _dots.Fill = flash ?? WidgetTheme.Text;

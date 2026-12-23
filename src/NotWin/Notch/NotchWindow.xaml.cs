@@ -108,7 +108,7 @@ public partial class NotchWindow : Window
         _shrink.Tick += (_, _) =>
         {
             _shrink.Stop();
-            if (_shown == NotchState.Open || !_bigBand) return;
+            if (_shown is NotchState.Open || !_bigBand) return;
             _bigBand = false;
             Place();
         };
@@ -243,6 +243,8 @@ public partial class NotchWindow : Window
         if (_shown == NotchState.Power) _faces.Pulse(true); // plugged in again while the card shows
     }
 
+    public void SetLevel(LevelCard card) => _faces.SetLevel(card);
+
     public void SetMusic(Media.MediaSnapshot m) => _faces.SetMusic(m);
 
     /// <param name="icon">The app's icon; without one, the line icon <paramref name="iconName"/>.</param>
@@ -279,6 +281,7 @@ public partial class NotchWindow : Window
         var wasHidden = _shown == NotchState.Hidden;
         if (!IsVisible) Show(); // ShowActivated=false: never steals focus
         if (state == _shown) return;
+        var was = _shown;
         _shown = state;
         if (wasHidden)
         {
@@ -289,8 +292,8 @@ public partial class NotchWindow : Window
             Pill.Opacity = 1;
             AnimateShift(0); // ...and slide back down; the Width animation below morphs it back to a pill
         }
-        if (state == NotchState.Open && !_bigBand) { _shrink.Stop(); _bigBand = true; Place(); }
-        else if (state != NotchState.Open && _bigBand) { _shrink.Stop(); _shrink.Start(); } // after the close animation
+        if (state is NotchState.Open && !_bigBand) { _shrink.Stop(); _bigBand = true; Place(); }
+        else if (state is not NotchState.Open && _bigBand) { _shrink.Stop(); _shrink.Start(); } // after the close animation
 
         var (w, h, r) = state switch
         {
@@ -299,6 +302,7 @@ public partial class NotchWindow : Window
             NotchState.Opening => (PillFaces.OpeningWide, PillFaces.Tall, 20.0),
             NotchState.Power => (PillFaces.PowerWide, PillFaces.Tall, 20.0),
             NotchState.Notification => (PillFaces.NoteWide, PillFaces.NoteTall, 30.0),
+            NotchState.Level => (PillFaces.LevelWide, PillFaces.LevelTall, 20.0),
             NotchState.Open => (DashboardWidth, _openHeight, 34.0),
             _ => (PillFaces.RestWide, PillFaces.Tall, 20.0),
         };
@@ -317,6 +321,7 @@ public partial class NotchWindow : Window
         Fade(_faces.Music, state == NotchState.Music);
         Fade(_faces.Note, state == NotchState.Notification);
         Fade(_faces.Power, state == NotchState.Power);
+        Fade(_faces.Level, state == NotchState.Level);
         Fade(OpenLayer, state == NotchState.Open);
 
         if (state == NotchState.Power && _charging) _faces.Pulse(true);

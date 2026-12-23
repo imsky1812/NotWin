@@ -8,7 +8,7 @@ namespace NotWin.Widgets;
 
 /// <summary>
 /// The desktop widgets' colours follow Windows' app theme (Plan 13 follow-up): dark = #1A1A1A cards with light text,
-/// light = #E8E8E8 cards with ink #101010 text and dots. Red stays red; the bare clock keeps sampling the wallpaper; edit
+/// light = #E8E8E8 cards with ink #101010 text and dots. The accent is the user's; the bare clock keeps sampling the wallpaper; edit
 /// chrome and popups stay dark. The brushes are frozen and swapped on a change (widgets live on the UI thread, tests
 /// on their own threads), and <see cref="Changed"/> makes <see cref="DesktopWidgets"/> rebuild every card once.
 /// </summary>
@@ -61,6 +61,9 @@ public static class WidgetTheme
     /// <summary>Red for small text and digits: Nothing red itself is too dark to read on a dark card.</summary>
     public static Brush RedText => Light ? LightRed : DarkRed;
 
+    /// <summary>The accent for small text and digits; <see cref="RedText"/> is for warnings.</summary>
+    public static Brush AccentText => Light ? Theme.Accent.OnLight : Theme.Accent.OnDark;
+
     /// <summary>Green for small text (less screen time than usual).</summary>
     public static Brush GreenText => Light ? LightGreen : DarkGreen;
 
@@ -73,6 +76,9 @@ public static class WidgetTheme
         Light = light;
         Changed?.Invoke();
     }
+
+    /// <summary>The accent colour changed: everything is drawn again as after a theme change.</summary>
+    public static void Recolour() => Changed?.Invoke();
 
     /// <summary>Reads Windows' app theme now and whenever the user's preferences change (call once, on the UI thread).</summary>
     public static void FollowWindows()

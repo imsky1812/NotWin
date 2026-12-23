@@ -1,6 +1,6 @@
 namespace NotWin.Core.Notch;
 
-public enum NotchState { Hidden, Resting, Music, Timer, Notification, Opening, Power, Open }
+public enum NotchState { Hidden, Resting, Music, Timer, Notification, Opening, Power, Open, Level }
 
 /// <summary>A notification as the notch shows it (app id for the icon, app name, one line of text).</summary>
 public readonly record struct NotchNotification(string AppId, string AppName, string Text)
@@ -29,6 +29,7 @@ public sealed class NotchStateMachine
     private DateTimeOffset _notificationUntil = DateTimeOffset.MinValue;
     private DateTimeOffset _openingUntil = DateTimeOffset.MinValue;
     private DateTimeOffset _powerUntil = DateTimeOffset.MinValue;
+    private DateTimeOffset _levelUntil = DateTimeOffset.MinValue;
     private bool _music;
     private bool _timer;
     private bool _fullscreen;
@@ -57,6 +58,11 @@ public sealed class NotchStateMachine
     public string? OpeningName { get; private set; }
 
     public (bool Charging, int Percent)? CurrentPower { get; private set; }
+
+    /// <summary>Volume or brightness was just changed: above everything, full screen too, as Windows' own pop-up is.</summary>
+    public static readonly TimeSpan LevelTime = TimeSpan.FromMilliseconds(1800);
+
+    public void LevelChanged(DateTimeOffset now) => _levelUntil = now + LevelTime;
 
     public void PowerChanged(bool charging, int percent, DateTimeOffset now)
     {
@@ -102,8 +108,10 @@ public sealed class NotchStateMachine
 
     public NotchState StateAt(DateTimeOffset now)
     {
-        if (_fullscreen || _suppressed) return NotchState.Hidden;
+        if (_suppressed) return NotchState.Hidden;
         if (_open) return NotchState.Open;
+        if (now < _levelUntil) return NotchState.Level;
+        if (_fullscreen) return NotchState.Hidden;
         if (now < _notificationUntil) return NotchState.Notification;
         if (now < _powerUntil) return NotchState.Power;
         if (now < _openingUntil) return NotchState.Opening;
@@ -117,6 +125,7 @@ public sealed class NotchStateMachine
     /// <summary>When the current transient (notification / power / opening) ends, or null if none is showing.</summary>
     public DateTimeOffset? NextChangeAt(DateTimeOffset now)
     {
+        if (now < _levelUntil) return _levelUntil;
         if (_fullscreen) return null;
         if (now < _notificationUntil) return _notificationUntil;
         if (now < _powerUntil) return _powerUntil;

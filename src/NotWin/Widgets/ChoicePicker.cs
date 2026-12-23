@@ -32,6 +32,7 @@ public sealed class ChoicePicker : Window
         Background = Brushes.Transparent;
         ShowInTaskbar = false;
         Topmost = true;
+        NotWin.Theme.Plate.SetKeys(this, true); // Tab and Enter work in it
         SizeToContent = SizeToContent.WidthAndHeight;
         ResizeMode = ResizeMode.NoResize;
         var list = new StackPanel();
@@ -48,7 +49,7 @@ public sealed class ChoicePicker : Window
                     {
                         new TextBlock
                         {
-                            Text = id == current ? "●" : "", Width = 18, FontSize = 10, Foreground = TileChrome.Red,
+                            Text = id == current ? "●" : "", Width = 18, FontSize = 10, Foreground = TileChrome.Accent,
                             VerticalAlignment = VerticalAlignment.Center,
                         },
                         new TextBlock { Text = label, FontFamily = TileChrome.Font, FontSize = 14, Foreground = TileChrome.Text, VerticalAlignment = VerticalAlignment.Center },

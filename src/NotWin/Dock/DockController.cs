@@ -11,7 +11,7 @@ namespace NotWin.Dock;
 /// collection in sync (in place, so icons and hover survive), and runs click / right-click actions.
 /// UI thread only.
 /// </summary>
-public sealed class DockController : IDisposable
+public sealed partial class DockController : IDisposable
 {
     private const int IconPx = 44; // 22 DIP at 200%; WPF downsamples for lower DPI
 
@@ -50,10 +50,11 @@ public sealed class DockController : IDisposable
             _reveal.SetPanelOpen("preview", false);
             _previewHover.Reset(); // closed by itself (last window gone): hovering the app again reopens it
         };
-        _dock.ItemContext += OnItemContext;
+        _dock.ItemContext += ShowItemMenu;
+        StartExtras();
         _dock.TrayClicked += OnTrayClicked;
         // A dock popup left open would sit on top of Windows' overflow flyout: close it first.
-        _dock.OverflowClicked += () => { ClosePopup(); ClosePreview(); OverflowOpener.Open(); };
+        _dock.OverflowClicked += () => Guard("tray", ToggleTray);
         _dock.StartClicked += ClosePreview;
         _dock.SearchClicked += ClosePreview;
         _dock.StartContext += OnStartContext;
@@ -106,6 +107,7 @@ public sealed class DockController : IDisposable
             }
         }
 
+        PaintMarks();
         LogItems(items);
     }
 
@@ -129,10 +131,11 @@ public sealed class DockController : IDisposable
 
     private void LogItems(IReadOnlyList<DockItem> items)
     {
-        var line = string.Join("; ", items.Select(i =>
+        // App names stay out of the log (only the trace switch writes them).
+        var line = !_trace ? $"{items.Count(i => i.Pinned)} pinned, {items.Count(i => i.Windows.Count > 0)} running" : string.Join("; ", items.Select(i =>
         {
             var s = $"{i.AppId}[{(i.Pinned ? "P" : "")}{i.Windows.Count}{(i.Focused ? "F" : "")}]";
-            if (_trace) s += "{" + string.Join("|", i.Windows.Select(w => Trunc(w.Title, 24))) + "}";
+            s += "{" + string.Join("|", i.Windows.Select(w => Trunc(w.Title, 24))) + "}";
             return s;
         }));
         if (line == _lastLog) return;
@@ -237,25 +240,10 @@ public sealed class DockController : IDisposable
         catch (Exception e) { Log.Error("dock click failed", e); }
     }
 
-    private void OnItemContext(DockItemViewModel vm, FrameworkElement el)
-    {
-        ClosePreview();
-        ClosePopup();
-        var item = vm.Item;
-        var rows = new List<PopupRow>
-        {
-        };
-        if (item.Pinned) rows.Add(new PopupRow("Unpin from dock", () => Unpin(item)));
-        else if (CanPin(item)) rows.Add(new PopupRow("Pin to dock", () => Pin(item)));
-        if (item.Running)
-            rows.Add(new PopupRow(item.Windows.Count > 1 ? "Close all windows" : "Close window", () =>
-            {
-                foreach (var w in item.Windows) WindowListNative.RequestClose(w.Handle);
-            }));
-        ShowPopup(el, rows);
-    }
+    private void ShowPopup(FrameworkElement anchor, List<PopupRow> rows) =>
+        ShowPopupAt(anchor.PointToScreen(new Point(anchor.ActualWidth / 2, 0)).X, rows);
 
-    private void ShowPopup(FrameworkElement anchor, List<PopupRow> rows)
+    private DockPopup ShowPopupAt(double centre, List<PopupRow> rows)
     {
         var popup = new DockPopup(rows);
         _popup = popup;
@@ -266,8 +254,8 @@ public sealed class DockController : IDisposable
         };
         _reveal.SetPanelOpen("popup", true); // keeps the dock up while the popup is open
         var p = _dock.Placement;
-        var top = anchor.PointToScreen(new Point(anchor.ActualWidth / 2, 0));
-        popup.ShowAbove(_dock.Handle, top.X, p.Pill.Top - 8 * (p.Dpi / 96.0), p.Monitor);
+        popup.ShowAbove(_dock.Handle, centre, p.Pill.Top - 8 * (p.Dpi / 96.0), p.Monitor);
+        return popup;
     }
 
     // Interim settings menu (right-click on the start button) until the Plan 3 notch provides Settings.
@@ -408,7 +396,12 @@ public sealed class DockController : IDisposable
         _appBar.Unregister();
     }
 
-    private void ClosePopup() => _popup?.CloseIfOpen();
+    private void ClosePopup()
+    {
+        _menu++; // one still being made is not wanted any more
+        _reveal.SetPanelOpen("menu", false);
+        _popup?.CloseIfOpen();
+    }
 
     /// <summary>Closes any open dock popup (e.g. when a full-screen app comes to the front).</summary>
     public void ClosePopups() => ClosePopup();
@@ -454,6 +447,11 @@ public sealed class DockController : IDisposable
         try { return FileVersionInfo.GetVersionInfo(exe).FileDescription; }
         catch { return null; /* caller falls back to the window's name */ }
     }
+
+    /// <summary>The open windows, and what each one's app is called (the launcher's name for it, else the program's own).</summary>
+    public IReadOnlyList<AppWindow> OpenWindows => _tracker.Current;
+    public event Action? WindowsChanged { add => _tracker.Changed += value; remove => _tracker.Changed -= value; }
+    public string AppName(AppWindow w) => PinRules.Name(w.AppId, _indexedName?.Invoke(w.AppId), IsUwpId(w.AppId) || w.ExePath.Length == 0 ? null : ExeDescription(w.ExePath), w.Title);
 
     private void Unpin(DockItem item) =>
         SavePins(_settings.PinnedApps.Where(p => !DockItemsBuilder.SameApp(p.AppId, item.AppId)).ToList()); // every version's pin

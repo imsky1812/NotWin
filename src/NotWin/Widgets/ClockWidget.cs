@@ -107,7 +107,7 @@ public sealed class ClockWidget : IDesktopWidget
 
     // The hour so far, one dot a minute (or a minute and a half on the narrow clock), the current one red.
     private void Hour(Face f, DateTime now, double y, double width, int count, double dot, Brush ink) =>
-        f.Bar(0, y, width, count, Math.Max(1, (int)Math.Round(count * now.Minute / 60.0)), dot, ink, _darkInk ? OffOnLight : OffOnDark, TileChrome.Red);
+        f.Bar(0, y, width, count, Math.Max(1, (int)Math.Round(count * now.Minute / 60.0)), dot, ink, _darkInk ? OffOnLight : OffOnDark, TileChrome.Accent);
 
     public void Dispose()
     {

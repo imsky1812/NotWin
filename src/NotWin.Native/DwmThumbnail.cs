@@ -9,7 +9,7 @@ namespace NotWin.Native;
 /// </summary>
 public sealed class DwmThumbnail : IDisposable
 {
-    private const uint RectDestination = 0x1, Opacity = 0x4, Visible = 0x8, SourceClientAreaOnly = 0x10;
+    private const uint RectDestination = 0x1, RectSource = 0x2, Opacity = 0x4, Visible = 0x8, SourceClientAreaOnly = 0x10;
     private nint _id;
 
     private DwmThumbnail(nint id) => _id = id;
@@ -24,13 +24,14 @@ public sealed class DwmThumbnail : IDisposable
     /// <summary>The source window's size in pixels as DWM sees it.</summary>
     public (int W, int H) SourceSize => _id != 0 && DwmQueryThumbnailSourceSize(_id, out var s) == 0 ? (s.X, s.Y) : (0, 0);
 
-    /// <summary>Places the picture at <paramref name="destinationClient"/> (px, in the destination's client area).</summary>
-    public bool Place(RectI destinationClient, byte opacity = 255)
+    /// <summary>Places the picture at <paramref name="destinationClient"/> (px, in the destination's client area); <paramref name="part"/>: only this part of the window.</summary>
+    public bool Place(RectI destinationClient, RectI? part = null, byte opacity = 255)
     {
         if (_id == 0) return false;
         var props = new Properties
         {
-            Flags = RectDestination | Opacity | Visible | SourceClientAreaOnly,
+            Flags = RectDestination | Opacity | Visible | SourceClientAreaOnly | (part is null ? 0u : RectSource),
+            Source = part is { } s ? new Rect { Left = s.Left, Top = s.Top, Right = s.Right, Bottom = s.Bottom } : default,
             Destination = new Rect { Left = destinationClient.Left, Top = destinationClient.Top, Right = destinationClient.Right, Bottom = destinationClient.Bottom },
             Opacity = opacity, Visible = 1, SourceClientAreaOnly = 0,
         };

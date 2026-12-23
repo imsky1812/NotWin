@@ -27,7 +27,7 @@ public sealed class MeterSampler : IDisposable
     public MeterSampler(Func<MeterReading?> read)
     {
         _read = read;
-        _timer.Tick += (_, _) => Sample();
+        _timer.Tick += (_, _) => _ = SampleAsync();
     }
 
     /// <summary>CPU %, RAM %, bytes/s down, bytes/s up.</summary>
@@ -47,6 +47,22 @@ public sealed class MeterSampler : IDisposable
 
     public void Stop() => _timer.Stop();
 
+    private bool _reading;
+
+    // Asking Windows about the network takes about 15 ms: long enough to be seen in an animation.
+    private async Task SampleAsync()
+    {
+        if (_reading) return;
+        _reading = true;
+        try
+        {
+            var now = await Task.Run(_read);
+            if (Running) Take(now);
+        }
+        catch (Exception e) { Log.Error("meter reading failed", e); }
+        finally { _reading = false; }
+    }
+
     public void Sample()
     {
         MeterReading? now;
@@ -56,6 +72,11 @@ public sealed class MeterSampler : IDisposable
             Log.Error("meter reading failed", e);
             return;
         }
+        Take(now);
+    }
+
+    private void Take(MeterReading? now)
+    {
         if (now is null) return;
         var before = _last;
         _last = now;
@@ -82,7 +103,7 @@ public sealed class MeterSampler : IDisposable
     {
         if (SystemNative.SystemTimes() is not { } cpu || SystemNative.MemoryLoad() is not { } ram) return null;
         var net = new Dictionary<string, (long Down, long Up)>();
-        foreach (var n in NetworkInterface.GetAllNetworkInterfaces())
+        foreach (var n in Adapters())
         {
             if (n.OperationalStatus != OperationalStatus.Up
                 || n.NetworkInterfaceType is NetworkInterfaceType.Loopback or NetworkInterfaceType.Tunnel) continue;
@@ -94,6 +115,19 @@ public sealed class MeterSampler : IDisposable
             catch (NetworkInformationException) { } // an adapter going away mid-read
         }
         return new MeterReading(cpu, ram, net, TimeSpan.FromTicks(Stopwatch.GetTimestamp() * TimeSpan.TicksPerSecond / Stopwatch.Frequency));
+    }
+
+    private static (NetworkInterface[] List, long Until)? s_adapters;
+
+    static MeterSampler() => NetworkChange.NetworkAddressChanged += (_, _) => s_adapters = null;
+
+    // Listing them is the slow part, their counters are quick: the list is kept until a connection changes, half a minute at most.
+    private static NetworkInterface[] Adapters()
+    {
+        if (s_adapters is { } a && Environment.TickCount64 < a.Until) return a.List;
+        var list = NetworkInterface.GetAllNetworkInterfaces();
+        s_adapters = (list, Environment.TickCount64 + 30_000);
+        return list;
     }
 
     public void Dispose() => _timer.Stop();

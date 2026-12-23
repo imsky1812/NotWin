@@ -63,6 +63,7 @@ public sealed class TimerService : IDisposable
         StopFlash();
         Model.Toggle(Now);
         Arm();
+        Theme.Clicks.Play(Model.Phase == TimerPhase.Running);
         Changed?.Invoke();
     }
 

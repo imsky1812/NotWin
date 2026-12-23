@@ -1,9 +1,10 @@
 <Window x:Class="NotWin.Panel.QuickPanelWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:look="clr-namespace:NotWin.Theme"
         Title="NotWin Quick Settings"
         WindowStyle="None"
-        AllowsTransparency="False"
+        AllowsTransparency="True"
         Background="Transparent"
         ResizeMode="NoResize"
         ShowInTaskbar="False"
@@ -18,40 +19,14 @@
         Foreground="{DynamicResource Shell.Text}">
     <Window.Resources>
         <Style TargetType="ScrollBar" BasedOn="{StaticResource ScrollBar.Thin}" />
-        <Style x:Key="Label" TargetType="TextBlock">
-            <Setter Property="FontFamily" Value="{StaticResource Font.Mono}" />
-            <Setter Property="FontWeight" Value="Medium" />
-            <Setter Property="FontSize" Value="11" />
-            <Setter Property="Foreground" Value="{DynamicResource Shell.Dim}" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-        </Style>
     </Window.Resources>
 
-    <!-- Mockup .qsp: 400 wide, padding 18, max height 600. The panel sits on a DWM acrylic backdrop (see code-behind):
-         a translucent fill lets the system blur read through, and CornerRadius matches the window's DWM rounding (~8px)
-         so the border hugs the rounded edge with no dark corner crescent (a DWM backdrop can't be clipped to a region). -->
-    <Border x:Name="Panel" CornerRadius="8" Background="{DynamicResource Shell.GlassAcrylic}"
-            BorderBrush="{DynamicResource Shell.Line}" BorderThickness="1" Padding="18">
+    <!-- Rounded like the clipboard panel and the launcher; what is in it is QuickPanelView. -->
+    <look:Plate x:Name="Panel" CornerRadius="32" Background="{DynamicResource Shell.Glass}"
+            BorderBrush="{DynamicResource Shell.Line}" BorderThickness="1" Padding="16">
         <Border.RenderTransform>
             <TranslateTransform x:Name="PanelShift" />
         </Border.RenderTransform>
-        <ScrollViewer MaxHeight="564" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-            <StackPanel>
-                <!-- Control-centre header: time + date, framing the panel (ties to Start's greeting). -->
-                <DockPanel Margin="2,0,2,16">
-                    <TextBlock x:Name="PanelDate" Style="{StaticResource Label}" DockPanel.Dock="Right"
-                               VerticalAlignment="Bottom" Margin="0,0,2,5" />
-                    <TextBlock x:Name="PanelClock" FontSize="30" FontWeight="SemiBold" Foreground="{DynamicResource Shell.Text}" />
-                </DockPanel>
-                <!-- Wi-Fi / Bluetooth tiles (2 columns, 8 gap) and their expandable lists (Tasks 10, 11). -->
-                <TextBlock Text="CONNECTIVITY" Style="{StaticResource Label}" Margin="2,0,0,10" />
-                <StackPanel x:Name="TilesHost" />
-                <!-- Volume + output chip, brightness (Tasks 8, 9). -->
-                <TextBlock Text="SOUND &amp; DISPLAY" Style="{StaticResource Label}" Margin="2,6,0,8" />
-                <StackPanel x:Name="SlidersHost" />
-                <!-- Notifications (Task 12). -->
-                <StackPanel x:Name="NotificationsHost" Margin="0,18,0,0" />
-            </StackPanel>
-        </ScrollViewer>
-    </Border>
+        <ScrollViewer x:Name="Scroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" />
+    </look:Plate>
 </Window>

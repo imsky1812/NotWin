@@ -6,6 +6,8 @@ using Windows.Win32.System.Com.StructuredStorage;
 using Windows.Win32.UI.Shell;
 using Windows.Win32.UI.Shell.PropertiesSystem;
 
+using NotWin.Core.Files;
+
 namespace NotWin.Native;
 
 /// <summary>What a .lnk points at. <see cref="Aumid"/> is its System.AppUserModel.ID, if it has one.</summary>
@@ -102,6 +104,7 @@ public static unsafe class ShellLinkNative
         string? dir;
         try { dir = System.IO.Path.IsPathRooted(path) ? System.IO.Path.GetDirectoryName(path) : null; }
         catch (ArgumentException) { dir = null; }
+        if (FolderOpener is { } files && IsFolder(path) && files(FilesArgs.Folder(path))) return true;
         ForegroundNative.AllowAnyForeground(); // let the launched app come to the front, like a normal double-click
         if (UnelevatedOpener(path, dir)) return true;
         OnError?.Invoke("launch: Explorer unavailable, nothing started (never with this process's raised rights)", null);
@@ -117,6 +120,7 @@ public static unsafe class ShellLinkNative
     public static bool Reveal(string filePath)
     {
         LastError = 0;
+        if (FolderOpener is { } files && files(FilesArgs.File(filePath))) return true;
         string? dir;
         try { dir = System.IO.Path.GetDirectoryName(filePath); }
         catch (ArgumentException) { dir = null; }
@@ -124,6 +128,14 @@ public static unsafe class ShellLinkNative
         // A Windows file path cannot contain a double quote, so quoting the /select argument is injection-safe.
         return UnelevatedShell.Open("explorer.exe", $"/select,\"{filePath}\"", dir, OnError);
     }
+
+    /// <summary>Opens folders in NotWin Files, given its arguments; null: folders open in Explorer.</summary>
+    public static Func<string, bool>? FolderOpener { get; set; }
+
+    // A server that is off can take many seconds to answer: a network path is judged by its name.
+    private static bool IsFolder(string path) =>
+        path.StartsWith(@"\\", StringComparison.Ordinal) ? !System.IO.Path.HasExtension(path)
+        : System.IO.Path.IsPathFullyQualified(path) && System.IO.Directory.Exists(path);
 
     /// <summary>How a launch reaches Explorer (tests replace it).</summary>
     public static Func<string, string?, bool> UnelevatedOpener { get; set; } = (path, dir) => UnelevatedShell.Open(path, dir, OnError);

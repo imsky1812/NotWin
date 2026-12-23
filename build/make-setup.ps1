@@ -4,7 +4,7 @@
   Builds out\NotWin-Setup.exe: one file that installs NotWin on any Windows 11 PC with a double-click.
   Run from a normal (NOT elevated) PowerShell 7. Needs the .NET 10 SDK.
 .DESCRIPTION
-  1. Publishes NotWin, its drag helper and its watchdog self-contained for win-x64 (no .NET needed on the PC).
+  1. Publishes NotWin, its file explorer, its drag helper and its watchdog self-contained for win-x64 (no .NET needed on the PC).
   2. Packs the sparse package (notifications) UNSIGNED.
   3. Zips both and appends the zip to NotWin.Setup.exe (one trimmed single file), see src\NotWin.Setup\Payload.cs.
   Nothing is signed here: setup signs NotWin on each PC with a certificate made for that PC (PerPcSigner.cs).
@@ -67,6 +67,10 @@ Copy-WithPublisher (Join-Path $repo 'src/NotWin/app.uiaccess.manifest') $uiManif
 # 1. Self-contained app. The drag helper goes first so the shell's own publish wins any shared file.
 $rid = @('-c', 'Release', '-r', 'win-x64', '--self-contained', 'true', '-o', $app)
 Invoke-Native $dotnet (@('publish', (Join-Path $repo 'src/NotWin.DragHelper')) + $rid)
+# So do the programs of their own: they bring a NotWin.exe without uiAccess, which the shell's own publish below replaces.
+foreach ($program in 'Files', 'Calculator', 'Notepad', 'Tasks', 'Photos') {
+    Invoke-Native $dotnet (@('publish', (Join-Path $repo "src/NotWin.$program")) + $rid)
+}
 foreach ($stale in 'src/NotWin/obj/Release', 'src/NotWin/bin/Release') {
     $path = Join-Path $repo $stale
     if (Test-Path $path) { Remove-Item $path -Recurse -Force }

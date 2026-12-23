@@ -22,6 +22,8 @@ public static class SeekBar
             Background = Brushes.Transparent, Padding = new Thickness(0, 5, 0, 5), Cursor = Cursors.Hand,
             HorizontalAlignment = dots.HorizontalAlignment, VerticalAlignment = dots.VerticalAlignment, Child = dots,
         };
+        Theme.Plate.SetPressable(hit, false);
+        System.Windows.Automation.AutomationProperties.SetName(hit, "Position");
         var active = false;
         hit.MouseLeftButtonDown += (_, e) =>
         {

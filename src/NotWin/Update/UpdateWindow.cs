@@ -41,6 +41,7 @@ public sealed class UpdateWindow : Window
         ResizeMode = ResizeMode.NoResize;
         ShowInTaskbar = false;
         Topmost = true;
+        NotWin.Theme.Plate.SetKeys(this, true); // Tab and Enter work in it
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         FontFamily = DashChrome.Font;
         Foreground = DashChrome.Text;
@@ -160,7 +161,7 @@ public sealed class UpdateWindow : Window
         });
 
         var track = new Border { Height = 6, CornerRadius = new CornerRadius(3), Background = DashChrome.Chip, Width = ShellWidth, HorizontalAlignment = HorizontalAlignment.Left };
-        _progressFill = new Border { Height = 6, CornerRadius = new CornerRadius(3), Background = DashChrome.Red, Width = indeterminate ? ShellWidth : 0, HorizontalAlignment = HorizontalAlignment.Left };
+        _progressFill = new Border { Height = 6, CornerRadius = new CornerRadius(3), Background = DashChrome.Accent, Width = indeterminate ? ShellWidth : 0, HorizontalAlignment = HorizontalAlignment.Left };
         _body.Children.Add(new Grid { Width = ShellWidth, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, indeterminate ? 6 : 0), Children = { track, _progressFill } });
 
         if (indeterminate)
@@ -211,7 +212,7 @@ public sealed class UpdateWindow : Window
         var head = new DockPanel { Margin = new Thickness(2, 0, 0, 16) };
         head.Children.Add(CloseChip());
         var titleRow = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        titleRow.Children.Add(new Border { Width = 7, Height = 7, CornerRadius = new CornerRadius(4), Background = DashChrome.Red, Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center });
+        titleRow.Children.Add(new Border { Width = 7, Height = 7, CornerRadius = new CornerRadius(4), Background = DashChrome.Accent, Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center });
         titleRow.Children.Add(new TextBlock { Text = "UPDATE", FontFamily = DashChrome.Mono, FontSize = 15, FontWeight = FontWeights.SemiBold, Foreground = DashChrome.Text, VerticalAlignment = VerticalAlignment.Center });
         head.Children.Add(titleRow);
         return head;

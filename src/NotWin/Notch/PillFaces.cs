@@ -20,7 +20,7 @@ namespace NotWin.Notch;
 internal sealed class PillFaces
 {
     public const double Tall = 34, NoteTall = 64;
-    public const double RestWide = 196, MusicWide = 340, TimerWide = 270, OpeningWide = 300, PowerWide = 300, NoteWide = 420;
+    public const double RestWide = 196, MusicWide = 340, TimerWide = 270, OpeningWide = 300, PowerWide = 300, NoteWide = 420, LevelWide = 252, LevelTall = Tall;
     private const double TrackWide = 210;
 
     private string _clock = "";
@@ -30,6 +30,8 @@ internal sealed class PillFaces
     private (bool Charging, int Percent) _power;
     private MediaSnapshot _music = MediaSnapshot.None;
     private (NotchNotification? Note, ImageSource? Icon, string? IconName) _note;
+
+    private LevelCard _card = new(LevelKind.Volume, 0);
 
     private DotTrackView? _track;
     private DotMatrix? _digits;
@@ -51,7 +53,9 @@ internal sealed class PillFaces
     public Border Music { get; } = new() { Opacity = 0 };
     public Border Note { get; } = new() { Opacity = 0 };
 
-    public IReadOnlyList<Border> Layers => [Rest, Timer, Opening, Power, Music, Note];
+    public Border Level { get; } = new() { Opacity = 0 };
+
+    public IReadOnlyList<Border> Layers => [Rest, Timer, Opening, Power, Music, Note, Level];
 
     /// <summary>Draws everything again (start, light / dark).</summary>
     public void Redraw()
@@ -62,6 +66,7 @@ internal sealed class PillFaces
         DrawPower();
         DrawMusic();
         DrawNote();
+        DrawLevel();
     }
 
     // Dots are whole device pixels, so their height differs a little per display scale: centred, not placed by their top.
@@ -73,7 +78,7 @@ internal sealed class PillFaces
     }
 
     private static DotMatrix Digits(string text, double dot, double gap, Brush? fill = null) =>
-        new() { Text = text, Dot = dot, Gap = gap, Fill = fill ?? DashChrome.Text, ColonFill = DashChrome.Red };
+        new() { Text = text, Dot = dot, Gap = gap, Fill = fill ?? DashChrome.Text, ColonFill = DashChrome.Accent };
 
     // ---- resting: the time in dots, the battery
 
@@ -145,7 +150,7 @@ internal sealed class PillFaces
 
     private void ShowTimer()
     {
-        var all = _timer.Flash ? DashChrome.Red : null;
+        var all = _timer.Flash ? DashChrome.Accent : null;
         _track!.Show((int)Math.Ceiling(_timer.Fraction * _track.Count - 1e-6), all);
         _digits!.Text = _timer.Text;
         _digits.Fill = all ?? DashChrome.Text;
@@ -164,7 +169,7 @@ internal sealed class PillFaces
         var f = Face.Pill(OpeningWide, Tall);
         f.Label("Opening", 18, 20.6, size: 10);
         f.Text(_opening, 72, 21.3, 12.5, FontWeights.Medium, max: 152);
-        _chase = f.Put(new DotChase { On = DashChrome.Text, Off = DashChrome.Unlit, Head = DashChrome.Red, Height = Tall }, 233, 0);
+        _chase = f.Put(new DotChase { On = DashChrome.Text, Off = DashChrome.Unlit, Head = DashChrome.Accent, Height = Tall }, 233, 0);
         Opening.Child = f;
     }
 
@@ -274,6 +279,50 @@ internal sealed class PillFaces
         _shift.BeginAnimation(TranslateTransform.XProperty, anim);
     }
 
+    // ---- volume, brightness, the sound going to another device
+
+    public void SetLevel(LevelCard card)
+    {
+        _card = card;
+        DrawLevel();
+    }
+
+    private void DrawLevel()
+    {
+        var f = Face.Pill(LevelWide, LevelTall);
+        var (kind, percent, muted, name, battery) = _card;
+        percent = Math.Clamp(percent, 0, 100);
+        if (kind == LevelKind.Device)
+        {
+            var on = NotWin.Core.Notch.LevelCard.IsWorn(name) ? "head" : "vol";
+            Middle(f, Theme.Look.Icon(on, 17, DashChrome.Text), 14);
+            f.Text(name ?? "", 42, 15.5, 12.5, FontWeights.Medium, max: battery is null ? 194 : 140);
+            f.Label("now playing here", 42, 27, size: 8.5);
+            if (battery is { } b)
+            {
+                Middle(f, Digits(b.ToString(CultureInfo.InvariantCulture), 1.6, 0.6, b < 20 ? DashChrome.RedText : null), 224, At.End);
+                f.Text("%", 238, 21.5, 11, FontWeights.Normal, at: At.End);
+            }
+        }
+        else
+        {
+            muted &= kind == LevelKind.Volume;
+            var quiet = Theme.Look.Of(0xFFFF5A60);
+            Middle(f, Theme.Look.Icon(kind == LevelKind.Brightness ? "sun" : muted ? "mute" : "vol", 17, muted ? quiet : DashChrome.Text), 14);
+            if (kind == LevelKind.Volume && name is not null) // one app's own volume
+            {
+                f.Text(name, 42, 21.5, 12.5, FontWeights.Medium, max: 150);
+            }
+            else Middle(f, new Theme.DotField(28, 3, 5, 3, true)
+            {
+                Share = muted ? 0 : percent / 100.0, On = DashChrome.Text, Off = DashChrome.Unlit, Head = kind == LevelKind.Volume ? DashChrome.Accent : null,
+            }, 42);
+            if (muted) f.Text("Muted", 236, 21.5, 12.5, FontWeights.Medium, at: At.End);
+            else Middle(f, Digits(percent.ToString(CultureInfo.InvariantCulture), 1.6, 0.6), 236, At.End);
+        }
+        Level.Child = f;
+    }
+
     // ---- notification
 
     /// <param name="icon">The app's own icon; without one <paramref name="iconName"/> is drawn, or a speech bubble.</param>
@@ -289,7 +338,7 @@ internal sealed class PillFaces
         f.Box(12, 12, 40, 40, 12, DashChrome.Disc);
         if (_note.Icon is { } own) f.Put(new Image { Source = own, Width = 22, Height = 22 }, 21, 21);
         else f.Icon(_note.IconName ?? "chat", 21, 21, 22);
-        f.Circle(50, 14, 4, DashChrome.Red);
+        f.Circle(50, 14, 4, DashChrome.Accent);
         f.Label(_note.Note?.AppName ?? "", 66, 27, size: 10, max: 296);
         f.Label("Now", 402, 27, at: At.End, size: 10);
         f.Text((_note.Note?.Text ?? "").ReplaceLineEndings(" "), 66, 46, 14, FontWeights.Medium, max: 336);

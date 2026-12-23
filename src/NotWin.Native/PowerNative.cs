@@ -12,6 +12,10 @@ public static unsafe class PowerNative
     // SetSuspendState is documented to need SeShutdownPrivilege, like restart/shut down.
     public static bool Sleep() => EnableShutdownPrivilege() && PInvoke.SetSuspendState(false, false, false);
 
+    public static bool Lock() => LockWorkStation();
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool LockWorkStation();
+
     public static bool Restart() => Exit(EXIT_WINDOWS_FLAGS.EWX_REBOOT);
 
     public static bool ShutDown() => Exit(EXIT_WINDOWS_FLAGS.EWX_SHUTDOWN | EXIT_WINDOWS_FLAGS.EWX_POWEROFF);
