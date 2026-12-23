@@ -10,6 +10,6 @@
     <!-- One product name on every file: SignPath only signs files that carry the project's own. -->
     <Product>NotWin</Product>
     <!-- The release version (one place for every project; setup and the sparse package carry it too). -->
-    <Version>1.5.14.0</Version>
+    <Version>1.5.15.0</Version>
   </PropertyGroup>
 </Project>
