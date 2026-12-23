@@ -279,7 +279,7 @@ docs/superpowers/     specs and plans for each part
 | `notepad.json` · `notepad-tabs.json` | Notepad's settings, and the text of tabs you have not saved |
 | `photos.json` | Your favourite photos and where you left long videos (paths, not copies) |
 | `calculator.json` · `tasks.json` · `windows.json` | Calculator history, Tasks' settings and window sizes |
-| `appuse.json` | What each program used (processor and network), for Tasks' history |
+| `appuse.json` | Processor time per program over the last 30 days, for Tasks' history |
 | `files.json` · `rates.json` | Files' settings and folder views; the last exchange rates |
 | `launcher-usage.json` | What you open from the launcher, for **Most used** |
 | `log.txt` | Startup and shell events, never personal content |
