@@ -238,28 +238,28 @@ internal sealed partial class TasksView : AppView
 
     private Grid AppsPage()
     {
-        var (cpu, ghz) = (Look.Dots("0%", 9, 2.9), Look.Mono(""));
-        var wave = new DotWave(Long, 9, 7.7, 4.2);
-        var (memory, of) = (Look.Dots("0", 6.6, 2.1), Look.Mono(""));
-        var field = new DotField(29, 5, 11, 6);
-        var (gRing, dRing) = (new DotRing(96, 30, 4, 0), new DotRing(96, 30, 4, 0));
-        var (gText, dText) = (Look.Dots("0", 3.2, 1), Look.Dots("0", 3.2, 1));
+        var (cpu, ghz) = (Look.Dots("0%", 6, 2), Look.Mono(""));
+        var wave = new DotWave(Long, 6, 7.7, 4.2);
+        var (memory, of) = (Look.Dots("0", 6, 2), Look.Mono(""));
+        var field = new DotField(36, 5, 9, 5);
+        var (gRing, dRing) = (new DotRing(64, 24, 2.9, 0), new DotRing(64, 24, 2.9, 0));
+        var (gText, dText) = (Look.Dots("0", 2, 0.65), Look.Dots("0", 2, 0.65));
         gText.HorizontalAlignment = dText.HorizontalAlignment = HorizontalAlignment.Center;
         wave.HorizontalAlignment = field.HorizontalAlignment = HorizontalAlignment.Left;
         Border Ring(DotRing r, DotMatrix t, string name)
         {
             var words = Look.Words(name, 13.5, strong: true);
-            words.HorizontalAlignment = HorizontalAlignment.Center;
-            return Card(new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { new Grid { Width = 96, Height = 96, Children = { r, t } }, words.Gap(top: 8) } });
+            words.VerticalAlignment = VerticalAlignment.Center;
+            return Card(Look.Columns("Auto *", new Grid { Width = 64, Height = 64, Margin = new(16, 0, 12, 0), Children = { r, t } }, words), 24);
         }
         Border Big(string title, TextBlock says, UIElement number, FrameworkElement dots) => new()
         {
-            CornerRadius = new(26), Background = Look.Card, Padding = new(22, 20, 22, 24),
+            CornerRadius = new(24), Background = Look.Card, Padding = new(20, 16, 20, 18),
             Child = Rows((GridLength.Auto, Heads(title, says)), (new(1, GridUnitType.Star), number), (GridLength.Auto, new Viewbox { Child = dots, StretchDirection = StretchDirection.DownOnly, HorizontalAlignment = HorizontalAlignment.Left })),
         };
         var rings = Rows((new(1, GridUnitType.Star), Ring(gRing, gText, "Graphics")), (new(12), new Border()), (new(1, GridUnitType.Star), Ring(dRing, dText, "Disk")));
-        var cards = Look.Columns("486* 12 366* 12 150", Big("Processor", ghz, cpu, wave), new Border(), Big("Memory", of, Look.Row(memory, Look.Words("GB", 20, strong: true).Gap(18, 30)), field), new Border(), rings);
-        cards.Height = 296;
+        var cards = Look.Columns("486* 12 366* 12 164", Big("Processor", ghz, cpu, wave), new Border(), Big("Memory", of, Look.Row(memory, Look.Words("GB", 16, strong: true).Gap(14, 30)), field), new Border(), rings);
+        cards.Height = 204;
         ToPage(cards.Children[0], TasksPage.Hardware);
         ToPage(cards.Children[2], TasksPage.Hardware);
 
@@ -439,7 +439,7 @@ internal sealed partial class TasksView : AppView
         var n = 0;
         void Section(string title, Func<string> says, Func<string> number, List<double> history, Func<double>? most, Func<IReadOnlyList<(string, string)>> facts, FrameworkElement? extra = null)
         {
-            var (s, dots, wave) = (Look.Mono(says()), Look.Dots("0", 6.6, 2.1), new DotWave(Long, 7, 7.7, 4.2));
+            var (s, dots, wave) = (Look.Mono(says()), Look.Dots("0", 5, 1.6), new DotWave(Long, 7, 7.7, 4.2));
             s.MaxWidth = 280;
             var grid = new Grid { ColumnDefinitions = { new(), new() } };
             var cells = new List<TextBlock>();
@@ -452,7 +452,7 @@ internal sealed partial class TasksView : AppView
                 grid.Children.Add(new StackPanel { Margin = new(0, 14, 12, 0), Children = { Look.Mono(name), v.Gap(top: 3) } }.At(i % 2, i / 2));
                 i++;
             }
-            var body = new StackPanel { Children = { Heads(title, s), dots.Gap(top: 18, bottom: 18), new Viewbox { Child = wave, StretchDirection = StretchDirection.DownOnly, HorizontalAlignment = HorizontalAlignment.Left } } };
+            var body = new StackPanel { Children = { Heads(title, s), dots.Gap(top: 14, bottom: 14), new Viewbox { Child = wave, StretchDirection = StretchDirection.DownOnly, HorizontalAlignment = HorizontalAlignment.Left } } };
             if (extra is not null) body.Children.Add(extra.Gap(top: 14));
             body.Children.Add(grid);
             if (n % 2 == 0) all.RowDefinitions.Add(new() { Height = GridLength.Auto });

@@ -7,13 +7,13 @@ namespace NotWin.Dock;
 
 /// <summary>
 /// Registers the dock window as a bottom appbar so maximized windows end above it ("keep visible" reserves space
-/// like a normal taskbar). Reserves pill 60 + gap 12 + 12 DIP, scaled to the monitor's DPI. UI thread only, except
+/// like a normal taskbar). Reserves pill 48 + gap 10 + 10 DIP, scaled to the monitor's DPI. UI thread only, except
 /// <see cref="Dispose"/> / <see cref="Unregister"/>, which are idempotent and safe from crash handlers.
 /// A leaked registration would leave a dead strip at the bottom of the screen, so every exit path must call Unregister.
 /// </summary>
 public sealed class DockAppBar : IDisposable
 {
-    public const double ReservedDip = DockWindow.PillHeight + DockWindow.BottomGap + 12;
+    public const double ReservedDip = DockWindow.PillHeight + DockWindow.BottomGap * 2;
 
     private readonly object _gate = new();
     private readonly uint _message = AppBarNative.RegisterCallbackMessage();

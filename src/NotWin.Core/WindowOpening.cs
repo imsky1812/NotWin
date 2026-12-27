@@ -3,7 +3,7 @@ namespace NotWin.Core;
 /// <summary>Where a program's window opens. All in units; <c>Left</c> and <c>Top</c> count from the work area's corner.</summary>
 public static class WindowOpening
 {
-    public const double Notch = 50, Dock = 82; // what the notch and the dock take at the top and the bottom, with a little air
+    public const double Notch = 50, Dock = 68; // what the notch and the dock take at the top and the bottom, with a little air
 
     /// <summary>In the middle, clear of the notch and the dock while the window can be that small. A size the user chose is kept as it is.</summary>
     public static (double Left, double Top, double Width, double Height) At((double Width, double Height) work, (double Width, double Height) least, (double Width, double Height) start, (double Width, double Height)? last)

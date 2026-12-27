@@ -65,7 +65,7 @@ public sealed class NotchController : IDisposable, IDashboardHost
         _dash.RemoveClicked += i => UpdateLayout(l => l.Remove(_page, i));
         _dash.AddClicked += () => UpdateLayout(l => l.AddBack(_page));
         _dash.OverlayChanged += () => _window.SetOpenContent(_dash.Root, _dash.Height);
-        _window.SettingsRequested += () => SettingsRequested?.Invoke();
+        _dash.SettingsClicked += () => SettingsRequested?.Invoke();
         _window.EscPressed += Close;
         _window.TypingEnded += () => Hold("text", false);
         _window.FilesDropped += OnFilesDropped;
@@ -236,7 +236,7 @@ public sealed class NotchController : IDisposable, IDashboardHost
 
     public bool IsOpen => _hover.IsOpen;
 
-    /// <summary>Right-click on the open notch, or a tile asking for Settings (spec §6.7).</summary>
+    /// <summary>The gear in the open notch's corner, or a tile asking for Settings (spec §6.7).</summary>
     public event Action? SettingsRequested;
 
     public void RequestSettings() => SettingsRequested?.Invoke();

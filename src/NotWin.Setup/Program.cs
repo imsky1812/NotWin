@@ -1,8 +1,9 @@
 using System.Runtime.InteropServices;
 using NotWin.Setup;
 
-// NotWin-Setup.exe: double-click, say Yes to the admin prompt and to "Install NotWin?". With --uninstall (the copy kept
-// in Program Files, run from Settings > Apps) it removes NotWin. --quiet skips the questions and the final message.
+// NotWin-Setup.exe: double-click, say Yes to the admin prompt, then Install on its card (Card.cs). With --uninstall (the copy kept
+// in Program Files, run from Settings > Apps) it removes NotWin. --quiet skips the questions and the final message;
+// --asked skips only the question (NotWin's own window asked it).
 var quiet = args.Contains("--quiet", StringComparer.OrdinalIgnoreCase);
 var uninstall = args.Contains("--uninstall", StringComparer.OrdinalIgnoreCase);
 var self = Environment.ProcessPath!;
@@ -18,7 +19,7 @@ try
 {
     if (uninstall)
     {
-        if (!quiet && !Ui.Ask("Uninstall NotWin?\n\nYour Windows taskbar comes back. Your settings in %AppData%\\NotWin are kept.")) return 1;
+        if (!quiet && !args.Contains("--asked", StringComparer.OrdinalIgnoreCase) && !Ui.Ask("Uninstall NotWin?\n\nYour Windows taskbar comes back. Your settings in %AppData%\\NotWin are kept.")) return 1;
         Installer.Uninstall(Log);
         if (!quiet) Ui.Info("NotWin is uninstalled.");
         return 0;
@@ -35,11 +36,35 @@ try
                              "and run that file. A smaller file means the download was cut short.");
         return 2;
     }
+    if (!quiet && Card.Open(self, payload.Value, string.Join('.', Installer.Version.Split('.').Take(3)), again: File.Exists(Path.Combine(Installer.InstallDir, "NotWin.exe")), Log) is { } card)
+    {
+        try
+        {
+            using (card)
+            {
+                if (!card.Agreed()) return 1;
+                try
+                {
+                    Log($"install {Installer.Version}");
+                    Installer.Install(self, payload.Value, Log, card.Step);
+                    card.Done();
+                }
+                catch (Exception e)
+                {
+                    Log($"failed: {e.GetType().Name}: {e.Message}");
+                    card.Failed($"{e.Message} Details: {logFile}");
+                    return 3;
+                }
+            }
+            return 0;
+        }
+        finally { Card.Clean(); }
+    }
     if (!quiet && !Ui.Ask("Install NotWin?\n\nNotWin replaces the Windows taskbar with a Nothing-style dock, launcher, notch and desktop widgets. " +
                           "It installs into Program Files and starts with Windows. You can uninstall it any time in Settings > Apps.")) return 1;
     Log($"install {Installer.Version}");
     Installer.Install(self, payload.Value, Log);
-    if (!quiet) Ui.Info("NotWin is installed and running.\n\nRight-click the start button on the dock and choose Settings. To show your Google Calendar, open Settings > Google Calendar.");
+    if (!quiet) Ui.Info("NotWin is installed and running.\n\nRight-click the start button on the dock and choose Settings. If you quit NotWin, search for NotWin in Start to open it again. To show your Google Calendar, open Settings > Google Calendar.");
     return 0;
 }
 catch (Exception e)

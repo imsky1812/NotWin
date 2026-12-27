@@ -24,8 +24,8 @@ internal sealed class PhotoStage : Stage
     private readonly MatrixTransform _place = new();
     private readonly StackPanel _strip = new() { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom, Margin = new(32, 0, 0, 28), Height = 80 };
     private readonly ContentControl _top = new() { Focusable = false }, _info = new() { Focusable = false, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new(0, 64, 18, 0) };
-    private readonly TextBlock _date = Look.Mono("", 11, Look.SoftWhite), _name = Look.Words("", 44, Look.White, true), _of = Look.Mono("", 11, Look.SoftWhite);
-    private readonly Notch.DotMatrix _at = Look.Dots("0", 5.4, 1.7, Look.White);
+    private readonly TextBlock _date = Look.Mono("", 11, Look.SoftWhite), _name = Look.Words("", 30, Look.White, true), _of = Look.Mono("", 11, Look.SoftWhite);
+    private readonly Notch.DotMatrix _at = Look.Dots("0", 3.8, 1.2, Look.White);
     private readonly Border _dock;
     private readonly DispatcherTimer _show = new() { Interval = TimeSpan.FromSeconds(4) };
     private volatile int _generation;
@@ -51,7 +51,7 @@ internal sealed class PhotoStage : Stage
         Chrome.Children.Add(new Border { Background = Bottom, IsHitTestVisible = false });
         Chrome.Children.Add(new Border { Background = Top, IsHitTestVisible = false });
         Chrome.Children.Add(new StackPanel { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom, Margin = new(32, 0, 200, 134), IsHitTestVisible = false, Children = { _date, _name.Gap(-2, 5) } });
-        var count = Look.Row(_at, _of.Gap(12, 34));
+        var count = Look.Row(_at, _of.Gap(10, 20));
         (count.HorizontalAlignment, count.VerticalAlignment, count.Margin, count.IsHitTestVisible) = (HorizontalAlignment.Right, VerticalAlignment.Bottom, new(0, 0, 34, 112), false);
         Chrome.Children.Add(count);
         Chrome.Children.Add(_strip);

@@ -207,9 +207,10 @@ public partial class App : Application
         // A shell restarted after a cancelled shutdown waits for the old one to finish exiting first.
         if (NotWin.Core.Shell.RestartArgs.WaitFor(e.Args) is int previous) WaitForExit(previous);
         Theme.WheelGlide.Install();
-        // 1. Single instance: a second copy exits silently, before any UI.
+        // 1. Single instance: a second copy exits before any UI; opened from Start, it asks the running one for its window.
         if (!SingleInstance.TryAcquire())
         {
+            if (NotWin.Core.Shell.OpenArgs.Wanted(e.Args)) OpenCommand.AskRunning();
             _secondInstance = true;
             Shutdown(0);
             return;
@@ -284,6 +285,7 @@ public partial class App : Application
         };
         _taskbar.TaskbarReHidden += () => _mouse?.Reinstall();
         _taskbar.QuitRequested += () => Shutdown(); // `NotWin.exe --quit`: same exit path as the menu's Quit
+        _taskbar.OpenRequested += ShowOpened;
 
 #if DEBUG
         Theme.FontCheck.Run(Resources);
@@ -306,6 +308,11 @@ public partial class App : Application
 
         // 6. Lone Win key -> launcher. LL hooks live on their own thread so a busy UI thread can't lose them.
         StartLauncher();
+        if (NotWin.Core.Shell.OpenArgs.Wanted(e.Args))
+        {
+            try { OpenWindow.Welcome(); }
+            catch (Exception ex) { Log.Error("the greeting failed", ex); }
+        }
     }
 
     private void StartLauncher()
@@ -883,27 +890,62 @@ public partial class App : Application
             new Settings.SettingsWindow.WallpaperOptions(
                 () => !string.IsNullOrEmpty(dock.Settings.CustomWallpaper), SetCustomWallpaper, ClearCustomWallpaper),
             _update is null ? null : new Settings.SettingsWindow.UpdateOptions(
-                () => (System.Reflection.Assembly.GetExecutingAssembly().GetName().Version ?? new Version(0, 0, 0)).ToString(),
+                () => VersionNow.ToString(), () => CheckNow(_update), () => ShowUpdate()));
+    }
+
+    private static Version VersionNow => System.Reflection.Assembly.GetExecutingAssembly().GetName().Version ?? new Version(0, 0, 0);
+
+    private static async Task<string> CheckNow(Update.UpdateService update)
+    {
+        var r = await update.CheckAsync(manual: true);
+        return r.Outcome switch
+        {
+            Update.UpdateService.CheckOutcome.UpToDate => "You're on the latest version.",
+            // Only the phrasing with "is available" reveals the What's new… pill. Use it only when the
+            // update is actually openable (a trusted installer asset exists, so Available is set); a
+            // newer release with no asset is reported without arming a pill that would dead-end.
+            Update.UpdateService.CheckOutcome.UpdateAvailable when update.Available is not null => $"NotWin {r.Latest} is available.",
+            Update.UpdateService.CheckOutcome.UpdateAvailable => $"A newer version ({r.Latest}) is on GitHub.",
+            _ => "Couldn't check for updates right now.",
+        };
+    }
+
+    private bool ShowUpdate()
+    {
+        if (_update is not { Available: { } info } update) return false;
+        Update.UpdateWindow.ShowOrActivate(info, (progress, onPhase, ct) => update.DownloadAndRunAsync(progress, onPhase, ct));
+        return true;
+    }
+
+    // NotWin was opened from Start while it runs (user 2026-12-27).
+    private void ShowOpened()
+    {
+        var uninstaller = Path.Combine(AppContext.BaseDirectory, "uninstall.exe");
+        try
+        {
+            OpenWindow.ShowOrActivate($"{VersionNow.Major}.{VersionNow.Minor}.{VersionNow.Build}", new(
                 async () =>
                 {
-                    var r = await _update.CheckAsync(manual: true);
-                    return r.Outcome switch
-                    {
-                        Update.UpdateService.CheckOutcome.UpToDate => "You're on the latest version.",
-                        // Only the phrasing with "is available" reveals the What's new… pill. Use it only when the
-                        // update is actually openable (a trusted installer asset exists, so Available is set); a
-                        // newer release with no asset is reported without arming a pill that would dead-end.
-                        Update.UpdateService.CheckOutcome.UpdateAvailable when _update.Available is not null => $"NotWin {r.Latest} is available.",
-                        Update.UpdateService.CheckOutcome.UpdateAvailable => $"A newer version ({r.Latest}) is on GitHub.",
-                        _ => "Couldn't check for updates right now.",
-                    };
+                    if (_update is not { } update) return "Couldn't check for updates right now.";
+                    var says = await CheckNow(update);
+                    return ShowUpdate() ? null : says;
                 },
-                () =>
-                {
-                    if (_update?.Available is { } info)
-                        Update.UpdateWindow.ShowOrActivate(info, (progress, onPhase, ct) => _update.DownloadAndRunAsync(progress, onPhase, ct));
-                }));
+                RestartShell, ShowSettings, File.Exists(uninstaller) ? () => Uninstall(uninstaller) : null));
+        }
+        catch (Exception e) { Log.Error("the NotWin window failed to open", e); }
     }
+
+    // The question was asked in NotWin's own window, so the uninstaller only says when it is done. It ends this process.
+    private static Task<bool> Uninstall(string exe) => Task.Run(() =>
+    {
+        try
+        {
+            using var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = true, Arguments = "--uninstall --asked" });
+            Log.Info("uninstaller started");
+            return true;
+        }
+        catch (Exception e) { Log.Error("the uninstaller did not start (or UAC was cancelled)", e); return false; }
+    });
 
     // Plan 12 (renamed to NotWin): %AppData%\NothingShell is copied into %AppData%\NotWin when the new folder has no
     // data yet, and a leftover "NothingShell" start-with-Windows value is removed. Never fails start-up.
@@ -976,7 +1018,7 @@ public partial class App : Application
         var wait = NotWin.Core.Shell.UiAccessRetry.Delay(attempt);
         Log.Info($"started without uiAccess: relaunching through Explorer in {wait.TotalSeconds:F0} s (try {attempt + 1})");
         Thread.Sleep(wait);
-        var next = string.Join(' ', NotWin.Core.Shell.UiAccessRetry.Next(Environment.ProcessId, attempt));
+        var next = string.Join(' ', NotWin.Core.Shell.UiAccessRetry.Next(Environment.ProcessId, attempt, NotWin.Core.Shell.OpenArgs.Wanted(args)));
         if (!UnelevatedShell.Open(exe!, next, Path.GetDirectoryName(exe), (m, ex) => Log.Error("uiAccess relaunch: " + m, ex)))
         {
             Log.Info("uiAccess relaunch failed: carrying on without it");

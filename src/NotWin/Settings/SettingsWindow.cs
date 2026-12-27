@@ -18,7 +18,7 @@ namespace NotWin.Settings;
 
 /// <summary>
 /// NotWin's settings (spec §6.7, Plan 4 contents): weather city, start with Windows, keep dock visible, and
-/// Quit. Opened from the notch's Settings tile, a right-click on the open notch, and the dock's start-button menu.
+/// Quit. Opened from the notch's Settings tile, the gear in the open notch's corner, NotWin's entry in Start, and the dock's start-button menu.
 /// One instance; Esc or ✕ closes. Widget scale and wallpaper arrive with Plan 5.
 /// </summary>
 public sealed class SettingsWindow : Window
@@ -156,7 +156,7 @@ public sealed class SettingsWindow : Window
                     : folder, 12, FontWeights.Normal, DashChrome.Dim);
                 about.TextWrapping = TextWrapping.Wrap;
                 host.Children.Add(about);
-                var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 0) };
+                var row = new FilledRow { Margin = new Thickness(0, 10, 0, 0) };
                 var choose = Pill(folder is null ? "Choose folder…" : "Change…");
                 choose.MouseLeftButtonUp += (_, _) =>
                 {
@@ -167,7 +167,6 @@ public sealed class SettingsWindow : Window
                 if (folder is not null)
                 {
                     var off = Pill("Turn off");
-                    off.Margin = new Thickness(8, 0, 0, 0);
                     off.MouseLeftButtonUp += (_, _) => { sync.SetFolder(null); PaintSync(); };
                     row.Children.Add(off);
                 }
@@ -193,7 +192,7 @@ public sealed class SettingsWindow : Window
                     12, FontWeights.Normal, DashChrome.Dim);
                 about.TextWrapping = TextWrapping.Wrap;
                 host.Children.Add(about);
-                var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 0) };
+                var row = new FilledRow { Margin = new Thickness(0, 10, 0, 0) };
                 var choose = Pill(has ? "Change…" : "Choose image…");
                 choose.MouseLeftButtonUp += (_, _) =>
                 {
@@ -208,7 +207,6 @@ public sealed class SettingsWindow : Window
                 if (has)
                 {
                     var def = Pill("Use default");
-                    def.Margin = new Thickness(8, 0, 0, 0);
                     def.MouseLeftButtonUp += (_, _) => { wallpaper.Clear(); PaintWallpaper(); };
                     row.Children.Add(def);
                 }
@@ -230,13 +228,11 @@ public sealed class SettingsWindow : Window
             // update (ShowWhatsNew is a no-op when none is). It keys off the "is available" status text, the one
             // signal the manual check hands back (App.ShowSettings builds both strings together).
             var whatsNew = Pill("What's new…");
-            whatsNew.HorizontalAlignment = HorizontalAlignment.Left;
             whatsNew.Margin = new Thickness(0, 10, 0, 0);
             whatsNew.Visibility = Visibility.Collapsed;
             whatsNew.MouseLeftButtonUp += (_, _) => update.ShowWhatsNew();
 
             var check = Pill("Check now");
-            check.HorizontalAlignment = HorizontalAlignment.Left;
             check.Margin = new Thickness(0, 10, 0, 0);
             check.MouseLeftButtonUp += async (_, _) =>
             {
@@ -270,11 +266,12 @@ public sealed class SettingsWindow : Window
         {
             var host = new StackPanel();
             foreach (var p in parts.Rows) host.Children.Add(ToggleRow(p.Label, new Border(), p.Get, p.Set));
-            var pills = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };
+            var pills = new FilledRow { Margin = new Thickness(0, 4, 0, 0) };
             void Link(string text, Action open)
             {
                 var pill = Pill(text);
-                pill.Margin = new Thickness(0, 0, 8, 8);
+                pill.Padding = new Thickness(10, 8, 10, 8); // two of them fit side by side
+                ((TextBlock)pill.Child).FontSize = 12;
                 pill.MouseLeftButtonUp += (_, _) => open();
                 pills.Children.Add(pill);
             }
@@ -299,8 +296,8 @@ public sealed class SettingsWindow : Window
         DockPanel.SetDock(quitRow, System.Windows.Controls.Dock.Bottom);
         quitRow.Margin = new Thickness(0, CardGap, 0, 0);
 
-        // Two columns (user 2026-11-27: the single tall column ran behind the dock). Each card goes to the shorter
-        // column so far, so the window is about half as tall and much more square.
+        // Two columns (user 2026-11-27: the single tall column ran behind the dock). They end on
+        // the same line, so the window is about half as tall and has no empty corner.
         var columns = BuildColumns(cards);
 
         Content = new Border
@@ -352,20 +349,16 @@ public sealed class SettingsWindow : Window
         if (Math.Abs(Top - top) > 0.5) Top = top;
     }
 
-    // Deals the section cards into two balanced columns (so the window is shorter and more square).
+    // Deals the section cards into two columns of the same height (so the window is shorter and more square).
     private static UIElement BuildColumns(List<Border> cards)
     {
+        var columns = new CardColumns { ColumnWidth = ColW, Gap = CardGap, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top };
         foreach (var c in cards)
         {
-            c.Width = ColW;
-            c.Margin = new Thickness(0, 0, 0, CardGap);
-            c.Measure(new Size(ColW, double.PositiveInfinity));
+            c.Margin = new Thickness(0);
+            columns.Children.Add(c);
         }
-        var assign = SettingsLayout.Balance([.. cards.Select(c => c.DesiredSize.Height)], 2);
-        var left = new StackPanel { Width = ColW, VerticalAlignment = VerticalAlignment.Top };
-        var right = new StackPanel { Width = ColW, Margin = new Thickness(CardGap, 0, 0, 0), VerticalAlignment = VerticalAlignment.Top };
-        for (var i = 0; i < cards.Count; i++) (assign[i] == 0 ? left : right).Children.Add(cards[i]);
-        return new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Children = { left, right } };
+        return columns;
     }
 
     /// <summary>Shows the settings window, or brings the open one to the front.</summary>
@@ -388,7 +381,7 @@ public sealed class SettingsWindow : Window
     // removed (user 2026-11-26): the Lucent wallpaper now follows the theme and the photo frame.
     private void AddWidgetSections(List<Border> cards, WidgetOptions w)
     {
-        var sizes = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 12) };
+        var sizes = new FilledRow { Margin = new Thickness(0, 0, 0, 12) };
         void PaintSizes()
         {
             sizes.Children.Clear();
@@ -412,7 +405,7 @@ public sealed class SettingsWindow : Window
         // Theme (user 2026-11-26): light or dark, the same as the Dark mode tile (Windows' theme and the Lucent wallpaper).
         if (w.SetDark is { } setDark && w.IsDark is { } isDark)
         {
-            var themes = new StackPanel { Orientation = Orientation.Horizontal };
+            var themes = new FilledRow();
             void PaintThemes()
             {
                 themes.Children.Clear();
@@ -440,7 +433,7 @@ public sealed class SettingsWindow : Window
     // The window is built again after a pick (the theme signal), so the ring moves by itself.
     internal static FrameworkElement AccentRow(string? now, Action<string> set)
     {
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(-3, 0, 0, 0) };
+        var row = new FilledRow { Spread = true, Gap = 2, Margin = new Thickness(-3, 0, -3, 0) };
         foreach (var a in AccentColours.All)
         {
             var on = a.Id == AccentColours.Of(now).Id;
@@ -448,7 +441,7 @@ public sealed class SettingsWindow : Window
             fill.Freeze();
             var ring = new Border
             {
-                Width = 32, Height = 32, CornerRadius = new CornerRadius(16), Margin = new Thickness(0, 0, 5, 0), Cursor = Cursors.Hand, ToolTip = a.Name, Background = Brushes.Transparent,
+                Width = 32, Height = 32, CornerRadius = new CornerRadius(16), Cursor = Cursors.Hand, ToolTip = a.Name, Background = Brushes.Transparent,
                 BorderThickness = new Thickness(2), BorderBrush = on ? DashChrome.Text : Brushes.Transparent,
                 Child = new Border { Width = 22, Height = 22, CornerRadius = new CornerRadius(11), Background = fill },
             };
@@ -463,6 +456,10 @@ public sealed class SettingsWindow : Window
     {
         var host = new StackPanel();
         var status = DashChrome.Label("");
+        status.Style = new Style(typeof(TextBlock)) // no empty line while there is nothing to say
+        {
+            Triggers = { new Trigger { Property = TextBlock.TextProperty, Value = "", Setters = { new Setter(VisibilityProperty, Visibility.Collapsed) } } },
+        };
         var name = new TextBox
         {
             Background = Brushes.Transparent, Foreground = DashChrome.Text, CaretBrush = DashChrome.Text, BorderThickness = new Thickness(0), MaxLength = SharedLayout.LongestName,
@@ -479,8 +476,8 @@ public sealed class SettingsWindow : Window
         {
             var p = new Border
             {
-                Background = strong ? DashChrome.Text : DashChrome.Chip, CornerRadius = new CornerRadius(12), Padding = new Thickness(12, 5, 12, 5), Margin = new Thickness(6, 0, 0, 0), Cursor = Cursors.Hand,
-                Child = new TextBlock { Text = text, FontFamily = DashChrome.Font, FontSize = 12, FontWeight = FontWeights.Medium, Foreground = text == "Delete?" ? DashChrome.RedText : strong ? DashChrome.Dark : DashChrome.Text },
+                Background = strong ? DashChrome.Text : DashChrome.Chip, CornerRadius = new CornerRadius(12), Padding = new Thickness(12, 5, 12, 5), Cursor = Cursors.Hand,
+                Child = new TextBlock { HorizontalAlignment = HorizontalAlignment.Center, Text = text, FontFamily = DashChrome.Font, FontSize = 12, FontWeight = FontWeights.Medium, Foreground = text == "Delete?" ? DashChrome.RedText : strong ? DashChrome.Dark : DashChrome.Text },
             };
             System.Windows.Automation.AutomationProperties.SetName(p, text);
             p.MouseLeftButtonUp += (_, _) => act();
@@ -496,7 +493,7 @@ public sealed class SettingsWindow : Window
             foreach (var n in o.Shelf.Names())
             {
                 var row = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
-                var pills = new StackPanel { Orientation = Orientation.Horizontal };
+                var pills = new FilledRow { Gap = 6, Margin = new Thickness(6, 0, 0, 0) };
                 pills.Children.Add(Small("Use", () => { if (o.Shelf.Get(n) is { } l) o.Use(l); else status.Text = "That file can't be read"; }, true));
                 pills.Children.Add(Small("Share\u2026", () =>
                 {
@@ -527,7 +524,7 @@ public sealed class SettingsWindow : Window
             if (name.Parent is Border old) old.Child = null;
             keep.Children.Add(new Border { CornerRadius = new CornerRadius(12), Background = DashChrome.Chip, Child = name, ClipToBounds = true });
             host.Children.Add(keep);
-            var more = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(-6, 10, 0, 0) };
+            var more = new FilledRow { Gap = 6, Margin = new Thickness(0, 10, 0, 0) };
             more.Children.Add(Small("Open a file\u2026", () =>
             {
                 var d = new Microsoft.Win32.OpenFileDialog { Filter = "NotWin layout|*" + LayoutShelf.Kind };
@@ -555,11 +552,10 @@ public sealed class SettingsWindow : Window
         if (c.Status == CalendarStatus.SignedIn)
         {
             _calendarHost.Children.Add(DashChrome.Label(c.StatusText.Length > 0 ? c.StatusText : "CONNECTED"));
-            var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 0) };
+            var row = new FilledRow { Margin = new Thickness(0, 10, 0, 0) };
             var refresh = Pill("Refresh");
             refresh.MouseLeftButtonUp += (_, _) => _ = c.RefreshAsync();
             var disconnect = Pill("Disconnect");
-            disconnect.Margin = new Thickness(8, 0, 0, 0);
             disconnect.MouseLeftButtonUp += (_, _) => _ = c.DisconnectAsync();
             row.Children.Add(refresh);
             row.Children.Add(disconnect);
@@ -583,7 +579,6 @@ public sealed class SettingsWindow : Window
         _calendarHost.Children.Add(SettingsFields.Caption(c.HasSavedSecret ? "CLIENT SECRET (EMPTY: THE SAVED ONE IS USED)" : "CLIENT SECRET"));
         _calendarHost.Children.Add(SettingsFields.Frame(_clientSecret));
         var connect = Pill(c.Connecting ? "Cancel" : "Connect");
-        connect.HorizontalAlignment = HorizontalAlignment.Left;
         connect.Margin = new Thickness(0, 12, 0, 0);
         connect.MouseLeftButtonUp += (_, _) =>
         {
@@ -653,7 +648,7 @@ public sealed class SettingsWindow : Window
         return t;
     }
 
-    // The header: a red dot and "SETTINGS" in the mono face, with a round ✕ chip (the notch's language).
+    // The header: a red dot and "SETTINGS" in the mono face, with the red dot that closes.
     private static UIElement TitleRow()
     {
         var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
@@ -662,18 +657,10 @@ public sealed class SettingsWindow : Window
         return row;
     }
 
-    private Border CloseChip()
+    private Chip CloseChip()
     {
-        var chip = new Border
-        {
-            ToolTip = "Close",
-            Width = 30, Height = 30, CornerRadius = new CornerRadius(15), Background = DashChrome.Chip, Cursor = Cursors.Hand,
-            VerticalAlignment = VerticalAlignment.Center,
-            Child = new TextBlock { Text = "✕", FontSize = 12, Foreground = DashChrome.Text, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
-        };
-        chip.MouseEnter += (_, _) => chip.Background = DashChrome.ChipHover;
-        chip.MouseLeave += (_, _) => chip.Background = DashChrome.Chip;
-        chip.MouseLeftButtonUp += (_, _) => Close();
+        var chip = Look.CloseDot(Close, 30);
+        chip.VerticalAlignment = VerticalAlignment.Center;
         DockPanel.SetDock(chip, System.Windows.Controls.Dock.Right);
         return chip;
     }
@@ -684,8 +671,8 @@ public sealed class SettingsWindow : Window
         var pill = new Border
         {
             Background = on ? DashChrome.Text : DashChrome.Chip, CornerRadius = new CornerRadius(12),
-            Padding = new Thickness(16, 6, 16, 6), Margin = new Thickness(0, 0, 8, 0), Cursor = Cursors.Hand,
-            Child = new TextBlock { Text = label, FontFamily = DashChrome.Font, FontSize = 12, FontWeight = FontWeights.Medium, Foreground = on ? DashChrome.Dark : DashChrome.Text },
+            Padding = new Thickness(16, 6, 16, 6), Cursor = Cursors.Hand,
+            Child = new TextBlock { HorizontalAlignment = HorizontalAlignment.Center, Text = label, FontFamily = DashChrome.Font, FontSize = 12, FontWeight = FontWeights.Medium, Foreground = on ? DashChrome.Dark : DashChrome.Text },
         };
         pill.MouseLeftButtonUp += (_, _) => pick();
         System.Windows.Automation.AutomationProperties.SetItemStatus(pill, on ? "Chosen" : "");
@@ -695,7 +682,7 @@ public sealed class SettingsWindow : Window
     private static Border Pill(string text) => new()
     {
         Background = DashChrome.Text, CornerRadius = new CornerRadius(12), Padding = new Thickness(16, 8, 16, 8), Cursor = Cursors.Hand,
-        Child = new TextBlock { Text = text, FontFamily = DashChrome.Font, FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = DashChrome.Dark },
+        Child = new TextBlock { HorizontalAlignment = HorizontalAlignment.Center, Text = text, FontFamily = DashChrome.Font, FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = DashChrome.Dark },
     };
 
     private static Border ToggleRow(string label, Border host, Func<bool> get, Action<bool> set)
@@ -712,6 +699,8 @@ public sealed class SettingsWindow : Window
         line.Children.Add(host);
         var text = DashChrome.Body(label, 13, FontWeights.Normal);
         text.VerticalAlignment = VerticalAlignment.Center;
+        text.TextWrapping = TextWrapping.Wrap; // a long one goes on a second line instead of ending in dots
+        text.Margin = new Thickness(0, 0, 10, 0);
         line.Children.Add(text);
         row.MouseLeftButtonUp += (_, _) =>
         {
@@ -738,20 +727,41 @@ public static class SettingsLayout
         return (Math.Max(workArea.Top + Margin, top), available);
     }
 
-    /// <summary>Deals cards into <paramref name="columns"/> columns, each card going to the shortest column so far (balanced masonry).</summary>
-    public static IReadOnlyList<int> Balance(IReadOnlyList<double> heights, int columns = 2)
+    /// <summary>A split this close to the best one is as good: the panel shares the rest out between the cards.</summary>
+    private const double Near = 24;
+
+    /// <summary>
+    /// Deals cards into two columns that end as close together as they can. Of the splits that are about as good, the one most like
+    /// simply filling the shorter column wins, so the cards stay near their order.
+    /// </summary>
+    public static IReadOnlyList<int> Balance(IReadOnlyList<double> heights)
     {
-        var totals = new double[Math.Max(1, columns)];
-        var result = new int[heights.Count];
-        for (var i = 0; i < heights.Count; i++)
+        var simple = new int[heights.Count];
+        double left = 0, right = 0;
+        for (var i = 0; i < simple.Length; i++)
+            if (right < left) { simple[i] = 1; right += heights[i]; }
+            else left += heights[i];
+        if (simple.Length is < 3 or > 16) return simple;
+
+        IReadOnlyList<int> best = simple;
+        var (bestOff, bestMoved) = (Math.Max(Near, Uneven(heights, simple)), 0);
+        for (var bits = 0; bits < 1 << (simple.Length - 1); bits++) // the first card always stays at the top left
         {
-            var c = 0;
-            for (var j = 1; j < totals.Length; j++)
-                if (totals[j] < totals[c]) c = j;
-            result[i] = c;
-            totals[c] += heights[i];
+            var split = new int[simple.Length];
+            for (var i = 1; i < split.Length; i++) split[i] = bits >> (i - 1) & 1;
+            var off = Math.Max(Near, Uneven(heights, split));
+            var moved = split.Zip(simple).Count(p => p.First != p.Second);
+            if (off < bestOff || (off == bestOff && moved < bestMoved)) (best, bestOff, bestMoved) = (split, off, moved);
         }
-        return result;
+        return best;
+    }
+
+    /// <summary>How far apart the two columns end.</summary>
+    public static double Uneven(IReadOnlyList<double> heights, IReadOnlyList<int> split)
+    {
+        var d = 0.0;
+        for (var i = 0; i < heights.Count; i++) d += split[i] == 0 ? heights[i] : -heights[i];
+        return Math.Abs(d);
     }
 }
 

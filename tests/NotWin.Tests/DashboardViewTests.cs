@@ -4,7 +4,7 @@ using NotWin.Notch.Dashboard;
 
 namespace NotWin.Tests;
 
-[Collection("Motion")]
+[Collection("WidgetTheme")]
 public sealed class DashboardViewTests
 {
     private static void OnSta(Action body)

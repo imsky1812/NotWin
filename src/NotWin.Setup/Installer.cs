@@ -21,8 +21,9 @@ public static class Installer
     /// <summary>The release version, from Directory.Build.props.</summary>
     public static readonly string Version = typeof(Installer).Assembly.GetName().Version?.ToString() ?? "";
 
-    public static void Install(string setupExe, (long Offset, long Length) payload, Action<string> log)
+    public static void Install(string setupExe, (long Offset, long Length) payload, Action<string> log, Action<double, string>? step = null)
     {
+        step?.Invoke(0.08, "Unpacking");
         // 1. Unpack into the admin-only staging folder.
         if (Directory.Exists(StageDir)) Directory.Delete(StageDir, true);
         Directory.CreateDirectory(StageDir);
@@ -35,6 +36,7 @@ public static class Installer
         if (!File.Exists(Path.Combine(app, "NotWin.exe")) || !File.Exists(msix)) throw new InvalidDataException("the setup file is damaged");
         log("unpacked");
 
+        step?.Invoke(0.35, "Signing for this PC");
         // 2. Unless a trusted publisher already signed everything: sign with a certificate made for this PC, then trust
         // only its public part.
         using var cert = AlreadySigned(app, msix, TrustedSignature.IsTrusted) ? null : PerPcSigner.CreateCertificate();
@@ -50,7 +52,8 @@ public static class Installer
         }
 
         // 3. Stop a running copy and give the taskbar back (with the new, signed watchdog).
-        StopRunning(Path.Combine(app, "NotWin.Watchdog.exe"), log);
+        step?.Invoke(0.5, "Copying");
+        StopRunning(Path.Combine(app, "NotWin.Watchdog.exe"), log, why => step?.Invoke(0.5, why));
 
         // 4. Replace the files.
         if (Directory.Exists(InstallDir)) DeleteWithRetry(InstallDir);
@@ -60,10 +63,12 @@ public static class Installer
         if (!File.Exists(uninstaller)) Payload.WriteStub(setupExe, uninstaller);
         log("installed");
 
+        step?.Invoke(0.65, "Setting up notifications");
         // 5. Package identity (notifications). Optional: without it NotWin runs without notification access.
         var ps = PowerShell($"Get-AppxPackage -Name NotWin | Remove-AppxPackage; Add-AppxPackage -Path '{msix}' -ExternalLocation '{InstallDir}'");
         log(ps == 0 ? "package registered" : $"package registration failed (exit {ps}); notifications stay off");
 
+        step?.Invoke(0.85, "Adding it to Start");
         // 6. Forget the certificate of an earlier setup run, and add the Settings > Apps entry.
         using (var state = Registry.LocalMachine.CreateSubKey(StateKey))
         {
@@ -88,6 +93,7 @@ public static class Installer
         if (PowerShell(Programs.StartEntries(Programs.StartFolder, InstallDir)) != 0) log("the Start entries could not be made");
         TryDelete(StageDir);
 
+        step?.Invoke(1, "Starting NotWin");
         // 7. Start NotWin as the signed-in user, not as admin (explorer.exe hands it to the user's own Explorer).
         Process.Start(new ProcessStartInfo("explorer.exe", $"\"{Path.Combine(InstallDir, "NotWin.exe")}\"") { UseShellExecute = false })?.Dispose();
         log("started");
@@ -113,6 +119,7 @@ public static class Installer
         Programs.Unregister(Registry.LocalMachine);
         Programs.Told();
         TryDelete(Programs.StartFolder);
+        TryDelete(Card.Folder);
         Registry.LocalMachine.DeleteSubKeyTree(StateKey, throwOnMissingSubKey: false);
         Registry.LocalMachine.DeleteSubKeyTree(UninstallKey, throwOnMissingSubKey: false);
         log("removed the start entry, package, certificate and Apps entry");
@@ -150,9 +157,9 @@ public static class Installer
     // As install.ps1: only the shell is killed, its watchdog then restores the taskbar by itself; if the watchdog is
     // stuck or was never running, the given (signed) watchdog restores it. A failed restore stops setup before any file
     // is replaced, so the taskbar can always be given back.
-    private static void StopRunning(string watchdog, Action<string> log)
+    private static void StopRunning(string watchdog, Action<string> log, Action<string>? waiting = null)
     {
-        WaitForFiles(log);
+        WaitForFiles(log, waiting);
         var watchdogWasRunning = Running("NotWin.Watchdog");
         var shellWasRunning = Running("NotWin");
         Kill("NotWin");
@@ -178,7 +185,7 @@ public static class Installer
 
     // NotWin Files is copying or moving the user's files, or a photo has changes that are not saved: ending the program
     // now would lose them.
-    private static void WaitForFiles(Action<string> log)
+    private static void WaitForFiles(Action<string> log, Action<string>? waiting)
     {
         var deadline = Environment.TickCount64 + 10 * 60_000;
         foreach (var (name, waits, problem) in new[]
@@ -188,7 +195,7 @@ public static class Installer
         })
             for (var said = false; Busy(name); Thread.Sleep(500))
             {
-                if (!said) { log(waits); said = true; }
+                if (!said) { log(waits); waiting?.Invoke(char.ToUpperInvariant(waits[0]) + waits[1..]); said = true; }
                 if (Environment.TickCount64 > deadline) throw new InvalidOperationException(problem + ", then run setup again; nothing was changed");
             }
     }

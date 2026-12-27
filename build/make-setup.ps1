@@ -68,7 +68,7 @@ Copy-WithPublisher (Join-Path $repo 'src/NotWin/app.uiaccess.manifest') $uiManif
 $rid = @('-c', 'Release', '-r', 'win-x64', '--self-contained', 'true', '-o', $app)
 Invoke-Native $dotnet (@('publish', (Join-Path $repo 'src/NotWin.DragHelper')) + $rid)
 # So do the programs of their own: they bring a NotWin.exe without uiAccess, which the shell's own publish below replaces.
-foreach ($program in 'Files', 'Calculator', 'Notepad', 'Tasks', 'Photos') {
+foreach ($program in 'Files', 'Calculator', 'Notepad', 'Tasks', 'Photos', 'SetupCard') {
     Invoke-Native $dotnet (@('publish', (Join-Path $repo "src/NotWin.$program")) + $rid)
 }
 foreach ($stale in 'src/NotWin/obj/Release', 'src/NotWin/bin/Release') {

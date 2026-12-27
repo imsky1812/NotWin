@@ -27,6 +27,7 @@ internal static class AppStart
 
     public static int Run(string name, string[] args)
     {
+        if (name == "SetupCard") return NotWin.Startup.SetupCard.Run(args); // one for each setup, and nothing of the user's
         var id = $"NotWin.{name}.{Environment.UserName}.{System.Diagnostics.Process.GetCurrentProcess().SessionId}";
         using var only = new Mutex(true, id, out var first);
         if (!first && HandOver(id, args)) return 0;

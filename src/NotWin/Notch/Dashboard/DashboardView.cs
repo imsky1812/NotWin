@@ -77,6 +77,16 @@ public sealed class DashboardView : IDisposable
         SetAutoHide(false);
 
         var footer = new DockPanel { Margin = new Thickness(4, 10, 4, 0), Height = FooterHeight - 10, LastChildFill = false };
+        // Settings: a small gear in the corner (user 2026-12-27; a right-click on the notch opened it before).
+        var gear = new Theme.PlateRow
+        {
+            Background = Brushes.Transparent, Cursor = Cursors.Hand, Width = 24, Margin = new Thickness(8, 0, -4, 0),
+            Children = { Theme.Look.Icon("gear", 16, DashChrome.Dim, line: 1.8) },
+        };
+        System.Windows.Automation.AutomationProperties.SetName(gear, "NotWin settings");
+        gear.MouseLeftButtonUp += (_, e) => { e.Handled = true; SettingsClicked?.Invoke(); };
+        DockPanel.SetDock(gear, System.Windows.Controls.Dock.Right);
+        footer.Children.Add(gear);
         DockPanel.SetDock(_dots, System.Windows.Controls.Dock.Right);
         footer.Children.Add(_dots);
         footer.Children.Add(_edit);
@@ -105,6 +115,9 @@ public sealed class DashboardView : IDisposable
 
     public event Action<int>? PageRequested;
     public event Action? EditToggled;
+
+    /// <summary>The gear in the corner was clicked.</summary>
+    public event Action? SettingsClicked;
 
     /// <summary>The "hide notch" button was clicked (toggles auto-hide).</summary>
     public event Action? HideToggled;

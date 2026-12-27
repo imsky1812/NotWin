@@ -69,7 +69,7 @@ internal abstract class AppView : Grid
     {
         var row = Look.Row(Look.Round("min", "Minimise", () => Host?.Shrink(), size, 15));
         if (grow) row.Children.Add(Look.Round(Host?.WindowState == WindowState.Maximized ? "restore" : "max", "Maximise", () => Host?.Grow(), size, 14));
-        row.Children.Add(Look.Round("x", "Close", () => Host?.Close(), size, 15));
+        row.Children.Add(Look.CloseDot(() => Host?.Close(), size));
         return row;
     }
 }
@@ -92,6 +92,7 @@ internal sealed class AppWindow : Window
         Title = view.Title;
         var work = SystemParameters.WorkArea;
         var last = view.Resizes ? Remembered.Load<Dictionary<string, Place>>("windows").GetValueOrDefault(view.Title) : null;
+        if (last is { Width: 410 }) last = null; // the Calculator's own first size until 1.5.15, kept without anyone choosing it
         (MinWidth, MinHeight) = (view.Least.Width, view.Least.Height);
         var at = NotWin.Core.WindowOpening.At((work.Width, work.Height), (MinWidth, MinHeight), (view.Start.Width, view.Start.Height), last is { } l ? (l.Width, l.Height) : null);
         (Left, Top, Width, Height) = (work.Left + at.Left, work.Top + at.Top, at.Width, at.Height);

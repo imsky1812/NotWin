@@ -18,7 +18,7 @@ public readonly record struct DockPlacement(RectI Monitor, RectI Pill, RectI Win
 
 /// <summary>
 /// The floating glass pill. Borderless, per-pixel transparent, topmost, never activated, no taskbar button and
-/// not in Alt+Tab. Shows/hides by sliding 90 DIP and fading over 240 ms with Ease.Standard; the HWND is hidden
+/// not in Alt+Tab. Shows/hides by sliding 74 DIP and fading over 240 ms with Ease.Standard; the HWND is hidden
 /// when the dock is hidden, so an idle hidden dock costs nothing.
 /// No DWM backdrop: on a per-pixel-alpha (layered) window the accent blur covers the whole window rectangle
 /// (it ignores both the alpha and a window region), and DWMWA_SYSTEMBACKDROP_TYPE needs a non-layered window,
@@ -26,9 +26,9 @@ public readonly record struct DockPlacement(RectI Monitor, RectI Pill, RectI Win
 /// </summary>
 public partial class DockWindow : Window
 {
-    public const double PillHeight = 60;
-    public const double BottomGap = 12;
-    public const double SlideOffset = 90;
+    public const double PillHeight = 48;
+    public const double BottomGap = 10;
+    public const double SlideOffset = 74;
     public static readonly TimeSpan AnimationDuration = TimeSpan.FromMilliseconds(240);
 
     private readonly DockViewModel _vm;
@@ -54,13 +54,13 @@ public partial class DockWindow : Window
         Closed += (_, _) => SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
     }
 
-    // Item slot 44 + 2x2 margin, pill padding 2x10 and border 2x1 (mockup: 44 px items, 4 px gap, 10 px padding).
-    private const double SlotWidth = 48;
-    private const double PillChrome = 22;
-    // Divider (1 + 2x6 margin) and the tray (2x10 padding + four 16 px glyphs + four 10 px gaps + 38 px time).
-    private const double DividerWidth = 13;
-    private const double TrayWidth = 162;
-    // Start + search slots (2 x 48); their divider is one more DividerWidth.
+    // Item slot 36 + 2x2 margin, pill padding 2x8 and border 2x1 (a fifth smaller than the mockup, user 2026-12-24).
+    private const double SlotWidth = 40;
+    private const double PillChrome = 18;
+    // Divider (1 + 2x5 margin) and the tray (2x8 padding + four 16 px glyphs + four 8 px gaps + 38 px time).
+    private const double DividerWidth = 11;
+    private const double TrayWidth = 150;
+    // Start + search slots (2 x 40); their divider is one more DividerWidth.
     private const double StartSearchWidth = 2 * SlotWidth;
 
     /// <summary>Pill width (DIP): the item slots (at least one wide), the divider and the fixed-width tray.</summary>

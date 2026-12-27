@@ -29,7 +29,7 @@
         <Style x:Key="WifiGlyph" TargetType="Viewbox">
             <Setter Property="Width" Value="16" />
             <Setter Property="Height" Value="16" />
-            <Setter Property="Margin" Value="0,0,10,0" />
+            <Setter Property="Margin" Value="0,0,8,0" />
             <Style.Triggers>
                 <!-- connected = full; radio on but not connected = dim; radio off = slashed (see the slash path). -->
                 <DataTrigger Binding="{Binding Tray.WifiConnected}" Value="False">
@@ -97,10 +97,10 @@
             </Style.Triggers>
         </Style>
         <Style x:Key="Slot" TargetType="Border">
-            <Setter Property="Width" Value="44" />
-            <Setter Property="Height" Value="44" />
+            <Setter Property="Width" Value="36" />
+            <Setter Property="Height" Value="36" />
             <Setter Property="Margin" Value="2,0" />
-            <Setter Property="CornerRadius" Value="14" />
+            <Setter Property="CornerRadius" Value="12" />
             <Setter Property="Background" Value="Transparent" />
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
@@ -136,20 +136,20 @@
          slide in from below the screen edge; the window clips it. Fully transparent pixels are click-through. -->
     <Grid ClipToBounds="True">
         <look:Plate x:Name="Pill"
-                Height="60"
+                Height="48"
                 VerticalAlignment="Top"
                 CornerRadius="{StaticResource Radius.Dock}"
                 Background="{DynamicResource Dock.Bg}"
                 BorderBrush="{DynamicResource Dock.Line}"
                 BorderThickness="1"
-                Padding="10,0"
+                Padding="8,0"
                 MouseRightButtonUp="OnBarRightUp"
                 Opacity="0">
             <Border.RenderTransform>
-                <TranslateTransform x:Name="Slide" Y="90" />
+                <TranslateTransform x:Name="Slide" Y="74" />
             </Border.RenderTransform>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-            <!-- Start (3x3 dots, 4 px on a 6 px pitch, last dot red) and search (22 px magnifier). Left-click on
+            <!-- Start (3x3 dots, 4 px on a 6 px pitch, last dot red) and search (19 px magnifier). Left-click on
                  either opens the launcher; right-click on start opens the interim settings menu. -->
             <look:Plate look:Plate.Pressable="True" x:Name="StartButton" Style="{StaticResource Slot}" ToolTip="Start" MouseRightButtonUp="OnStartRightUp"
                     MouseLeftButtonUp="OnStartLeftUp">
@@ -166,13 +166,13 @@
                 </Canvas>
             </look:Plate>
             <look:Plate look:Plate.Pressable="True" x:Name="SearchButton" Style="{StaticResource Slot}" ToolTip="Search" MouseLeftButtonUp="OnSearchLeftUp">
-                <Viewbox Width="22" Height="22">
+                <Viewbox Width="19" Height="19">
                     <Canvas Width="24" Height="24">
                         <Path Style="{StaticResource Glyph}" Data="M18,11 A7,7 0 1 1 4,11 A7,7 0 1 1 18,11 M20,20 L16,16" />
                     </Canvas>
                 </Viewbox>
             </look:Plate>
-            <Rectangle Width="1" Height="26" Margin="6,0" Fill="{DynamicResource Dock.Line}" VerticalAlignment="Center" />
+            <Rectangle Width="1" Height="22" Margin="5,0" Fill="{DynamicResource Dock.Line}" VerticalAlignment="Center" />
 
             <ItemsControl x:Name="ItemsHost" ItemsSource="{Binding Items}" VerticalAlignment="Center"
                           HorizontalAlignment="Center" Focusable="False">
@@ -183,8 +183,8 @@
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                        <!-- 44x44 hit area, 22 px icon; dot = running (#BBBBBB), focused = red + lit background. -->
-                        <look:Plate look:Plate.Pressable="True" x:Name="Slot" Width="44" Height="44" Margin="2,0" CornerRadius="14"
+                        <!-- 36x36 hit area, 20 px icon; dot = running (#BBBBBB), focused = red + lit background. -->
+                        <look:Plate look:Plate.Pressable="True" x:Name="Slot" Width="36" Height="36" Margin="2,0" CornerRadius="12"
                                 Background="Transparent" ToolTip="{Binding DisplayName}" ToolTipService.IsEnabled="{Binding ShowTooltip}"
                                 MouseLeftButtonDown="OnItemLeftDown" MouseMove="OnItemMove"
                                 MouseLeftButtonUp="OnItemLeftUp" MouseRightButtonUp="OnItemRightUp"
@@ -192,12 +192,12 @@
                                 Loaded="OnItemLoaded" MouseEnter="OnItemEnter" MouseLeave="OnItemLeave"
                                 RenderTransformOrigin="0.5,0.5">
                             <Grid>
-                                <Image x:Name="Face" Source="{Binding Icon}" Width="22" Height="22"
+                                <Image x:Name="Face" Source="{Binding Icon}" Width="20" Height="20"
                                        RenderOptions.BitmapScalingMode="HighQuality" />
                                 <Ellipse x:Name="Dot" Width="4" Height="4" Fill="{DynamicResource Dock.RunDot}" Visibility="Collapsed"
-                                         VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,2" />
+                                         VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,1" />
                                 <!-- Unread: only there while the app has notifications the user has not seen. -->
-                                <look:Plate x:Name="Badge" Height="15" MinWidth="15" CornerRadius="7.5" Padding="4,0" Margin="0,3,3,0"
+                                <look:Plate x:Name="Badge" Height="15" MinWidth="15" CornerRadius="7.5" Padding="4,0" Margin="0,1,1,0"
                                         HorizontalAlignment="Right" VerticalAlignment="Top" IsHitTestVisible="False"
                                         Background="{DynamicResource Shell.OnBg}">
                                     <TextBlock Text="{Binding Badge}" FontFamily="{StaticResource Font.Mono}" FontSize="10" FontWeight="SemiBold"
@@ -238,14 +238,14 @@
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
 
-            <Rectangle Width="1" Height="26" Margin="6,0" Fill="{DynamicResource Dock.Line}" VerticalAlignment="Center" />
+            <Rectangle Width="1" Height="22" Margin="5,0" Fill="{DynamicResource Dock.Line}" VerticalAlignment="Center" />
 
-            <!-- Tray: one 44 px hover area (mockup .tray): chevron, Wi-Fi, volume, battery, time; 10 px gaps. Fixed width. -->
-            <look:Plate look:Plate.Pressable="True" x:Name="TrayHost" AutomationProperties.Name="Quick settings" Width="162" Height="44" CornerRadius="14" Style="{StaticResource TrayHost}"
+            <!-- Tray: one 36 px hover area (mockup .tray): chevron, Wi-Fi, volume, battery, time; 8 px gaps. Fixed width. -->
+            <look:Plate look:Plate.Pressable="True" x:Name="TrayHost" AutomationProperties.Name="Quick settings" Width="150" Height="36" CornerRadius="12" Style="{StaticResource TrayHost}"
                     MouseLeftButtonUp="OnTrayUp" MouseWheel="OnTrayWheel">
-                <StackPanel Orientation="Horizontal" Margin="10,0" VerticalAlignment="Center">
-                    <!-- Overflow chevron: 20 px wide hit area in a 16 px slot (-2 / +8 margins keep the 10 px gap). -->
-                    <look:Plate look:Plate.Pressable="True" x:Name="Arrow" Width="24" Height="32" Margin="-4,0,6,0" CornerRadius="9" Style="{StaticResource Lit}" ToolTip="Hidden icons"
+                <StackPanel Orientation="Horizontal" Margin="8,0" VerticalAlignment="Center">
+                    <!-- Overflow chevron: 20 px wide hit area in a 16 px slot (-4 / +4 margins keep the 8 px gap). -->
+                    <look:Plate look:Plate.Pressable="True" x:Name="Arrow" Width="24" Height="28" Margin="-4,0,4,0" CornerRadius="8" Style="{StaticResource Lit}" ToolTip="Hidden icons"
                             MouseLeftButtonUp="OnOverflowUp">
                         <Viewbox Width="16" Height="16">
                             <Canvas Width="24" Height="24" RenderTransformOrigin="0.5,0.5">
@@ -262,7 +262,7 @@
                         </Canvas>
                     </Viewbox>
 
-                    <Viewbox x:Name="VolumeGlyph" Width="16" Height="16" Margin="0,0,10,0">
+                    <Viewbox x:Name="VolumeGlyph" Width="16" Height="16" Margin="0,0,8,0">
                         <Canvas Width="24" Height="24" Background="Transparent">
                             <Path Style="{StaticResource Glyph}" Data="M4,9 H8 L13,5 V19 L8,15 H4 Z" />
                             <Path Style="{StaticResource VolWave1}" Data="M16,9 A4,4 0 0 1 16,15" />
@@ -272,7 +272,7 @@
                     </Viewbox>
 
                     <!-- Battery 16x9: 14x9 body outline, nub, fill 0-10 px proportional to the charge. -->
-                    <Canvas Width="16" Height="9" Margin="0,0,10,0" VerticalAlignment="Center"
+                    <Canvas Width="16" Height="9" Margin="0,0,8,0" VerticalAlignment="Center"
                             Style="{StaticResource BatteryBox}">
                         <Rectangle Canvas.Left="0.5" Canvas.Top="0.5" Width="13" Height="8" RadiusX="2" RadiusY="2"
                                    Stroke="{DynamicResource Dock.Text}" StrokeThickness="1" />

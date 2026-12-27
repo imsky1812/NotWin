@@ -10,18 +10,18 @@ public class WindowOpeningTests
     public void ANewWindowStaysClearOfTheNotchAndTheDock()
     {
         var at = WindowOpening.At(Work, Least, Start, null);
-        Assert.Equal((118, 50, 1300, 732), at);
-        Assert.Equal(864 - 82, at.Top + at.Height);
+        Assert.Equal((118, 50, 1300, 746), at);
+        Assert.Equal(864 - 68, at.Top + at.Height);
     }
 
     [Fact]
-    public void TheSizeItAlwaysHadIsNotAChoice() => Assert.Equal(732, WindowOpening.At(Work, Least, Start, Start).Height);
+    public void TheSizeItAlwaysHadIsNotAChoice() => Assert.Equal(746, WindowOpening.At(Work, Least, Start, Start).Height);
 
     [Fact]
     public void AChosenSizeIsKept()
     {
         Assert.Equal((68, 7, 1400, 850), WindowOpening.At(Work, Least, Start, (1400, 850)));
-        Assert.Equal((268, 116, 1000, 600), WindowOpening.At(Work, Least, Start, (1000, 600)));
+        Assert.Equal((268, 123, 1000, 600), WindowOpening.At(Work, Least, Start, (1000, 600)));
     }
 
     [Fact]

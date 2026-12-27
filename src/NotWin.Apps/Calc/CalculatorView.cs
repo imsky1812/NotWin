@@ -48,8 +48,8 @@ internal sealed partial class CalculatorView : AppView
 
     public CalcMode Mode { get; private set; }
     public override string Title => "Calculator";
-    public override Size Start => new(410, 716);
-    public override Size Least => new(360, 600);
+    public override Size Start => new(336, 560);
+    public override Size Least => new(320, 520);
     public override bool Resizes => true;
 
     public CalculatorView() : this(new(), new(), [], Remembered.Load<Kept>("calculator")) => Use(_kept.Mode, false);
@@ -61,14 +61,14 @@ internal sealed partial class CalculatorView : AppView
         for (var i = 0; i < 3; i++) _kept.Graphs[i] ??= "";
         (_calc, _bits, _typedHistory) = (calc, bits, typed);
         Background = Look.Light ? Look.Window : Look.Of(0xFF0A0A0A);
-        var top = Look.Columns("* Auto", _head, Look.Row(Look.Round("list", "Modes and history", () => MenuUnder(_head, Modes()), 38, 16), Look.Round("min", "Minimise", () => Host?.Shrink(), 38, 14), Look.Round("x", "Close", () => Host?.Close(), 38, 14)));
+        var top = Look.Columns("* Auto", _head, Look.Row(Look.Round("list", "Modes and history", () => MenuUnder(_head, Modes()), 38, 16), Look.Round("min", "Minimise", () => Host?.Shrink(), 38, 14), Look.CloseDot(() => Host?.Close(), 38)));
         top.Height = 38;
         top.Margin = new(12, 0, 0, 0);
-        var all = new Grid { Margin = new(16, 14, 16, 24) };
+        var all = new Grid { Margin = new(14, 10, 14, 16) };
         all.RowDefinitions.Add(new() { Height = GridLength.Auto });
         all.RowDefinitions.Add(new());
         all.Children.Add(top);
-        all.Children.Add(_body.At(row: 1).Gap(top: 11));
+        all.Children.Add(_body.At(row: 1).Gap(top: 8));
         Children.Add(all);
         PreviewKeyDown += OnKey;
         PreviewTextInput += (_, e) => { if (!Busy && e.OriginalSource is not TextBox && e.Text.Length > 0 && Type(e.Text)) e.Handled = true; };
@@ -134,7 +134,7 @@ internal sealed partial class CalculatorView : AppView
 
     // ---- parts
 
-    private static Border Card(UIElement content, double height) => new() { Height = height, CornerRadius = new(26), Background = Look.Card, Padding = new(20, 12, 24, 24), Child = content, ClipToBounds = true };
+    private static Border Card(UIElement content, double height) => new() { Height = height, CornerRadius = new(24), Background = Look.Card, Padding = new(18, 10, 18, 16), Child = content, ClipToBounds = true };
 
     private static Grid Stacked(UIElement top, UIElement rest)
     {
@@ -145,7 +145,7 @@ internal sealed partial class CalculatorView : AppView
     }
 
     /// <summary>The answer in dots; a long one gets smaller dots, not cut.</summary>
-    private static Viewbox Result(DotMatrix dots) => new() { Child = dots, StretchDirection = StretchDirection.DownOnly, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, MaxHeight = 64 };
+    private static Viewbox Result(DotMatrix dots, double height = 48) => new() { Child = dots, StretchDirection = StretchDirection.DownOnly, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, MaxHeight = height };
 
     private static TextBlock Asked() { var t = Look.Mono("", 14); t.HorizontalAlignment = HorizontalAlignment.Right; return t; }
 
@@ -157,7 +157,7 @@ internal sealed partial class CalculatorView : AppView
         return c;
     }
 
-    private Chip Press(string text, string says, Action act, char look = ' ', double size = 27)
+    private Chip Press(string text, string says, Action act, char look = ' ', double size = 21)
     {
         var (fill, over, ink) = look switch
         {
@@ -166,11 +166,11 @@ internal sealed partial class CalculatorView : AppView
             'd' => (Look.Card, Look.CardHover, Look.Dim),
             _ => (Look.Card, Look.CardHover, Look.Text),
         };
-        var label = Look.Words(text, look == 'd' ? Math.Min(22, size) : size, ink, look != 'd');
+        var label = Look.Words(text, look == 'd' ? Math.Min(18, size) : size, ink, look != 'd');
         var c = new Chip
         {
             Rest = fill, Over = over, Radius = new(38), Margin = new(0, 0, Gap, Gap), HorizontalContentAlignment = HorizontalAlignment.Center, ToolTip = says == text ? null : says,
-            Content = text == "back" ? Look.Icon("back2", 20) : label, Focusable = false,
+            Content = text == "back" ? Look.Icon("back2", 17) : label, Focusable = false,
         };
         AutomationProperties.SetName(c, says);
         c.Click += (_, _) => act();
@@ -179,7 +179,7 @@ internal sealed partial class CalculatorView : AppView
 
     private static Grid Pad(int columns, IReadOnlyList<Chip> keys)
     {
-        var g = new Grid { Margin = new(0, 12, -Gap, -Gap) };
+        var g = new Grid { Margin = new(0, 9, -Gap, -Gap) };
         for (var i = 0; i < columns; i++) g.ColumnDefinitions.Add(new());
         for (var i = 0; i < (keys.Count + columns - 1) / columns; i++) g.RowDefinitions.Add(new());
         for (var i = 0; i < keys.Count; i++) g.Children.Add(keys[i].At(i % columns, i / columns));
@@ -192,21 +192,21 @@ internal sealed partial class CalculatorView : AppView
         ["√"] = "Square root", ["x²"] = "Square", ["1/x"] = "One over", ["MC"] = "Memory clear", ["MR"] = "Memory recall", ["M+"] = "Memory add", ["M−"] = "Memory subtract",
     };
 
-    private List<Chip> Keys(string layout, Func<string, char> look, double size = 27) => [.. layout.Split(' ').Select(k => Press(k, Mode == CalcMode.Programmer && k == "C" ? k : Names.GetValueOrDefault(k, k), () => _press?.Invoke(k), look(k), size))];
+    private List<Chip> Keys(string layout, Func<string, char> look, double size = 21) => [.. layout.Split(' ').Select(k => Press(k, Mode == CalcMode.Programmer && k == "C" ? k : Names.GetValueOrDefault(k, k), () => _press?.Invoke(k), look(k), size))];
 
     // ---- standard
 
     private Grid Standard()
     {
         var asked = Asked();
-        var dots = Look.Dots("0", 7, 2.2);
+        var dots = Look.Dots("0", 5.2, 1.7);
         var memory = Small("MR", "Memory recall", () => _press!("MR"));
         var clear = Small("MC", "Memory clear", () => _press!("MC"));
         var tools = Look.Row(clear, memory);
         foreach (var k in new[] { "M+", "M−", "√", "x²", "1/x", "CE" }) tools.Children.Add(Small(k, Names[k], () => _press!(k)));
         tools.HorizontalAlignment = HorizontalAlignment.Left;
         tools.Margin = new(-8, 0, -8, 0);
-        var low = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, Children = { asked.Gap(bottom: 14), Result(dots) } };
+        var low = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, Children = { asked.Gap(bottom: 9), Result(dots) } };
         _press = k => { _given = null; _calc.Press(k); _show(); };
         _show = () =>
         {
@@ -215,7 +215,7 @@ internal sealed partial class CalculatorView : AppView
             memory.IsEnabled = clear.IsEnabled = _calc.Memory is not null;
             if (_calc.Memory is { } m) memory.ToolTip = "Memory: " + Sum.Show(m);
         };
-        return Stacked(Card(new Grid { Children = { tools.Top(), low } }, 194),
+        return Stacked(Card(new Grid { Children = { tools.Top(), low } }, 148),
             Pad(4, Keys("C ± % ÷ 7 8 9 × 4 5 6 − 1 2 3 + 0 . back =", k => k is "=" ? '=' : k is "÷" or "×" or "−" or "+" ? 'o' : k is "C" or "±" or "%" ? 'd' : ' ')));
     }
 
@@ -223,13 +223,13 @@ internal sealed partial class CalculatorView : AppView
 
     private Grid Scientific()
     {
-        var asked = Look.Mono("", 17, Look.Text);
+        var asked = Look.Mono("", 15, Look.Text);
         asked.HorizontalAlignment = HorizontalAlignment.Right;
         asked.TextWrapping = TextWrapping.Wrap;
         asked.TextAlignment = TextAlignment.Right;
-        asked.MaxHeight = 62;
+        asked.MaxHeight = 42;
         asked.VerticalAlignment = VerticalAlignment.Bottom;
-        var dots = Look.Dots("0", 5.6, 1.8);
+        var dots = Look.Dots("0", 4.2, 1.4);
         Chip angle = null!;
         angle = Small("DEG", "Angles", () => { _turn = _turn == 180 ? Math.PI : _turn == 200 ? 180 : 200; _show(); });
         var tools = Look.Row(angle, Small("2nd", "Second functions", () => { _second = !_second; Build(); }), Small("MC", "Memory clear", () => _calc.Press("MC")), Small("MR", "Memory recall", () => { if (_calc.Memory is { } m) Put(Sum.Show(m)); }),
@@ -243,10 +243,10 @@ internal sealed partial class CalculatorView : AppView
             var now = _done ? _last : Sum.Evaluate(_typed, _turn);
             dots.Text = now is { } v ? Sum.Show(v) : _typed.Length == 0 ? "0" : _sciWrong ? "E" : dots.Text;
         };
-        var low = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, Children = { asked.Gap(bottom: 12), Result(dots) } };
+        var low = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, Children = { asked.Gap(bottom: 8), Result(dots, 38) } };
         var f = _second ? "asin acos atan 2^ e^ x³ ∛ sinh cosh tanh" : "sin cos tan 10^ log x² √ ln π e";
-        var keys = Keys($"{f} ( ) x^y n! mod 7 8 9 back C 4 5 6 × ÷ 1 2 3 + − 0 . 1/x % =", k => k is "=" ? '=' : k is "÷" or "×" or "−" or "+" ? 'o' : k.Length == 1 && char.IsAsciiDigit(k[0]) || k is "." or "back" ? ' ' : 'd', 19);
-        return Stacked(Card(new Grid { Children = { tools.Top(), low } }, 180), Pad(5, keys));
+        var keys = Keys($"{f} ( ) x^y n! mod 7 8 9 back C 4 5 6 × ÷ 1 2 3 + − 0 . 1/x % =", k => k is "=" ? '=' : k is "÷" or "×" or "−" or "+" ? 'o' : k.Length == 1 && char.IsAsciiDigit(k[0]) || k is "." or "back" ? ' ' : 'd', 16);
+        return Stacked(Card(new Grid { Children = { tools.Top(), low } }, 146), Pad(5, keys));
     }
 
     private bool _sciWrong;
@@ -303,10 +303,10 @@ internal sealed partial class CalculatorView : AppView
     {
         var asked = Asked();
         var list = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom };
-        var bits = new Border { Height = 74, Margin = new(4, 12, 4, 0) };
+        var bits = new Border { Height = 52, Margin = new(4, 8, 4, 0) };
         var size = Small("QWORD", "Word size", () => { _bits.Resize(Programmer.Sizes[(Programmer.Sizes.ToList().IndexOf(_bits.Bits) + 1) % 4]); _show(); });
-        var keys = Keys("AND OR XOR NOT << >> A B 7 8 9 ÷ C D 4 5 6 × E F 1 2 3 − mod ± 0 CE back +", k => k is "÷" or "×" or "−" or "+" ? 'o' : k.Length == 1 && char.IsAsciiDigit(k[0]) || k == "back" ? ' ' : 'd', 17);
-        var pad = Pad(6, [.. keys, Press("AC", "Clear", () => _press!("AC"), 'd', 17)]); // C is a figure here
+        var keys = Keys("AND OR XOR NOT << >> A B 7 8 9 ÷ C D 4 5 6 × E F 1 2 3 − mod ± 0 CE back +", k => k is "÷" or "×" or "−" or "+" ? 'o' : k.Length == 1 && char.IsAsciiDigit(k[0]) || k == "back" ? ' ' : 'd', 15);
+        var pad = Pad(6, [.. keys, Press("AC", "Clear", () => _press!("AC"), 'd', 15)]); // C is a figure here
         var equals = Press("=", "Equals", () => _press!("="), '=');
         pad.Children.Add(equals.At(1, 5, 5));
         _press = k =>
@@ -334,7 +334,7 @@ internal sealed partial class CalculatorView : AppView
                 if (AutomationProperties.GetName(b) is [var d] && (char.IsAsciiDigit(d) || d is >= 'A' and <= 'F')) b.IsEnabled = _bits.Takes(d);
             bits.Child = BitRow();
         };
-        var card = Card(Stacked(Look.Columns("Auto *", size.Gap(-8), asked), list), 196);
+        var card = Card(Stacked(Look.Columns("Auto *", size.Gap(-8), asked), list), 192);
         return Stacked(new StackPanel { Children = { card, bits } }, pad);
     }
 
@@ -343,7 +343,7 @@ internal sealed partial class CalculatorView : AppView
     {
         var g = new Grid();
         for (var i = 0; i < 32; i++) g.ColumnDefinitions.Add(new());
-        for (var i = 0; i < 2; i++) g.RowDefinitions.Add(new() { Height = new(37) });
+        for (var i = 0; i < 2; i++) g.RowDefinitions.Add(new() { Height = new(26) });
         for (var i = 0; i < _bits.Bits; i++)
         {
             var at = i;
@@ -360,8 +360,8 @@ internal sealed partial class CalculatorView : AppView
 
     private Grid Converter()
     {
-        var from = Look.Dots("1", 5.6, 1.8);
-        var to = Look.Dots("0", 5.6, 1.8);
+        var from = Look.Dots("1", 4.2, 1.4);
+        var to = Look.Dots("0", 4.2, 1.4);
         Chip Unit(Func<string> now, Action<string> use)
         {
             Chip c = null!;
@@ -394,11 +394,11 @@ internal sealed partial class CalculatorView : AppView
             from.Text = _amount;
             to.Text = decimal.TryParse(_amount, NumberStyles.Float, CultureInfo.InvariantCulture, out var n) && Converted(n) is { } v ? Sum.Show(v) : _kind == Money && _money is null ? "0" : "E";
         };
-        Border Side(Chip unit, DotMatrix dots) => Card(new Grid { Children = { unit.Top(), Result(dots) } }, 134);
-        a.HorizontalAlignment = b.HorizontalAlignment = HorizontalAlignment.Left;
+        Border Side(Chip unit, DotMatrix dots) => Card(Look.Columns("Auto 14 *", unit, new Border(), Result(dots, 38)), 76);
+        a.VerticalAlignment = b.VerticalAlignment = VerticalAlignment.Center;
         var top = new StackPanel { Children = { Look.Columns("Auto * Auto", kind, new Border(), swap).Gap(bottom: 10), Side(a, from), Side(b, to).Gap(top: 9) } };
         if (_kind == Money) top.Children.Add(Look.Mono(MoneySays, 11.5).Gap(20, 11));
-        var keys = Keys("7 8 9 4 5 6 1 2 3 ± 0 . C back", k => k is "±" or "C" ? 'd' : ' ', 24);
+        var keys = Keys("7 8 9 4 5 6 1 2 3 ± 0 . C back", k => k is "±" or "C" ? 'd' : ' ', 19);
         var pad = Pad(3, keys);
         Grid.SetColumnSpan(keys[^1], 2); // the last row is full too
         return Stacked(top, pad);
@@ -411,10 +411,10 @@ internal sealed partial class CalculatorView : AppView
         var p = new StackPanel();
         Chip Tab(string text, bool adding) => Look.Pill(null, text, () => { _adding = adding; Build(); }, _adding == adding, 34);
         p.Children.Add(Look.Row(Tab("Between two days", false).Gap(right: 8), Tab("Add or take away", true)));
-        var big = Look.Dots("0", 7, 2.2);
+        var big = Look.Dots("0", 5.2, 1.7);
         var says = Look.Words("", 15, Look.Dim);
         says.TextWrapping = TextWrapping.Wrap;
-        p.Children.Add(Card(new Grid { Children = { says.Top(), new Viewbox { Child = big, StretchDirection = StretchDirection.DownOnly, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom, MaxHeight = 64 } } }, 194).Gap(top: 12));
+        p.Children.Add(Card(new Grid { Children = { says.Top(), new Viewbox { Child = big, StretchDirection = StretchDirection.DownOnly, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom, MaxHeight = 48 } } }, 136).Gap(top: 12));
         p.Children.Add(Day("From", () => _a, d => _a = d));
         if (_adding)
         {
@@ -437,7 +437,7 @@ internal sealed partial class CalculatorView : AppView
 
     private Border Day(string name, Func<DateOnly> now, Action<DateOnly> use)
     {
-        var field = Look.Field(17);
+        var field = Look.Field(15);
         field.Text = now().ToString("d", CultureInfo.CurrentCulture);
         AutomationProperties.SetName(field, name);
         void Set(DateOnly d) { use(d); field.Text = d.ToString("d", CultureInfo.CurrentCulture); _show(); }
@@ -447,7 +447,7 @@ internal sealed partial class CalculatorView : AppView
 
     private Border Step(string name, Func<int> now, Action<int> use, int most)
     {
-        var field = Look.Field(17);
+        var field = Look.Field(15);
         field.Text = now().ToString(CultureInfo.InvariantCulture);
         AutomationProperties.SetName(field, name);
         field.TextChanged += (_, _) => { var ok = int.TryParse(field.Text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var n) && Math.Abs(n) <= most; field.Foreground = ok ? Look.Text : Look.Danger; if (ok) { use(n); _show(); } };
@@ -455,7 +455,7 @@ internal sealed partial class CalculatorView : AppView
         return Line(name, Look.Columns("* Auto Auto", field, Look.Round("min", "Fewer " + name.ToLowerInvariant(), () => By(-1), 34, 15), Look.Round("plus", "More " + name.ToLowerInvariant(), () => By(1), 34, 15)));
     }
 
-    private static Border Line(string name, UIElement rest) => new() { Height = 58, CornerRadius = new(29), Background = Look.Card, Padding = new(22, 0, 12, 0), Margin = new(0, 9, 0, 0), Child = Look.Columns("76 *", Look.Mono(name, 12), rest) };
+    private static Border Line(string name, UIElement rest) => new() { Height = 48, CornerRadius = new(24), Background = Look.Card, Padding = new(18, 0, 8, 0), Margin = new(0, 9, 0, 0), Child = Look.Columns("54 *", Look.Mono(name, 12), rest) };
 
     // ---- history
 

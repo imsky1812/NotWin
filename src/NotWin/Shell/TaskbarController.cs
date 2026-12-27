@@ -28,7 +28,7 @@ public sealed class TaskbarController : IDisposable
     private uint _taskbarCreated;
     private bool _started;
     private bool _restored;
-    private uint _quitMessage;
+    private uint _quitMessage, _openMessage;
     private bool _watchdogRelaunched;
 
     /// <summary>Registered window message name broadcast by <c>NotWin.exe --quit</c>.</summary>
@@ -36,6 +36,12 @@ public sealed class TaskbarController : IDisposable
 
     /// <summary>Raised on the UI thread when another process asked the shell to quit (<c>--quit</c>).</summary>
     public event Action? QuitRequested;
+
+    /// <summary>Registered window message name broadcast by <c>NotWin.exe --open</c> while a shell runs.</summary>
+    public const string OpenMessageName = "NotWin.Open";
+
+    /// <summary>Raised on the UI thread when NotWin was opened from Start while it runs.</summary>
+    public event Action? OpenRequested;
     private Dispatcher? _dispatcher;
     private TaskbarShowHook? _showHook;
     private bool _rehideQueued;
@@ -118,6 +124,8 @@ public sealed class TaskbarController : IDisposable
             // The same hidden top-level window receives `NotWin.exe --quit` (a broadcast registered message).
             _quitMessage = RegisterWindowMessage(QuitMessageName);
             AppBarNative.AllowMessage(_source.Handle, _quitMessage, out _);
+            _openMessage = RegisterWindowMessage(OpenMessageName);
+            AppBarNative.AllowMessage(_source.Handle, _openMessage, out _);
 
             if (_watchdog is not null)
             {
@@ -247,6 +255,12 @@ public sealed class TaskbarController : IDisposable
         {
             Log.Info("quit requested (--quit)");
             try { QuitRequested?.Invoke(); } catch (Exception e) { Log.Error("QuitRequested handler failed", e); }
+            handled = true;
+            return IntPtr.Zero;
+        }
+        if (_openMessage != 0 && (uint)msg == _openMessage)
+        {
+            _dispatcher?.BeginInvoke(() => OpenRequested?.Invoke()); // a broadcast must be answered at once
             handled = true;
             return IntPtr.Zero;
         }

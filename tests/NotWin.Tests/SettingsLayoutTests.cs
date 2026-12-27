@@ -50,4 +50,12 @@ public sealed class SettingsLayoutTests
         Assert.Equal([0, 1, 0, 1], SettingsLayout.Balance([10, 10, 10, 10]));
         Assert.Equal([0, 1, 1], SettingsLayout.Balance([30, 10, 10])); // the tall one alone, the two short ones beside it
     }
+
+    [Fact]
+    public void Balance_FindsASplitThatEndsTogether()
+    {
+        double[] cards = [100, 520, 120, 140, 230, 130, 140, 130, 190, 560];
+        Assert.InRange(SettingsLayout.Uneven(cards, SettingsLayout.Balance(cards)), 0, 24);
+        Assert.Equal(0, SettingsLayout.Balance(cards)[0]);
+    }
 }

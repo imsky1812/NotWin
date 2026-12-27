@@ -24,9 +24,9 @@ public static class UiAccessRetry
         return 0;
     }
 
-    /// <summary>The next copy's arguments: wait for this one, and count the try.</summary>
-    public static string[] Next(int pid, int attempt) =>
-        [.. RestartArgs.For(pid), Flag, (attempt + 1).ToString(CultureInfo.InvariantCulture)];
+    /// <summary>The next copy's arguments: wait for this one, count the try, and still greet when the user <paramref name="opened"/> it.</summary>
+    public static string[] Next(int pid, int attempt, bool opened = false) =>
+        [.. RestartArgs.For(pid), Flag, (attempt + 1).ToString(CultureInfo.InvariantCulture), .. opened ? [OpenArgs.Flag] : Array.Empty<string>()];
 
     /// <summary>5 s, then 10 s: long enough for whatever Windows was still doing after sign-in.</summary>
     public static TimeSpan Delay(int attempt) => TimeSpan.FromSeconds(5 * (attempt + 1));

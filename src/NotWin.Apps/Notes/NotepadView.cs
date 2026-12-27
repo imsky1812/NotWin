@@ -41,8 +41,8 @@ internal sealed class NotepadView : AppView
     private readonly Kept _kept;
     private readonly StackPanel _tabs = new() { Orientation = Orientation.Horizontal };
     private readonly Grid _sheet = new(), _paper = new();
-    private readonly Grid _status = new() { Height = 86, Margin = new(30, 0, 30, 0) };
-    private readonly Notch.DotMatrix _words = Look.Dots("0", 5.4, 1.7);
+    private readonly Grid _status = new() { Height = 60, Margin = new(30, 0, 30, 0) };
+    private readonly Notch.DotMatrix _words = Look.Dots("0", 3.4, 1.1);
     private readonly TextBlock _place = Look.Mono(""), _wordsLabel = Look.Mono("words");
     private readonly ContentControl _right = new() { Focusable = false };
     private readonly ContentControl _grow = new() { Focusable = false };

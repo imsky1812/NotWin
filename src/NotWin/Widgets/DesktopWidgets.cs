@@ -13,13 +13,13 @@ namespace NotWin.Widgets;
 
 /// <summary>
 /// The desktop widgets (spec §6.5): one <see cref="WidgetHost"/> per widget on the desktop layer, placed from the
-/// saved layout at the global scale (S/M/L) and the monitor's DPI. The layout origin is the primary monitor's top-left
-/// plus (80, 56) unscaled. When Explorer restarts (the widget windows die with the desktop) a 250 ms check runs only
+/// saved layout at the global scale (S/M/L) and the monitor's DPI. The layout starts 56 (unscaled) below the primary
+/// monitor's top, and in from its left by what <see cref="DesktopLayout.Across"/> says. When Explorer restarts (the widget windows die with the desktop) a 250 ms check runs only
 /// until the new desktop appears, then every widget is re-created there.
 /// </summary>
 public sealed class DesktopWidgets : IDisposable
 {
-    private const double OriginX = 80, OriginY = 56;
+    private const double OriginY = 56;
     private readonly Func<ShellSettings> _get;
     private readonly Action<Func<ShellSettings, ShellSettings>> _update;
     private readonly Func<WidgetPlacement, Action<WidgetConfig>, IDesktopWidget?> _factory;
@@ -31,6 +31,7 @@ public sealed class DesktopWidgets : IDisposable
     private RectI _monitor;
     private double _px = 1;   // physical px per unscaled widget px = DPI scale × widget scale
     private double _scale = 0.65;
+    private double OriginX => DesktopLayout.Across((_monitor.Right - _monitor.Left) / _px).Left;
     private bool _started, _disposed;
     private int _failedRebuilds;
     private WidgetHost? _backdrop;    // dot-grid + tint, below the widgets
@@ -75,7 +76,7 @@ public sealed class DesktopWidgets : IDisposable
 
     private (int W, int H) AreaAt(double px)
     {
-        var w = (int)((_monitor.Right - _monitor.Left) / px - OriginX * 2);
+        var w = DesktopLayout.Across((_monitor.Right - _monitor.Left) / px).Width;
         var h = (int)((_monitor.Bottom - _monitor.Top) / px - OriginY * 2);
         return (Math.Max(0, w), Math.Max(0, h));
     }

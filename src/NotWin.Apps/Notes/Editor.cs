@@ -220,7 +220,7 @@ internal sealed class NoteEditor : Editor
     public override void Dress(FontFamily font, double zoom, bool wrap)
     {
         _zoom = zoom;
-        (_box.Document.FontFamily, _box.Document.FontSize) = (font, 18 * zoom);
+        (_box.Document.FontFamily, _box.Document.FontSize) = (font, 16 * zoom);
         _box.Document.Foreground = Look.Text;
         _box.Document.TextAlignment = TextAlignment.Left;
         Style();
@@ -235,8 +235,8 @@ internal sealed class NoteEditor : Editor
         {
             var title = p == _box.Document.Blocks.FirstBlock;
             var words = Of(p);
-            var (size, line, weight, below) = title && words.Length <= 120 ? (50 * _zoom, 58 * _zoom, FontWeights.Medium, 8 * _zoom)
-                : (18 * _zoom, 29 * _zoom, words.Length is > 1 and < 80 && words[^1] == ':' ? FontWeights.SemiBold : FontWeights.Normal, 0);
+            var (size, line, weight, below) = title && words.Length <= 120 ? (34 * _zoom, 42 * _zoom, FontWeights.Medium, 8 * _zoom)
+                : (16 * _zoom, 26 * _zoom, words.Length is > 1 and < 80 && words[^1] == ':' ? FontWeights.SemiBold : FontWeights.Normal, 0);
             if (p.FontSize != size) p.FontSize = size;
             if (p.LineHeight != line) p.LineHeight = line;
             if (p.FontWeight != weight) p.FontWeight = weight;

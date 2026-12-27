@@ -73,7 +73,7 @@
     <SolidColorBrush x:Key="Shell.ScrollThumbHover" Color="#FF5A5A5A" po:Freeze="True" />
 
     <!-- Corner radii (DIP). -->
-    <CornerRadius x:Key="Radius.Dock">30</CornerRadius>
+    <CornerRadius x:Key="Radius.Dock">24</CornerRadius>
     <CornerRadius x:Key="Radius.Panel">28</CornerRadius>
     <CornerRadius x:Key="Radius.Widget">26</CornerRadius>
     <CornerRadius x:Key="Radius.Tile">22</CornerRadius>

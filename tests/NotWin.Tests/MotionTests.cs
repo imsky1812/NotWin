@@ -7,7 +7,7 @@ using static NotWin.Tests.WidgetSurfaceTests;
 namespace NotWin.Tests;
 
 /// <summary>Plan 13 follow-up (user 2026-11-27): every popup and transition quick and smooth.</summary>
-[Collection("Motion")]
+[Collection("WidgetTheme")]
 public sealed class MotionTests
 {
     [Fact]

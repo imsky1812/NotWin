@@ -451,7 +451,7 @@ internal sealed partial class FilesView : Grid
         var right = Look.Row(
             Look.Round("min", "Minimise", () => Host?.Shrink(), 34, 15, ink: Look.Dim),
             Look.Round(full ? "restore" : "max", full ? "Restore" : "Maximise", () => Host?.Grow(), 34, full ? 15 : 13, ink: Look.Dim).Gap(4, 0, 4, 0),
-            Look.Round("x", "Close", () => Host?.Close(), 34, 15, ink: Look.Dim));
+            Look.CloseDot(() => Host?.Close()));
         right.HorizontalAlignment = HorizontalAlignment.Right;
         _strip.Children.Add(right.Gap(right: 10));
     }

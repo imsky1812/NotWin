@@ -19,7 +19,7 @@ internal sealed class GalleryStage : Stage
     private readonly RowList<FileEntry[]> _list;
     private readonly ContentControl _bar = new() { Focusable = false };
     private readonly TextBlock _none = Look.Words("", 15, Look.Of(0xFF8F8F8F));
-    private readonly Notch.DotMatrix _count = Look.Dots("0", 5.4, 1.7, Look.White);
+    private readonly Notch.DotMatrix _count = Look.Dots("0", 3.8, 1.2, Look.White);
     private readonly CancellationTokenSource _stop = new();
     private List<FileEntry> _all = [], _shown = [];
     private int _across = 5;
@@ -32,7 +32,7 @@ internal sealed class GalleryStage : Stage
         Background = Look.Of(0xFF070707);
         _list = new(206, Tiles);
         _none.HorizontalAlignment = HorizontalAlignment.Center;
-        var head = Look.Row(_count, Look.Mono("photos and videos", 11, Look.SoftWhite).Gap(14, 34));
+        var head = Look.Row(_count, Look.Mono("photos and videos", 11, Look.SoftWhite).Gap(10, 20));
         head.Margin = new(32, 78, 0, 22);
         RowDefinitions.Add(new() { Height = GridLength.Auto });
         RowDefinitions.Add(new());

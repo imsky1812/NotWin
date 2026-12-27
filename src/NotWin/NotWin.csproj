@@ -18,6 +18,9 @@
     <!-- Bundled OFL fonts (licenses alongside as Theme/Fonts/OFL-*.txt). -->
     <Resource Include="Theme\Fonts\*.ttf" />
     <None Include="Theme\Fonts\OFL-*.txt" />
+    <!-- The slideshow in NotWin's window; a player needs it as a file. Made by build/make-films.ps1. -->
+    <Resource Include="Startup\Films\intro.jpg" />
+    <Content Include="Startup\Films\intro.mp4" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

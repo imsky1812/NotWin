@@ -73,12 +73,13 @@ public static class Programs
     /// <summary>The Start menu's folder of these programs, for every user of the PC.</summary>
     public static string StartFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms), "NotWin");
 
-    /// <summary>PowerShell that makes their Start entries.</summary>
+    /// <summary>PowerShell that makes their Start entries, and NotWin's own: it starts the shell, or opens its window when it runs.</summary>
     public static string StartEntries(string start, string folder)
     {
         static string Q(string s) => "'" + s.Replace("'", "''") + "'";
         return $"$f = {Q(start)}; New-Item -ItemType Directory -Force $f | Out-Null; $w = New-Object -ComObject WScript.Shell; "
-            + $"foreach ($n in {string.Join(",", Names.Select(Q))}) {{ $l = $w.CreateShortcut((Join-Path $f \"NotWin $n.lnk\")); $l.TargetPath = (Join-Path {Q(folder)} \"NotWin.$n.exe\"); $l.WorkingDirectory = {Q(folder)}; $l.Save() }}";
+            + $"foreach ($n in {string.Join(",", Names.Select(Q))}) {{ $l = $w.CreateShortcut((Join-Path $f \"NotWin $n.lnk\")); $l.TargetPath = (Join-Path {Q(folder)} \"NotWin.$n.exe\"); $l.WorkingDirectory = {Q(folder)}; $l.Save() }}; "
+            + $"$l = $w.CreateShortcut((Join-Path $f 'NotWin.lnk')); $l.TargetPath = (Join-Path {Q(folder)} 'NotWin.exe'); $l.Arguments = '--open'; $l.WorkingDirectory = {Q(folder)}; $l.Save()";
     }
 
     [DllImport("shell32.dll")] private static extern void SHChangeNotify(int what, uint flags, nint one, nint two);

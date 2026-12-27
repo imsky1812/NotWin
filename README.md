@@ -55,14 +55,19 @@ Five short films, about 14 seconds each. Click one to play it full size, with so
 
 1. Double-click **NotWin-Setup.exe**. SmartScreen may say *"Windows protected your PC"*, because the file isn't
    signed by a known publisher. Click **More info**, then **Run anyway**.
-2. Click **Yes** on the admin prompt, then **OK** on *"Install NotWin?"*.
-3. A few seconds later the dock replaces your taskbar and *"NotWin is installed and running"* appears. NotWin now
-   starts with Windows.
+2. Click **Yes** on the admin prompt. NotWin's setup card opens: click **Install**.
+3. The card shows each step. About half a minute later the dock replaces your taskbar and the card says *"NotWin is
+   installed"*. NotWin now starts with Windows.
 
 Push the mouse to the bottom edge for the dock, tap **Win** for the launcher, rest the mouse on the notch for the
-dashboard, and right-click any widget for **Edit widgets**. Settings is in the start button's right-click menu.
+dashboard, and right-click any widget for **Edit widgets**. Settings is the small gear in the open notch, and in the
+start button's right-click menu.
 
-**Updating:** run a newer `NotWin-Setup.exe` the same way. Your widgets, notes and settings are kept.
+**Quit it?** Search for **NotWin** in Start and open it: NotWin comes back. Open it while it runs to update, restart or
+uninstall it, or to open Settings.
+
+**Updating:** NotWin offers new versions by itself, and downloads and installs them when you click **Update now**. Or
+run a newer `NotWin-Setup.exe` the same way. Your widgets, notes and settings are kept.
 **Uninstalling:** go to **Settings > Apps > Installed apps > NotWin > Uninstall**. Your taskbar comes back.
 
 ## In place of Windows' own
@@ -174,6 +179,8 @@ notification text, network or device names, or window titles.
 | **Win** | Open the launcher (type to search, arrows, **Tab** for the next action, **Enter**, **Esc**) |
 | **Win+A** · **Win+N** · click the tray | Open quick settings and notifications |
 | Rest on the notch | Open the dashboard. The mouse wheel or the dots switch pages, **Esc** closes it |
+| Gear in the open notch | Open Settings |
+| Open **NotWin** from Start | Start it again; while it runs: update, restart, settings, uninstall |
 | Rest on a dock app | See live previews of its windows. Red ✕ closes one |
 | Right-click a widget | Change its size or what it shows, remove it, undo; **Edit widgets**: drag, **Tidy up**, **Undo**, **＋ Add** for more |
 | Right-click the start button | **Settings…**, keep the dock visible, start with Windows, quit |
@@ -274,7 +281,8 @@ src/NotWin.DragHelper/ drag-out for the shelf
 src/NotWin.Files/     the file explorer; Windows does the copying, moving and deleting
 src/NotWin.Apps/      Calculator, Notepad, Tasks and Photos; the four small projects beside it only start them
 src/NotWin.Setup/     the one-file installer: signs NotWin on each PC, installs, uninstalls
-tests/                NotWin.Core.Tests and NotWin.Tests (xUnit), about 970 tests
+src/NotWin.SetupCard/ the window setup shows
+tests/                NotWin.Core.Tests and NotWin.Tests (xUnit), about 1,700 tests
 build/                build.ps1 · install.ps1 · uninstall.ps1 · make-setup.ps1
 wallpapers/           the Lucent light and dark wallpapers
 docs/superpowers/     specs and plans for each part

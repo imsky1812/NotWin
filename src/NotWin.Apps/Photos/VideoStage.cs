@@ -21,7 +21,7 @@ internal sealed partial class VideoStage : Stage
     private const double Pitch = 7.2;
     private readonly MediaElement _media;
     private readonly DispatcherTimer _tick;
-    private readonly Notch.DotMatrix _now = Look.Dots("0:00", 8.6, 2.7, Look.White);
+    private readonly Notch.DotMatrix _now = Look.Dots("0:00", 6, 1.9, Look.White);
     private readonly TextBlock _total = Look.Mono("0:00", 13, Look.White), _speed = Look.Mono("1.0x", 11, Look.SoftWhite), _words;
     private readonly Border _seek = new() { Background = Look.Clear, Height = 26, Cursor = Cursors.Hand }, _volume = new() { Background = Look.Clear, Height = 26, Cursor = Cursors.Hand };
     private readonly DotField _loud = new(14, 1, 6, 3.4) { Head = null, On = Look.White, Off = Look.Of(0x47FFFFFF) };
@@ -167,7 +167,9 @@ internal sealed partial class VideoStage : Stage
         var small = View.Host?.Small == true;
         (_big.Visibility, _smallBar.Visibility) = (small ? Visibility.Collapsed : Visibility.Visible, small ? Visibility.Visible : Visibility.Collapsed);
         _smallBar.Children.Clear();
-        if (small) _smallBar.Children.Add(Look.Columns("Auto * Auto Auto", Glass(_playing ? "pause" : "play", _playing ? "Pause" : "Play", Toggle), new Border(), Glass("full", "Back to the window", () => View.Host!.Small = false), Glass("x", "Close", () => View.Host!.Close(), 38, 15)));
+        var shut = Look.CloseDot(() => View.Host!.Close(), 38);
+        shut.Focusable = false; // the keys belong to the video
+        if (small) _smallBar.Children.Add(Look.Columns("Auto * Auto Auto", Glass(_playing ? "pause" : "play", _playing ? "Pause" : "Play", Toggle), new Border(), Glass("full", "Back to the window", () => View.Host!.Small = false), shut));
         Caption();
     }
 

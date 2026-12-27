@@ -22,8 +22,8 @@ internal sealed class HomePage : Grid
         (_env, _view) = (env, view);
         _shown = [.. drives.Select(Told)];
         var now = env.Now();
-        var bento = new Grid { Height = 380 };
-        foreach (var w in new[] { new GridLength(452, GridUnitType.Star), new(12), new(388, GridUnitType.Star), new(12), new(196) }) bento.ColumnDefinitions.Add(new() { Width = w });
+        var bento = new Grid { Height = 248 }; // the folders below are in sight without scrolling (user 2026-12-24)
+        foreach (var w in new[] { new GridLength(452, GridUnitType.Star), new(12), new(340, GridUnitType.Star), new(12), new(208) }) bento.ColumnDefinitions.Add(new() { Width = w });
         foreach (var h in new[] { new GridLength(1, GridUnitType.Star), new(12), new(1, GridUnitType.Star) }) bento.RowDefinitions.Add(new() { Height = h });
         if (drives.FirstOrDefault() is { } main) bento.Children.Add(Main(main).At(0, 0, 1, 3));
         bento.Children.Add(Photo().At(2, 0, 1, 3));
@@ -81,7 +81,7 @@ internal sealed class HomePage : Grid
         }
     }
 
-    private static Border Card(UIElement child, double pad = 20) => new() { CornerRadius = new(26), Background = Look.Card, Padding = new(pad), Child = child };
+    private static Border Card(UIElement child, double pad = 20) => new() { CornerRadius = new(24), Background = Look.Card, Padding = new(pad), Child = child };
 
     private static (string Dots, string Unit) Big(long bytes)
     {
@@ -96,20 +96,20 @@ internal sealed class HomePage : Grid
         var used = d.Total > 0 ? 1 - (double)d.Free / d.Total : 0;
         var words = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, Children =
         {
-            Look.Words(unit + " free", 19, strong: true).Gap(bottom: 4),
+            Look.Words(unit + " free", 16, strong: true).Gap(bottom: 3),
             Look.Mono($"{Big(d.Total - d.Free).Dots} of {Big(d.Total).Dots} {Big(d.Total).Unit} used"),
-        } }.Gap(left: 18);
+        } }.Gap(left: 14);
         // The field keeps its size in dots and is drawn as wide as the card.
-        var field = new Viewbox { Child = new DotField(43, 7, 9.6, 4.6) { Share = used }, HorizontalAlignment = HorizontalAlignment.Left, Stretch = System.Windows.Media.Stretch.Uniform };
-        var top = Look.Columns("* Auto", Look.Words(d.Name, 16, strong: true), Look.Mono(d.Letter));
+        var field = new Viewbox { Child = new DotField(43, 7, 9.6, 4.6) { Share = used }, HorizontalAlignment = HorizontalAlignment.Left, Stretch = System.Windows.Media.Stretch.Uniform, MaxHeight = 76 };
+        var top = Look.Columns("* Auto", Look.Words(d.Name, 15, strong: true), Look.Mono(d.Letter));
         var body = new DockPanel { LastChildFill = true };
         DockPanel.SetDock(top, System.Windows.Controls.Dock.Top); DockPanel.SetDock(field, System.Windows.Controls.Dock.Bottom);
         body.Children.Add(top); body.Children.Add(field);
-        var big = Look.Row(Look.Dots(n, 9.4, 3), words);
+        var big = Look.Row(Look.Dots(n, 6, 2), words);
         big.VerticalAlignment = VerticalAlignment.Center;
         big.Children[0].SetValue(VerticalAlignmentProperty, VerticalAlignment.Bottom);
         body.Children.Add(big);
-        return Open(Card(body, 22), d.Root);
+        return Open(Card(body), d.Root);
     }
 
     /// <summary>The same drives, and as much room on them as far as the page shows it.</summary>
@@ -120,29 +120,25 @@ internal sealed class HomePage : Grid
     private Border Second(DriveCard d)
     {
         var (n, unit) = Big(d.Free);
-        return d.Total == 0 ? Open(Ring(new DotRing(114, 34, 4, 0), "", "Locked", d.Name, ""), d.Root)
-            : Open(Ring(new DotRing(114, 34, 4, 1 - (double)d.Free / d.Total), n, unit + " free", d.Name, d.Letter), d.Root);
+        return d.Total == 0 ? Open(Ring(new DotRing(84, 30, 3.2, 0), "", "Locked", d.Name, ""), d.Root)
+            : Open(Ring(new DotRing(84, 30, 3.2, 1 - (double)d.Free / d.Total), n, unit + " free", d.Name, d.Letter), d.Root);
     }
 
     private Border Bin()
     {
-        var card = Ring(new DotRing(114, 34, 4, 0), "0", "items", "Recycle Bin", "");
-        var count = ((StackPanel)((Grid)card.Child).Children[1]).Children.OfType<NotWin.Notch.DotMatrix>().First();
+        var card = Ring(new DotRing(84, 30, 3.2, 0), "0", "items", "Recycle Bin", "");
+        var count = ((Grid)((Grid)card.Child).Children[0]).Children.OfType<NotWin.Notch.DotMatrix>().First();
         _ = Task.Run(_env.BinCount).ContinueWith(t => { if (t.IsCompletedSuccessfully) Dispatcher.BeginInvoke(() => count.Text = Look.Count(t.Result)); }, TaskScheduler.Default);
         return Open(card, Places.Bin);
     }
 
     private static Border Ring(DotRing ring, string n, string unit, string name, string letter)
     {
-        ring.HorizontalAlignment = HorizontalAlignment.Center;
-        ring.VerticalAlignment = VerticalAlignment.Top;
-        var dots = Look.Dots(n, 2.9, 1);
+        var dots = Look.Dots(n, 2.4, 0.8);
         dots.HorizontalAlignment = HorizontalAlignment.Center;
-        var label = Look.Mono(unit, 9.5);
-        label.HorizontalAlignment = HorizontalAlignment.Center;
-        var foot = Look.Columns("* Auto", Look.Words(name, strong: true), Look.Mono(letter));
-        foot.VerticalAlignment = VerticalAlignment.Bottom;
-        return Card(new Grid { Children = { ring.Gap(top: -6), new StackPanel { Children = { dots, label.Gap(top: 5) } }.Gap(top: 36), foot.Gap(bottom: -4) } });
+        var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { Look.Words(name, strong: true), Look.Mono(unit).Gap(top: 4) } };
+        if (letter.Length > 0) words.Children.Add(Look.Mono(letter).Gap(top: 2));
+        return Card(Look.Columns("Auto *", new Grid { Children = { ring, dots } }, words.Gap(left: 12)), 14);
     }
 
     private Border Small(DriveCard d)
@@ -158,8 +154,8 @@ internal sealed class HomePage : Grid
 
     private Border Photo()
     {
-        var picture = new Picture(26) { Cursor = Cursors.Hand };
-        var name = Look.Words("Pictures", 22, Look.White, true);
+        var picture = new Picture(24) { Cursor = Cursors.Hand };
+        var name = Look.Words("Pictures", 17, Look.White, true);
         var label = Look.Mono("Latest photo", ink: Look.SoftWhite);
         void Empty()
         {
@@ -170,13 +166,13 @@ internal sealed class HomePage : Grid
         }
         Empty();
         label.Text = "Latest photo";
-        var scrim = new Border { CornerRadius = new(26), Background = Look.Clear };
+        var scrim = new Border { CornerRadius = new(24), Background = Look.Clear };
         FileEntry? photo = null;
         void Go() { if (photo is null) _view.OpenPlace(_env.Pictures); else _view.Reveal(photo.Path); }
-        var go = Look.Round("open", "Open the latest photo", Go, 38, 17, Look.White, Look.Black);
+        var go = Look.Round("open", "Open the latest photo", Go, 32, 15, Look.White, Look.Black);
         go.HorizontalAlignment = HorizontalAlignment.Right; go.VerticalAlignment = VerticalAlignment.Bottom;
         picture.Child = new Grid { Children = { scrim,
-            new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, Children = { label, name.Gap(top: 3) } }.Gap(18, 0, 66, 15), go.Gap(0, 0, 14, 14) } };
+            new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, Children = { label, name.Gap(top: 3) } }.Gap(18, 0, 56, 14), go.Gap(0, 0, 13, 13) } };
         picture.MouseLeftButtonUp += (_, _) => Go();
         _ = Task.Run(() =>
         {
@@ -205,11 +201,12 @@ internal sealed class HomePage : Grid
         var top = Look.Columns("* Auto", Look.Mono("Continue", ink: Look.SoftWhite), Look.Mono(when, ink: Look.SoftWhite));
         top.VerticalAlignment = VerticalAlignment.Top;
         var tag = last is null ? "FILE" : new FileEntry(last, Path.GetFileName(last), false, 0, default, default).Tag;
-        var sheet = Look.Sheet34(tag, 1.25, Look.White, Theme.Accent.Pale, Look.Accent);
-        sheet.HorizontalAlignment = HorizontalAlignment.Left;
-        var title = Look.Words(name, 15, Look.White, true);
-        title.VerticalAlignment = VerticalAlignment.Bottom;
-        var card = new Border { CornerRadius = new(26), Background = Look.Accent, Padding = new(18, 16, 18, 16), Child = new Grid { Children = { top, sheet, title } } };
+        var sheet = Look.Sheet34(tag, 0.9, Look.White, Theme.Accent.Pale, Look.Accent);
+        var title = Look.Words(name, 14, Look.White, true);
+        title.VerticalAlignment = VerticalAlignment.Center;
+        var what = Look.Columns("Auto *", sheet, title.Gap(left: 12));
+        what.VerticalAlignment = VerticalAlignment.Bottom;
+        var card = new Border { CornerRadius = new(24), Background = Look.Accent, Padding = new(16, 14, 16, 14), Child = new Grid { Children = { top, what } } };
         if (last is null) return card;
         card.Cursor = Cursors.Hand;
         card.ToolTip = Path.GetFileName(last);

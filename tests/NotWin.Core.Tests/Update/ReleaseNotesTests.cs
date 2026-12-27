@@ -28,4 +28,9 @@ public sealed class ReleaseNotesTests
         var lines = ReleaseNotes.ToLines("Just a quick fix release.");
         Assert.Equal(["Just a quick fix release."], lines);
     }
+
+    [Fact] // as the notes of 1.5.15 were written
+    public void PlainWords_AndNothingMeantForThePageOnGitHub() => Assert.Equal(
+        ["What's new", "• Dock. Unread numbers.", "See the privacy policy."],
+        ReleaseNotes.ToLines("## What's new\n\n- **Dock**. Unread numbers.\n\nSee the [privacy policy](https://x.y/z).\n\nNotWin will offer this update by itself, or download **NotWin-Setup.exe** below.\n\n## Code signing policy\n\nNot signed."));
 }

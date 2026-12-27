@@ -10,6 +10,7 @@ using NotWin.Notch;
 namespace NotWin.Tests;
 
 /// <summary>Start ("Panel") and Search ("Tiles") of 2026-12-23. The window is never shown: its contents stand in a hidden one. Nothing is started.</summary>
+[Collection("WidgetTheme")]
 public sealed class LauncherWindowTests
 {
     private static LaunchItem App(string name, string target = @"C:\Windows\System32\notepad.exe") => new(name == "Spotify" ? target : "app:" + name, name, LaunchKind.App, target, []);

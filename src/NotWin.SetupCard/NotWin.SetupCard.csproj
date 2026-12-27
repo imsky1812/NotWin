@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="..\NotWin.Apps\Host\Program.props" />
+  <PropertyGroup>
+    <!-- What setup shows (Startup/SetupCard.cs): in the payload, started by setup only. -->
+    <AssemblyTitle>NotWin Setup</AssemblyTitle>
+    <Description>NotWin Setup</Description>
+  </PropertyGroup>
+</Project>

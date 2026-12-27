@@ -79,7 +79,7 @@ public static class Motion
         window.Loaded += (_, _) => { if (window.Content is UIElement c) PopIn(c); };
         window.Closing += (_, e) =>
         {
-            if (state.Leaving || !On || window.Content is not UIElement content || Application.Current?.Dispatcher.HasShutdownStarted == true) return;
+            if (e.Cancel || state.Leaving || !On || window.Content is not UIElement content || Application.Current?.Dispatcher.HasShutdownStarted == true) return;
             state.Leaving = true;
             e.Cancel = true;
             PopOut(content, () =>

@@ -196,6 +196,42 @@ internal static class Look
         return b;
     }
 
+    /// <summary>A window's close button: a red dot, with its cross while the pointer is over the window's buttons, as on a Mac (user 2026-12-24).</summary>
+    public static Chip CloseDot(Action act, double size = 34)
+    {
+        var cross = new Path { Data = CrossShape, Stroke = White, StrokeThickness = 1.4, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, Opacity = 0 };
+        var dot = new System.Windows.Shapes.Ellipse { Width = 14, Height = 14, Fill = Red };
+        var b = new Chip { Width = size, Height = size, Radius = new(size / 2), Over = Clear, Content = new Grid { Width = 14, Height = 14, Children = { dot, cross } }, ToolTip = "Close" };
+        AutomationProperties.SetName(b, "Close");
+        b.Click += (_, _) => act();
+        UIElement near = b;
+        bool over = false;
+        void Show()
+        {
+            var on = over || b.IsKeyboardFocused && InputManager.Current.MostRecentInputDevice is KeyboardDevice;
+            cross.BeginAnimation(UIElement.OpacityProperty, Motion.On && b.IsVisible ? new System.Windows.Media.Animation.DoubleAnimation(on ? 1 : 0, TimeSpan.FromMilliseconds(on ? 90 : 160)) : null);
+            cross.Opacity = on ? 1 : 0;
+        }
+        void In(object s, MouseEventArgs e) { over = true; Show(); }
+        void Out(object s, MouseEventArgs e) { over = false; Show(); }
+        b.Loaded += (_, _) =>
+        {
+            near.MouseEnter -= In;
+            near.MouseLeave -= Out;
+            near = b.Parent as StackPanel ?? (UIElement)b; // the row of buttons it stands in
+            near.MouseEnter += In;
+            near.MouseLeave += Out;
+            over = near.IsMouseOver; // the row is made anew when the window grows, under a pointer that has not moved
+            Show();
+        };
+        b.IsKeyboardFocusedChanged += (_, _) => Show();
+        b.MouseEnter += (_, _) => dot.Fill = Of(0xFFE8323A);
+        b.MouseLeave += (_, _) => dot.Fill = Red;
+        return b;
+    }
+
+    private static readonly Geometry CrossShape = Freeze(Geometry.Parse("M4.7 4.7L9.3 9.3M9.3 4.7L4.7 9.3"));
+
     /// <summary>A pill with an icon and a word; <paramref name="filled"/>: the one that is meant.</summary>
     public static Chip Pill(string? icon, string text, Action act, bool filled, double height = 38)
     {

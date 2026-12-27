@@ -107,6 +107,22 @@ public sealed record DesktopLayout(IReadOnlyList<WidgetPlacement> Widgets)
 {
     public const int Snap = 74, Gap = 6;
 
+    /// <summary>The least room kept free at the left and right of the screen.</summary>
+    public const int Side = 44;
+
+    /// <summary>
+    /// Where the grid starts and how wide it is on a screen this wide: as many steps as fit, with the same room at both
+    /// sides, so a widget pushed to the right ends as far from the edge as one at the left begins. (User 2026-12-23: with a
+    /// fixed 80 at both sides the last step was refused for 4 pixels, and 150 stayed empty.)
+    /// </summary>
+    public static (double Left, int Width) Across(double screen)
+    {
+        const int last = Snap - 2 * Gap; // a widget ends this far past a step
+        var steps = Math.Max(0, (int)Math.Floor((screen - 2 * Side - last) / Snap));
+        var width = steps * Snap + last;
+        return (Math.Max(0, (screen - width) / 2), width);
+    }
+
     /// <summary>
     /// The first-run arrangement (user 2026-12-04: a tidy, good-looking desktop so a new install makes a strong first
     /// impression). A 3×3 block mixing round cards (analogue clock, dark-mode toggle, circular photo) with square ones.

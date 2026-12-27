@@ -50,9 +50,6 @@ public partial class NotchWindow : Window
     private bool _typing;
     private nint _typingFrom; // the window that had the keyboard before Notes took it (final review #1)
 
-    /// <summary>Right-click on the open notch (spec §6.7: Settings).</summary>
-    public event Action? SettingsRequested;
-
     /// <summary>Esc while the notch has keyboard focus.</summary>
     public event Action? EscPressed;
 
@@ -79,12 +76,6 @@ public partial class NotchWindow : Window
             // File drops from Explorer (Medium) into this uiAccess (High) process: WM_DROPFILES, not OLE (ND.9).
             FileDropNative.Enable(hwnd);
             HwndSource.FromHwnd(hwnd)?.AddHook(DropHook);
-        };
-        Pill.MouseRightButtonUp += (_, e) =>
-        {
-            if (_shown != NotchState.Open) return;
-            e.Handled = true;
-            SettingsRequested?.Invoke();
         };
         PreviewKeyDown += (_, e) =>
         {

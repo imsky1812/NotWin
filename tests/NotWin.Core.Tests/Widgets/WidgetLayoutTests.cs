@@ -359,4 +359,17 @@ public sealed class WidgetLayoutTests
         Assert.Equal(("new", "square"), (kept.Widgets[0].Config!.Title, kept.Widgets[0].Config!.Shape));
         Assert.Same(before, before.Keeping("gone", new WidgetConfig()));
     }
+
+    [Fact]
+    public void Across_ReachesTheRight_AndNeverLessThanBefore()
+    {
+        Assert.Equal((78, 1764), DesktopLayout.Across(1920)); // the screen it was found on
+        for (var screen = 800; screen <= 8000; screen++)
+        {
+            var (left, width) = DesktopLayout.Across(screen);
+            Assert.InRange(left, DesktopLayout.Side, DesktopLayout.Side + DesktopLayout.Snap / 2.0);
+            Assert.Equal(screen, 2 * left + width);
+            Assert.True(width / DesktopLayout.Snap >= (screen - 160 - 62) / DesktopLayout.Snap); // every place there was before is still there
+        }
+    }
 }

@@ -14,7 +14,7 @@ namespace NotWin.Panel;
 /// </summary>
 public partial class QuickPanelWindow : Window
 {
-    private const double BottomGap = 84; // DIPs: sits this far above the screen bottom, clearing the dock
+    private const double BottomGap = Dock.DockAppBar.ReservedDip; // DIPs: sits this far above the screen bottom, clearing the dock
     private bool _hiding;
     private bool _allowClose;
 

@@ -37,6 +37,14 @@ public sealed class SessionEndTracker
     }
 }
 
+/// <summary><c>NotWin.exe --open</c>: the user opened NotWin from the Start menu (user 2026-12-27).</summary>
+public static class OpenArgs
+{
+    public const string Flag = "--open";
+
+    public static bool Wanted(IReadOnlyList<string> args) => args.Any(a => string.Equals(a, Flag, StringComparison.OrdinalIgnoreCase));
+}
+
 /// <summary><c>NotWin.exe --after &lt;pid&gt;</c>: a restarted shell waits for the old one to exit before it starts.</summary>
 public static class RestartArgs
 {
