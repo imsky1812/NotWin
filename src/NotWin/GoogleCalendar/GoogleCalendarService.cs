@@ -199,9 +199,9 @@ public sealed class GoogleCalendarService : IDisposable
         }
         catch (ApiDisabledException)
         {
-            // Signed in fine, but setup step 2 was skipped (final review I2): say so instead of "offline".
+            // Signed in fine, but setup step 3 was skipped (final review I2): say so instead of "offline".
             Log.Info("calendar: the Google Calendar API is not enabled in the user's Cloud project");
-            if (Status == CalendarStatus.SignedIn && generation == _generation) StatusText = "ENABLE THE GOOGLE CALENDAR API (STEP 2), THEN REFRESH";
+            if (Status == CalendarStatus.SignedIn && generation == _generation) StatusText = "ENABLE THE GOOGLE CALENDAR API (STEP 3), THEN REFRESH";
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
         {

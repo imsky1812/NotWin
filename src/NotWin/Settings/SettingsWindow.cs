@@ -542,8 +542,8 @@ public sealed class SettingsWindow : Window
         return host;
     }
 
-    // The Google Calendar section: signed in, the status and Refresh / Disconnect; otherwise the four setup steps, the
-    // console link, the client ID and secret, and Connect (Cancel while the browser is open). The ID and secret boxes
+    // The Google Calendar section: signed in, the status and Refresh / Disconnect; otherwise the setup steps with
+    // their links, the client ID and secret, and Connect (Cancel while the browser is open). The ID and secret boxes
     // are kept across repaints so typing is never lost; they are never logged.
     private void PaintCalendar()
     {
@@ -562,18 +562,19 @@ public sealed class SettingsWindow : Window
             _calendarHost.Children.Add(row);
             return;
         }
-        foreach (var step in SettingsFields.GuideSteps)
+        foreach (var (step, name, url) in SettingsFields.GuideSteps)
         {
             var t = DashChrome.Body(step, 12, FontWeights.Normal, DashChrome.Dim);
             t.TextWrapping = TextWrapping.Wrap;
             t.Margin = new Thickness(0, 0, 0, 6);
             _calendarHost.Children.Add(t);
+            if (name is null || url is null) continue;
+            var link = DashChrome.Body(name + " ›", 13, FontWeights.SemiBold);
+            link.Cursor = Cursors.Hand;
+            link.Margin = new Thickness(0, 0, 0, 12);
+            link.MouseLeftButtonUp += (_, _) => UnelevatedShell.Open(url, null, (m, _) => Log.Info("settings: " + m));
+            _calendarHost.Children.Add(link);
         }
-        var link = DashChrome.Body("Open Google Cloud Console ›", 13, FontWeights.SemiBold);
-        link.Cursor = Cursors.Hand;
-        link.Margin = new Thickness(0, 4, 0, 12);
-        link.MouseLeftButtonUp += (_, _) => UnelevatedShell.Open(SettingsFields.ConsoleUrl, null, (m, _) => Log.Info("settings: " + m));
-        _calendarHost.Children.Add(link);
         _calendarHost.Children.Add(SettingsFields.Caption("CLIENT ID"));
         _calendarHost.Children.Add(SettingsFields.Frame(_clientId));
         _calendarHost.Children.Add(SettingsFields.Caption(c.HasSavedSecret ? "CLIENT SECRET (EMPTY: THE SAVED ONE IS USED)" : "CLIENT SECRET"));
@@ -587,7 +588,7 @@ public sealed class SettingsWindow : Window
         };
         _calendarHost.Children.Add(connect);
         var status = DashChrome.Label(c.StatusText.Length > 0 ? c.StatusText
-            : "GOOGLE WILL SAY IT HASN'T VERIFIED THIS APP. IT'S YOURS: ADVANCED, THEN CONTINUE");
+            : "USE THE SAME GOOGLE ACCOUNT FROM START TO FINISH");
         status.TextWrapping = TextWrapping.Wrap;
         status.Margin = new Thickness(2, 8, 0, 0);
         _calendarHost.Children.Add(status);
@@ -768,14 +769,18 @@ public static class SettingsLayout
 /// <summary>The Google Calendar section's text boxes and the guided setup text (Plan 6).</summary>
 public static class SettingsFields
 {
-    public const string ConsoleUrl = "https://console.cloud.google.com/apis/credentials";
-
-    public static readonly string[] GuideSteps =
+    /// <summary>
+    /// The way in through Google's Personal mode (2026-12-28), numbered like the guide on the website: step, and the page
+    /// it needs. <see cref="GoogleCalendarService"/> names step 3 when the Calendar API is off.
+    /// </summary>
+    public static readonly (string Step, string? Link, string? Url)[] GuideSteps =
     [
-        "1. Open Google Cloud Console and create a project.",
-        "2. In APIs & Services, enable the Google Calendar API.",
-        "3. In Google Auth Platform > Audience (older consoles: OAuth consent screen) choose External, then click Publish app (in Testing, Google signs you out every 7 days and only listed test users can sign in).",
-        "4. In Google Auth Platform > Clients (older consoles: Credentials), create an OAuth client of type Desktop app, and paste its ID and secret below.",
+        ("1. Open Google's Personal mode page. Choose Desktop app, agree to the terms and press Continue.",
+            "Open Personal mode", "https://console.cloud.google.com/auth/overview/personal"),
+        ("2. Copy the client ID and secret into the boxes below. Google shows the secret only once.", null, null),
+        ("3. Enable the Google Calendar API in that same project (personal-mode-app).",
+            "Open the Calendar API", "https://console.cloud.google.com/apis/library/calendar-json.googleapis.com"),
+        ("4. Press Connect and pick the same Google account.", "See the guide with pictures", "https://imsky1812.github.io/NotWin/calendar.html"),
     ];
 
     public static TextBox Text() => new()

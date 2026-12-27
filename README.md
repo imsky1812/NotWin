@@ -188,25 +188,23 @@ notification text, network or device names, or window titles.
 ## Add your Google Calendar
 
 NotWin reads your calendar (read-only) through a Google sign-in that **you** own, so no one else's app ever sees
-your events. You set it up once, in about five minutes.
+your events. You set it up once, in about five minutes. The
+[guide on the website](https://imsky1812.github.io/NotWin/calendar.html) shows every step with pictures.
 
 <details>
 <summary><b>Step by step</b></summary>
 
-1. Open [Google Cloud Console](https://console.cloud.google.com/) and sign in with the Google account whose calendar
-   you want. Create a project (top bar > project picker > **New project**, any name, e.g. `NotWin`).
-2. Go to **APIs & Services > Library**, search **Google Calendar API**, and click **Enable**.
-3. Go to **Google Auth Platform > Branding** (older consoles: **OAuth consent screen**). Fill in an app name (e.g.
-   `NotWin`) and your email.
-4. Go to **Audience**, choose **External**, then click **Publish app**. While the app is still in *Testing*, Google
-   signs you out every 7 days and only listed test users can sign in.
-5. Go to **Google Auth Platform > Clients** (older consoles: **Credentials**) and click **Create client**. Choose
-   **Desktop app** and click **Create**. Copy the **Client ID** and **Client secret**.
-6. In NotWin, open **Settings > Google Calendar**, paste the client ID and secret, and click **Connect**.
-7. Your browser opens Google's sign-in. Pick your account. On *"Google hasn't verified this app"*, click
-   **Advanced > Go to NotWin (unsafe)**: it is your own app. Allow read-only calendar access. When the page says you
-   can close the tab, Settings shows **CONNECTED**.
-8. Add the **Calendar** widget (edit widgets > **＋ Add > Calendar**) for dots under days with events, or **Up next**
+1. In NotWin, open **Settings > Google Calendar** and leave it open. Then open Google's
+   [Personal mode page](https://console.cloud.google.com/auth/overview/personal) with the Google account whose calendar
+   you want. Choose **Desktop app**, agree to the terms and click **Continue**. Google makes a project for you, called
+   `personal-mode-app`.
+2. Copy the **Client ID** and **Client secret** into the two boxes in NotWin's Settings. Do it before you close Google's
+   window: the secret is shown only once.
+3. Open the [Google Calendar API](https://console.cloud.google.com/apis/library/calendar-json.googleapis.com), check that
+   the project at the top is `personal-mode-app`, and click **Enable**.
+4. In NotWin's Settings, click **Connect**. Your browser opens. Pick the same Google account and allow read-only calendar
+   access. When the page says you can close the tab, Settings shows **CONNECTED**.
+5. Add the **Calendar** widget (edit widgets > **＋ Add > Calendar**) for dots under days with events, or **Up next**
    for your coming meetings and trips. The calendars switched on in Google Calendar are the ones shown.
 
 Keep the client secret to yourself: paste it only into NotWin's Settings. It is stored encrypted for your Windows
@@ -214,9 +212,13 @@ account, never in a shared or synced file. **Disconnect** in the same place sign
 
 | What you see | What to do |
 |---|---|
-| *Error 403: access_denied* | The app is still in *Testing* and your account is not a test user. Publish it (step 4) or add yourself under **Audience > Test users**. |
-| Signed out after a week | Same cause: publish the app (step 4), then **Connect** again. |
+| **ENABLE THE GOOGLE CALENDAR API** in Settings | Do step 3 (NotWin 1.5.16 and older call it step 2), wait a minute, then click **Refresh**. |
+| *client_user_mismatch* | You picked another Google account. Click **Connect** again and pick the one from step 1. |
+| You closed Google's window before copying the secret | Open [your clients](https://console.cloud.google.com/auth/clients), pick the one you made, click **Add secret** and copy the new one. |
 | **OFFLINE** in Settings | No internet. The last events stay visible, and NotWin refreshes on its own every 15 minutes. |
+
+Connected already, or Google doesn't offer you Personal mode? The
+[guide on the website](https://imsky1812.github.io/NotWin/calendar.html#older) has the older way, which keeps working.
 
 </details>
 
