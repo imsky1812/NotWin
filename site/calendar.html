@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Google Calendar on your Windows 11 desktop: NotWin guide</title>
+<meta name="description" content="Show Google Calendar on your Windows 11 desktop with NotWin's free widgets. Five steps, about five minutes, read-only, through a sign-in you own.">
+<link rel="canonical" href="https://imsky1812.github.io/NotWin/calendar.html">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#141212">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="NotWin">
+<meta property="og:title" content="Your Google Calendar, on the desktop">
+<meta property="og:description" content="Five steps, about five minutes. NotWin can only read your events, through a sign-in you own.">
+<meta property="og:url" content="https://imsky1812.github.io/NotWin/calendar.html">
+<meta property="og:image" content="https://imsky1812.github.io/NotWin/img/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A wall of NotWin widgets round the words Just look">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="icon" href="img/notwin-48.png" sizes="48x48" type="image/png">
+<link rel="apple-touch-icon" href="img/notwin-256.png">
+<link rel="preload" href="fonts/Geist-Medium.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/InstrumentSerif-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<script>
+  (function () { var t; try { t = localStorage.getItem('notwin-theme'); } catch (e) {}
+    if (!t) t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+    document.documentElement.className = t + ' js'; })();
+</script>
+<link rel="stylesheet" href="css/site.css">
+<link rel="stylesheet" href="css/guide.css">
+<script type="module" src="js/calendar.js"></script>
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@graph": [
+  {
+   "@type": "BreadcrumbList",
+   "itemListElement": [
+    {
+     "@type": "ListItem",
+     "position": 1,
+     "name": "NotWin",
+     "item": "https://imsky1812.github.io/NotWin/"
+    },
+    {
+     "@type": "ListItem",
+     "position": 2,
+     "name": "Google Calendar guide",
+     "item": "https://imsky1812.github.io/NotWin/calendar.html"
+    }
+   ]
+  },
+  {
+   "@type": "HowTo",
+   "name": "How to show Google Calendar on the Windows 11 desktop with NotWin",
+   "url": "https://imsky1812.github.io/NotWin/calendar.html",
+   "inLanguage": "en",
+   "totalTime": "PT5M",
+   "description": "Connect Google Calendar to NotWin's desktop widgets, read-only, through a Google sign-in you own.",
+   "image": "https://imsky1812.github.io/NotWin/img/share.jpg",
+   "step": [
+    {
+     "@type": "HowToStep",
+     "position": 1,
+     "name": "Make your own sign-in",
+     "url": "https://imsky1812.github.io/NotWin/calendar.html#make",
+     "text": "Open Google's Personal mode page, choose Desktop app, agree to the terms and press Continue."
+    },
+    {
+     "@type": "HowToStep",
+     "position": 2,
+     "name": "Carry two codes over",
+     "url": "https://imsky1812.github.io/NotWin/calendar.html#codes",
+     "text": "Copy the Client ID and the Client secret into Settings, Google Calendar in NotWin. Google shows the secret only once."
+    },
+    {
+     "@type": "HowToStep",
+     "position": 3,
+     "name": "Switch on the Calendar API",
+     "url": "https://imsky1812.github.io/NotWin/calendar.html#api",
+     "text": "Open the Google Calendar API page in the same project and press Enable."
+    },
+    {
+     "@type": "HowToStep",
+     "position": 4,
+     "name": "Press Connect",
+     "url": "https://imsky1812.github.io/NotWin/calendar.html#connect",
+     "text": "Press Connect in NotWin, pick the same Google account in the browser and allow it to see your calendar."
+    },
+    {
+     "@type": "HowToStep",
+     "position": 5,
+     "name": "Put it on the desktop",
+     "url": "https://imsky1812.github.io/NotWin/calendar.html#widget",
+     "text": "Right-click a widget, choose Edit widgets, then Add, and pick Calendar or Up next."
+    }
+   ]
+  }
+ ]
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the guide</a>
+<div class="wallpaper" aria-hidden="true"><i></i><i></i><i></i></div>
+
+<header class="notch" id="notch">
+  <button class="notch-pill" id="notchPill" type="button" aria-expanded="false" aria-controls="menu" aria-label="Menu"><svg id="notchFace" aria-hidden="true"></svg></button>
+  <nav class="menu" id="menu" aria-label="Main">
+    <div class="menu-tiles">
+      <a class="mt mt-main" href="https://github.com/imsky1812/NotWin/releases/latest/download/NotWin-Setup.exe"><i data-ic="l_dl"></i><b>Download</b><span>For Windows 11</span></a>
+      <a class="mt" href="./"><i data-ic="l_home"></i><b>Home</b><span>What NotWin does</span></a>
+      <a class="mt" href="setup.html"><i data-ic="l_box"></i><b>Set it up</b><span>About a minute</span></a>
+      <a class="mt" href="#stuck"><i data-ic="chat"></i><b>Something stuck?</b><span>Fixes for this guide</span></a>
+    </div>
+    <div class="menu-foot">
+      <a href="#steps">The five steps</a><a href="#private">What NotWin sees</a><a href="#know">Good to know</a><a href="#older">The older way</a>
+      <a class="end" href="https://github.com/imsky1812/NotWin">GitHub</a>
+    </div>
+  </nav>
+</header>
+
+<main id="main">
+
+<section class="feat side opening">
+  <div class="head">
+    <h1>Your Google Calendar, <span class="serif">on the desktop.</span></h1>
+    <p>NotWin reads your events through a Google sign-in that belongs to you, so nobody else's app ever sees them. You make it once, in about five minutes.</p>
+    <div class="row">
+      <a class="btn" href="#steps">Start</a>
+      <a class="link" href="#stuck">Something stuck?</a>
+    </div>
+  </div>
+  <div class="needs">
+    <h2>Before you start</h2>
+    <ul>
+      <li><i data-ic="l_check"></i><div><b>NotWin, up and running</b><p>Not yet? <a href="setup.html">Set it up</a> first, it takes about a minute.</p></div></li>
+      <li><i data-ic="l_grid"></i><div><b>The Google account with your calendar</b><p>Stay in that one account from start to finish. Only the account that makes the sign-in can use it.</p></div></li>
+      <li><i data-ic="l_shield"></i><div><b>Nothing to pay</b><p>Google doesn't charge for this. If it offers you a free trial on the way, you can skip it.</p></div></li>
+    </ul>
+  </div>
+</section>
+
+<section class="feat" id="steps">
+  <h2>Five steps, <span class="serif">only once.</span></h2>
+  <ol class="walk" id="walk">
+    <li id="make" data-step="Sign-in">
+      <span class="num" data-num="1" aria-hidden="true"></span>
+      <div class="say">
+        <h3>Make your own sign-in</h3>
+        <p>First open <b>Settings</b> in NotWin, find <b>Google Calendar</b>, and leave it open. You'll need it in a moment.</p>
+        <p>Then open Google's page for personal apps. Choose <b>Desktop app</b>, agree to the terms and press <b>Continue</b>. Google makes a project for you, called personal-mode-app.</p>
+        <a class="link" href="https://console.cloud.google.com/auth/overview/personal" target="_blank" rel="noopener">Open Google's Personal mode page</a>
+        <button class="tick" type="button" aria-pressed="false"><i data-ic="l_check"></i><span>Mark as done</span></button>
+      </div>
+      <div class="pic">
+        <div class="sheet" id="make-it">
+          <b class="big">Application type</b>
+          <div class="picks" role="group" aria-label="Application type, to try"><button type="button">Web application</button><button type="button">Android</button><button type="button">iOS</button><button type="button" data-right>Desktop app</button></div>
+          <button class="agree" id="agree" type="button" role="checkbox" aria-checked="false"><i></i>I agree to the Terms of Service</button>
+          <button class="flat main wide" id="makeGo" type="button" disabled>Continue</button>
+        </div>
+        <p class="small">Drawn for this guide. Google's page looks different but asks the same.</p>
+      </div>
+    </li>
+    <li id="codes" data-step="Two codes">
+      <span class="num" data-num="2" aria-hidden="true"></span>
+      <div class="say">
+        <h3>Carry two codes over</h3>
+        <p>Google now shows a <b>Client ID</b> and a <b>Client secret</b>. Copy each one into its box in NotWin's Settings.</p>
+        <p>Do it before you close Google's window: the secret is shown <b>only this once</b>. Paste it nowhere else, and don't send it to anyone.</p>
+        <button class="tick" type="button" aria-pressed="false"><i data-ic="l_check"></i><span>Mark as done</span></button>
+      </div>
+      <div class="pic">
+        <div class="sheet codes" id="codesPic">
+          <b class="big">OAuth client created</b>
+          <div class="code"><div><span>Client ID</span><b>your-id.apps.googleusercontent.com</b></div><button type="button" data-to="boxId">Copy</button></div>
+          <div class="code"><div><span>Client secret</span><b class="secret" role="img" aria-label="hidden"></b></div><button type="button" data-to="boxSecret">Copy</button></div>
+        </div>
+        <div class="sheet mine">
+          <span class="cap">GOOGLE CALENDAR</span>
+          <span class="cap">CLIENT ID</span><div class="slot" id="boxId"><b>your-id.apps.googleusercontent.com</b></div>
+          <span class="cap">CLIENT SECRET</span><div class="slot" id="boxSecret"><b class="secret"></b></div>
+        </div>
+        <p class="small">Google above, NotWin below. Press <b>Copy</b> to see what goes where.</p>
+      </div>
+    </li>
+    <li id="api" data-step="Calendar API">
+      <span class="num" data-num="3" aria-hidden="true"></span>
+      <div class="say">
+        <h3>Switch on the Calendar API</h3>
+        <p>Your new project can't look at calendars until you allow it. Open the Calendar page and press <b>Enable</b>.</p>
+        <p>Check the project name at the top of Google's page first. It should say <b>personal-mode-app</b>, the one you just made.</p>
+        <a class="link" href="https://console.cloud.google.com/apis/library/calendar-json.googleapis.com" target="_blank" rel="noopener">Open the Google Calendar API</a>
+        <button class="tick" type="button" aria-pressed="false"><i data-ic="l_check"></i><span>Mark as done</span></button>
+      </div>
+      <div class="pic">
+        <div class="sheet api" id="apiPic"><i data-ic="l_grid"></i><div><b class="big">Google Calendar API</b><p id="apiSays" aria-live="polite">Not switched on yet</p></div><button class="flat main" id="apiGo" type="button">Enable</button></div>
+      </div>
+    </li>
+    <li id="connect" data-step="Connect">
+      <span class="num" data-num="4" aria-hidden="true"></span>
+      <div class="say">
+        <h3>Press Connect</h3>
+        <p>Back in NotWin's Settings, press <b>Connect</b>. Your browser opens. Pick the same Google account and allow NotWin to see your calendar.</p>
+        <p>When the page says you can close the tab, go back to NotWin. Settings now says <b>CONNECTED</b> and how many calendars it found.</p>
+        <button class="tick" type="button" aria-pressed="false"><i data-ic="l_check"></i><span>Mark as done</span></button>
+      </div>
+      <div class="pic">
+        <div class="sheet mine" id="connectPic">
+          <span class="cap">GOOGLE CALENDAR</span>
+          <p class="cap state" id="connectSays" aria-live="polite">READY WHEN YOU ARE</p>
+          <div class="ends"><button class="flat main" id="connectGo" type="button">Connect</button></div>
+        </div>
+        <p class="small">Press <b>Connect</b> to see what NotWin says. This page connects to nothing.</p>
+      </div>
+    </li>
+    <li id="widget" data-step="Widget">
+      <span class="num" data-num="5" aria-hidden="true"></span>
+      <div class="say">
+        <h3>Put it on the desktop</h3>
+        <p>Right-click any widget and choose <b>Edit widgets</b>, then <b>Add</b>.</p>
+        <p>Pick <b>Calendar</b> for the month, with a dot under each day that has something on. Pick <b>Up next</b> for your coming meetings and trips. Have both if you like.</p>
+        <button class="tick" type="button" aria-pressed="false"><i data-ic="l_check"></i><span>Mark as done</span></button>
+      </div>
+      <div class="pic">
+        <div class="cal" id="cal" aria-hidden="true"></div>
+      </div>
+    </li>
+  </ol>
+</section>
+
+<section class="feat" id="private">
+  <h2>What NotWin sees, <span class="serif">and who doesn't.</span></h2>
+  <div class="three">
+    <div><i data-ic="l_eye"></i><h3>It can only read</h3><p>NotWin asks Google for permission to look, nothing more. It can't add, change or delete an event.</p></div>
+    <div><i data-ic="l_lock"></i><h3>It stays on this PC</h3><p>Your sign-in and your events are saved encrypted for your Windows account. They're never part of NotWin's Sync.</p></div>
+    <div><i data-ic="l_x"></i><h3>You can end it any time</h3><p>Press <b>Disconnect</b> in the same place in Settings. NotWin deletes the sign-in and the events, and tells Google to cancel the permission.</p></div>
+  </div>
+</section>
+
+<section class="feat" id="know">
+  <h2>Good to <span class="serif">know.</span></h2>
+  <dl class="parts spaced">
+    <div><dt><i data-ic="l_check"></i>Which calendars</dt><dd>The ones ticked in Google Calendar. Untick one there and it leaves NotWin too.</dd></div>
+    <div><dt><i data-ic="l_rot"></i>How fresh</dt><dd>NotWin looks every 15 minutes. <b>Refresh</b> in Settings looks at once.</dd></div>
+    <div><dt><i data-ic="l_star"></i>What counts as next</dt><dd>Up next shows your own plans, without holidays, birthdays or invitations you turned down.</dd></div>
+    <div><dt><i data-ic="l_globe"></i>Without internet</dt><dd>The last events stay where they are until you're back online.</dd></div>
+  </dl>
+</section>
+
+<section class="feat side top" id="stuck">
+  <div class="head"><h2>If something <span class="serif">gets stuck.</span></h2><p>Not here? <a href="https://github.com/imsky1812/NotWin/issues">Ask on GitHub</a>, but never post your client secret.</p></div>
+  <div class="faq">
+    <details name="faq"><summary>I closed Google's window before copying the secret</summary><p>Nobody can show it again, but you can make a new one. Open <a href="https://console.cloud.google.com/auth/clients" target="_blank" rel="noopener">your clients</a>, choose the one you made, press <b>Add secret</b> and copy that.</p></details>
+    <details name="faq"><summary>"Enable the Google Calendar API"</summary><p>You're signed in, but step 3 is missing or was done in another project. <a href="#api">Do step 3</a>, wait a minute, then press <b>Refresh</b> in NotWin's Settings. NotWin itself may call it step 2.</p></details>
+    <details name="faq"><summary>"Check the client ID and secret"</summary><p>One of the two boxes isn't quite right. Copy both again from start to end. The ID finishes with <code>.apps.googleusercontent.com</code>.</p></details>
+    <details name="faq"><summary>Google says client_user_mismatch</summary><p>You picked a different Google account from the one that made the sign-in. Press <b>Connect</b> again and choose that first account.</p></details>
+    <details name="faq"><summary>"Timed out, try again"</summary><p>NotWin waits five minutes for you to finish in the browser. Press <b>Connect</b> and go through it once more.</p></details>
+    <details name="faq"><summary>"Google hasn't verified this app"</summary><p>You only see this with a project made <a href="#older">the older way</a>. If the project is your own, choose <b>Advanced</b>, then the link that goes on to it.</p></details>
+    <details name="faq"><summary>It signs me out every week, or says access_denied</summary><p>Your project was made <a href="#older">the older way</a> and is still in Testing. Open <a href="https://console.cloud.google.com/auth/audience" target="_blank" rel="noopener">its Audience page</a>, press <b>Publish app</b>, then connect again.</p></details>
+    <details name="faq"><summary>Some events are missing</summary><p>Open Google Calendar on the web and see if that calendar is ticked on the left. Then press <b>Refresh</b> in NotWin's Settings.</p></details>
+    <details name="faq"><summary>It's a work or school account</summary><p>Whoever manages the account may not allow new projects or outside apps. If so, only they can change that.</p></details>
+  </div>
+</section>
+
+<section class="feat side top" id="older">
+  <div class="head"><h2>The older <span class="serif">way.</span></h2><p>Connected already? Then there's nothing to change. This is for a project you already have, or if Google doesn't offer you the Personal page.</p></div>
+  <ol class="older">
+    <li>In <a href="https://console.cloud.google.com/" target="_blank" rel="noopener">Google Cloud Console</a>, create a project and enable the <b>Google Calendar API</b>.</li>
+    <li>Open <b>Google Auth Platform</b> and press <b>Get started</b>. Give it a name and your email, and choose <b>External</b>.</li>
+    <li>Under <b>Audience</b>, press <b>Publish app</b>. If you leave it in Testing, Google signs you out every seven days.</li>
+    <li>Under <b>Clients</b>, press <b>Create client</b>, choose <b>Desktop app</b>, and copy the ID and secret into NotWin.</li>
+    <li>Press <b>Connect</b>. Google says it hasn't verified the app. It's your own, so choose <b>Advanced</b> and go on.</li>
+  </ol>
+</section>
+
+<section class="next">
+  <a class="btn" href="setup.html">Read the setup guide</a>
+  <a class="link" href="./">See what NotWin does</a>
+</section>
+</main>
+
+<footer>
+  <p>NotWin is an independent project, not affiliated with or endorsed by Nothing Technology Limited.</p>
+  <nav aria-label="Footer"><a href="./">Home</a><a href="https://github.com/imsky1812/NotWin">GitHub</a><a href="https://github.com/imsky1812/NotWin/releases">Releases</a><a href="https://github.com/imsky1812/NotWin/blob/main/PRIVACY.md">Privacy</a><a href="https://github.com/imsky1812/NotWin/blob/main/LICENSE">License</a></nav>
+</footer>
+</body>
+</html>

@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>NotWin: a Nothing-style dock, notch and widgets for Windows 11</title>
+<meta name="description" content="Free, open-source shell for Windows 11 in the style of Nothing OS: a floating dock, a notch, fast search and desktop widgets. No account, no tracking.">
+<link rel="canonical" href="https://imsky1812.github.io/NotWin/">
+<meta name="robots" content="index, follow, max-image-preview:large, max-video-preview:-1">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#141212">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="NotWin">
+<meta property="og:title" content="NotWin: Windows 11, the Nothing way">
+<meta property="og:description" content="A floating dock, a notch, fast search and desktop widgets for Windows 11. Free and open source.">
+<meta property="og:url" content="https://imsky1812.github.io/NotWin/">
+<meta property="og:image" content="https://imsky1812.github.io/NotWin/img/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A wall of NotWin widgets round the words Just look">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="icon" href="img/notwin-48.png" sizes="48x48" type="image/png">
+<link rel="apple-touch-icon" href="img/notwin-256.png">
+<link rel="preload" href="fonts/Geist-Medium.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/InstrumentSerif-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<script>
+  (function () { var t; try { t = localStorage.getItem('notwin-theme'); } catch (e) {}
+    if (!t) t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+    document.documentElement.className = t + ' js'; })();
+</script>
+<link rel="stylesheet" href="css/site.css">
+<script type="module" src="js/home.js"></script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    { "@type": "WebSite", "@id": "https://imsky1812.github.io/NotWin/#site", "name": "NotWin", "url": "https://imsky1812.github.io/NotWin/", "inLanguage": "en" },
+    { "@type": "SoftwareApplication", "@id": "https://imsky1812.github.io/NotWin/#app", "name": "NotWin", "url": "https://imsky1812.github.io/NotWin/",
+      "description": "A Nothing-style shell for Windows 11: a floating dock, a notch, search, quick settings and desktop widgets.",
+      "applicationCategory": "UtilitiesApplication", "operatingSystem": "Windows 11 (64-bit)", "isAccessibleForFree": true,
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+      "downloadUrl": "https://github.com/imsky1812/NotWin/releases/latest/download/NotWin-Setup.exe",
+      "releaseNotes": "https://github.com/imsky1812/NotWin/releases", "license": "https://github.com/imsky1812/NotWin/blob/main/LICENSE",
+      "image": "https://imsky1812.github.io/NotWin/img/share.jpg", "sameAs": "https://github.com/imsky1812/NotWin" },
+    { "@type": "VideoObject", "name": "NotWin widgets", "description": "A clock, the weather, the playing song and the sun, then a whole wall of desktop widgets for Windows 11.", "thumbnailUrl": "https://imsky1812.github.io/NotWin/films/widgets.webp", "contentUrl": "https://imsky1812.github.io/NotWin/films/widgets.mp4", "uploadDate": "2026-12-27T00:00:00+05:30", "duration": "PT14S" },
+    { "@type": "VideoObject", "name": "NotWin notch", "description": "A notch for Windows 11 that is a clock, a player, a timer and a heads-up, then opens into a dashboard.", "thumbnailUrl": "https://imsky1812.github.io/NotWin/films/notch.webp", "contentUrl": "https://imsky1812.github.io/NotWin/films/notch.mp4", "uploadDate": "2026-12-27T00:00:00+05:30", "duration": "PT13S" },
+    { "@type": "VideoObject", "name": "NotWin dock", "description": "A floating dock for Windows 11 with live window previews that hides and comes back.", "thumbnailUrl": "https://imsky1812.github.io/NotWin/films/dock.webp", "contentUrl": "https://imsky1812.github.io/NotWin/films/dock.mp4", "uploadDate": "2026-12-27T00:00:00+05:30", "duration": "PT14S" },
+    { "@type": "VideoObject", "name": "NotWin search", "description": "Press Win and type to find an app, do a sum or switch on dark mode.", "thumbnailUrl": "https://imsky1812.github.io/NotWin/films/search.webp", "contentUrl": "https://imsky1812.github.io/NotWin/films/search.mp4", "uploadDate": "2026-12-27T00:00:00+05:30", "duration": "PT14S" },
+    { "@type": "VideoObject", "name": "NotWin light and dark", "description": "One switch turns the whole Windows 11 desktop from light to dark.", "thumbnailUrl": "https://imsky1812.github.io/NotWin/films/theme.webp", "contentUrl": "https://imsky1812.github.io/NotWin/films/theme.mp4", "uploadDate": "2026-12-27T00:00:00+05:30", "duration": "PT14S" }
+  ]
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+<div class="wallpaper" aria-hidden="true"><i></i><i></i><i></i></div>
+
+<header class="notch" id="notch">
+  <button class="notch-pill" id="notchPill" type="button" aria-expanded="false" aria-controls="menu" aria-label="Menu"><svg id="notchFace" aria-hidden="true"></svg></button>
+  <nav class="menu" id="menu" aria-label="Main">
+    <div class="menu-tiles">
+      <a class="mt mt-main" href="https://github.com/imsky1812/NotWin/releases/latest/download/NotWin-Setup.exe"><i data-ic="l_dl"></i><b>Download</b><span>For Windows 11</span></a>
+      <a class="mt" href="setup.html"><i data-ic="l_box"></i><b>Set it up</b><span>About a minute</span></a>
+      <a class="mt" href="calendar.html"><i data-ic="l_grid"></i><b>Google Calendar</b><span>On your desktop</span></a>
+      <a class="mt" href="#questions"><i data-ic="chat"></i><b>Questions</b><span>And honest answers</span></a>
+    </div>
+    <div class="menu-foot">
+      <a href="#widgets">Widgets</a><a href="#the-notch">Notch</a><a href="#dock">Dock</a><a href="#search">Search</a><a href="#theme">Theme</a>
+      <a class="end" href="https://github.com/imsky1812/NotWin">GitHub</a>
+    </div>
+  </nav>
+</header>
+
+<main id="main">
+
+<section class="hero" id="top">
+  <div class="hero-words">
+    <h1>Windows 11, <span class="serif">the Nothing way.</span></h1>
+    <p>NotWin is a free dock, notch, search and set of desktop widgets that take the place of your taskbar.</p>
+    <a class="btn" href="https://github.com/imsky1812/NotWin/releases/latest/download/NotWin-Setup.exe"><i data-ic="l_dl"></i>Download NotWin</a>
+    <p class="small">For Windows 11, 64-bit. About 120 MB.</p>
+  </div>
+  <div class="wall" id="wall"></div>
+</section>
+
+<section class="feat" id="widgets">
+  <div class="head split">
+    <h2>Your desktop answers <span class="serif">at a glance.</span></h2>
+    <p>Clocks, weather, music, calendar, toggles, timers, photos, even a game of noughts and crosses. Drag them, resize them and they snap to a dot grid. The ones above work: press a few.</p>
+  </div>
+  <figure class="film" data-film="Widgets">
+    <video muted loop playsinline preload="none" poster="films/widgets.webp" width="1920" height="1080" src="films/widgets.mp4" aria-label="Film: a clock, the weather, the playing song and the sun, then a whole wall of widgets"></video>
+  </figure>
+</section>
+
+<section class="feat side" id="the-notch">
+  <figure class="film" data-film="Notch">
+    <video muted loop playsinline preload="none" poster="films/notch.webp" width="1920" height="1080" src="films/notch.mp4" aria-label="Film: the notch is a clock, a player, a timer and a heads-up, then opens into the dashboard"></video>
+  </figure>
+  <div class="head">
+    <h2>One small pill <span class="serif">does the lot.</span></h2>
+    <p>The notch shows the time until something matters more: a song, a timer, a message, the charger. Rest the mouse on it and it opens into your clipboard, notes, weather and tools.</p>
+    <div class="chips" id="faces" role="group" aria-label="Change the notch at the top of this page">
+      <button type="button" data-face="music">Song</button><button type="button" data-face="timer">Timer</button><button type="button" data-face="note">Message</button><button type="button" data-face="power">Charging</button><button type="button" data-face="open">Opened</button>
+    </div>
+    <p class="small">Press one and look at the top of this page.</p>
+  </div>
+</section>
+
+<section class="feat" id="dock">
+  <div class="head split">
+    <h2>A dock that's gone <span class="serif">when you look away.</span></h2>
+    <p>It floats over your windows with your apps, Wi-Fi, volume, battery and clock. Move away and it hides; touch the bottom edge and it's back. Rest on an app to see its windows live.</p>
+  </div>
+  <figure class="film" data-film="Dock">
+    <video muted loop playsinline preload="none" poster="films/dock.webp" width="1920" height="1080" src="films/dock.mp4" aria-label="Film: a floating dock with live window previews that hides and comes back"></video>
+  </figure>
+  <div class="dock-try" id="dockTry"></div>
+</section>
+
+<section class="feat side flip" id="search">
+  <figure class="film" data-film="Search">
+    <video muted loop playsinline preload="none" poster="films/search.webp" width="1920" height="1080" src="films/search.mp4" aria-label="Film: press Win and type to find an app, do a sum or switch on dark mode"></video>
+  </figure>
+  <div class="head">
+    <h2>Press Win, <span class="serif">just type.</span></h2>
+    <p>Apps, settings and files on your PC, sums, and things to do. Nothing you type is looked up on the web. This one searches the page:</p>
+    <div class="finder" id="finder">
+      <div class="hits" id="hits" role="listbox" aria-label="Results"></div>
+      <div class="field"><i data-ic="l_search"></i><span class="ghost" id="ghost" aria-hidden="true"></span>
+        <input id="q" type="text" role="combobox" aria-expanded="true" aria-controls="hits" aria-autocomplete="both" aria-label="Search this page" placeholder="Try dark mode" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="40"></div>
+    </div>
+  </div>
+</section>
+
+<section class="feat middle" id="theme">
+  <div class="head">
+    <h2>One switch, <span class="serif">everything follows.</span></h2>
+    <p>The dock, the notch, every widget and every window change together. So does this page.</p>
+    <button class="theme-pill" id="themePill" type="button" role="switch" aria-checked="true" aria-label="Dark mode"></button>
+  </div>
+  <figure class="film" data-film="Theme">
+    <video muted loop playsinline preload="none" poster="films/theme.webp" width="1920" height="1080" src="films/theme.mp4" aria-label="Film: one switch turns the whole desktop from light to dark"></video>
+  </figure>
+</section>
+
+<section class="feat" id="instead">
+  <div class="head split">
+    <h2>The keys you know, <span class="serif">better answers.</span></h2>
+    <p>NotWin's own versions answer the shortcuts you already use. Settings gives any of them back to Windows.</p>
+  </div>
+  <dl class="parts">
+    <div id="p-files"><dt><i data-ic="l_folder"></i>Files <kbd>Win E</kbd></dt><dd>Tabs, search, undo, zip, the Recycle Bin and quick look.</dd></div>
+    <div id="p-tab"><dt><i data-ic="l_winw"></i>Window switcher <kbd>Alt Tab</kbd></dt><dd>Live windows that you can search and close.</dd></div>
+    <div id="p-clip"><dt><i data-ic="clip"></i>Clipboard <kbd>Win V</kbd></dt><dd>Your last 50 copies, with pins and search.</dd></div>
+    <div id="p-shot"><dt><i data-ic="l_crop"></i>Screenshots <kbd>Win Shift S</kbd></dt><dd>Draw, blur, or copy the text out of a picture.</dd></div>
+    <div id="p-tasks"><dt><i data-ic="l_chip"></i>Tasks <kbd>Ctrl Shift Esc</kbd></dt><dd>Apps, hardware, startup, services and every process.</dd></div>
+    <div id="p-quick"><dt><i data-ic="l_half"></i>Quick settings <kbd>Win A</kbd></dt><dd>Wi-Fi, Bluetooth, sound, brightness and notifications.</dd></div>
+    <div id="p-photos"><dt><i data-ic="l_pic"></i>Photos</dt><dd>Crop, light, drawing, captions and video trimming.</dd></div>
+    <div id="p-notepad"><dt><i data-ic="l_doc"></i>Notepad</dt><dd>Tabs that come back, find and replace, printing.</dd></div>
+    <div id="p-calc"><dt><i data-ic="l_calc"></i>Calculator</dt><dd>Scientific, programmer, graphs, units, currency and dates.</dd></div>
+    <div id="p-vol"><dt><i data-ic="l_vol"></i>Volume and brightness</dt><dd>A dot scale that comes down from the notch.</dd></div>
+  </dl>
+</section>
+
+<section class="feat" id="install">
+  <div class="head split">
+    <h2>Ready in <span class="serif">about a minute.</span></h2>
+    <p>One file, with everything it needs inside. NotWin starts with Windows from then on, and tells you when there's a new version.</p>
+  </div>
+  <ol class="steps">
+    <li><span class="num" data-num="1" aria-hidden="true"></span><h3>Download and open it</h3><p>Windows may say <q>Windows protected your PC</q>, because NotWin isn't signed by a known publisher yet. Choose <b>More info</b>, then <b>Run anyway</b>.</p></li>
+    <li><span class="num" data-num="2" aria-hidden="true"></span><h3>Press Install</h3><p>Say <b>Yes</b> to the admin question first. The card shows each step as it goes, for about half a minute.</p></li>
+    <li><span class="num" data-num="3" aria-hidden="true"></span><h3>Touch the bottom edge</h3><p>The dock is there instead of your taskbar. Tap <kbd>Win</kbd> to search, and rest on the notch to open it.</p></li>
+  </ol>
+  <div class="row">
+    <a class="btn" href="https://github.com/imsky1812/NotWin/releases/latest/download/NotWin-Setup.exe"><i data-ic="l_dl"></i>Download NotWin</a>
+    <a class="link" href="setup.html">Read the full setup guide</a>
+  </div>
+</section>
+
+<section class="feat side" id="calendar">
+  <div class="cal" id="cal" aria-hidden="true"></div>
+  <div class="head">
+    <h2>Your Google Calendar, <span class="serif">on the desktop.</span></h2>
+    <p>Dots under the days that have something on, and your next meeting counting down. NotWin can only read it, never change it.</p>
+    <p>You connect it through a Google sign-in that you own, so nobody else's app ever sees your events. You set that up once, in about five minutes.</p>
+    <a class="link" href="calendar.html">Follow the Google Calendar guide</a>
+  </div>
+</section>
+
+<section class="feat" id="private">
+  <div class="head split">
+    <h2>What's yours <span class="serif">stays on your PC.</span></h2>
+    <p>No account and no analytics. NotWin's author receives nothing from your PC. It goes online only for these. The <a href="https://github.com/imsky1812/NotWin/blob/main/PRIVACY.md">privacy policy</a> says what is sent, and to whom.</p>
+  </div>
+  <ul class="online">
+    <li><i data-ic="cloudsun"></i>The weather, for a city you choose</li>
+    <li><i data-ic="l_dl"></i>Its own updates</li>
+    <li><i data-ic="l_globe"></i>Icons of sites you bookmark</li>
+    <li><i data-ic="l_swap"></i>Exchange rates, when you convert money</li>
+    <li><i data-ic="l_search"></i>A web search, when you ask for one</li>
+    <li><i data-ic="l_grid"></i>Google Calendar, if you connect it</li>
+  </ul>
+</section>
+
+<section class="feat side top" id="questions">
+  <div class="head"><h2>Good <span class="serif">questions.</span></h2></div>
+  <div class="faq">
+    <details name="faq"><summary>Is it free?</summary><p>Yes. NotWin is free and open source under the MIT License. The code is <a href="https://github.com/imsky1812/NotWin">on GitHub</a>.</p></details>
+    <details name="faq"><summary>How do I get my normal taskbar back?</summary><p>Right-click the start button and choose <b>Quit NotWin</b>, or uninstall it from Windows' Settings. A small helper brings the taskbar back even if NotWin crashes.</p></details>
+    <details name="faq"><summary>Why does Windows warn me about the installer?</summary><p>Because it isn't signed by a publisher Windows knows. Setup makes a certificate just for your PC and signs NotWin with it. Signed releases are being prepared.</p></details>
+    <details name="faq"><summary>Smart App Control blocks it. What can I do?</summary><p>Smart App Control has no <b>Run anyway</b> button and no exceptions for single apps. While it's on, NotWin can't be installed on that PC until its releases are signed.</p></details>
+    <details name="faq"><summary>Does it work on Windows 10?</summary><p>No, only on Windows 11, 64-bit.</p></details>
+    <details name="faq"><summary>Does it change my Windows settings?</summary><p>Only when you ask it to, with a toggle or the theme switch. It hides the taskbar while it runs and gives it back when it quits.</p></details>
+    <details name="faq"><summary>Is NotWin made by Nothing?</summary><p>No. It's an independent project in the style of Nothing OS, not affiliated with or endorsed by Nothing Technology Limited.</p></details>
+  </div>
+</section>
+
+<section class="last" id="download">
+  <svg class="mark" id="mark" viewBox="0 0 256 256" aria-hidden="true"></svg>
+  <h2 class="serif">NotWin</h2>
+  <a class="btn" href="https://github.com/imsky1812/NotWin/releases/latest/download/NotWin-Setup.exe"><i data-ic="l_dl"></i>Download NotWin</a>
+  <p class="small">For Windows 11, 64-bit. About 120 MB. Free.</p>
+</section>
+</main>
+
+<footer>
+  <p>NotWin is an independent project, not affiliated with or endorsed by Nothing Technology Limited.</p>
+  <nav aria-label="Footer"><a href="https://github.com/imsky1812/NotWin">GitHub</a><a href="https://github.com/imsky1812/NotWin/releases">Releases</a><a href="https://github.com/imsky1812/NotWin/blob/main/PRIVACY.md">Privacy</a><a href="https://github.com/imsky1812/NotWin/blob/main/LICENSE">License</a></nav>
+</footer>
+</body>
+</html>

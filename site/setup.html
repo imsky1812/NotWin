@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>How to install NotWin on Windows 11: setup guide</title>
+<meta name="description" content="Install NotWin on Windows 11 in four steps: download, get past the SmartScreen warning, say Yes, press Install. Plus updating, uninstalling and fixes.">
+<link rel="canonical" href="https://imsky1812.github.io/NotWin/setup.html">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#141212">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="NotWin">
+<meta property="og:title" content="Set up NotWin, step by step">
+<meta property="og:description" content="Four steps from the download to the dock, then where everything is, updates and fixes.">
+<meta property="og:url" content="https://imsky1812.github.io/NotWin/setup.html">
+<meta property="og:image" content="https://imsky1812.github.io/NotWin/img/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A wall of NotWin widgets round the words Just look">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="icon" href="img/notwin-48.png" sizes="48x48" type="image/png">
+<link rel="apple-touch-icon" href="img/notwin-256.png">
+<link rel="preload" href="fonts/Geist-Medium.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/InstrumentSerif-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<script>
+  (function () { var t; try { t = localStorage.getItem('notwin-theme'); } catch (e) {}
+    if (!t) t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+    document.documentElement.className = t + ' js'; })();
+</script>
+<link rel="stylesheet" href="css/site.css">
+<link rel="stylesheet" href="css/guide.css">
+<script type="module" src="js/setup.js"></script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    { "@type": "BreadcrumbList", "itemListElement": [
+      { "@type": "ListItem", "position": 1, "name": "NotWin", "item": "https://imsky1812.github.io/NotWin/" },
+      { "@type": "ListItem", "position": 2, "name": "Setup guide", "item": "https://imsky1812.github.io/NotWin/setup.html" } ] },
+    { "@type": "HowTo", "name": "How to install NotWin on Windows 11", "url": "https://imsky1812.github.io/NotWin/setup.html", "inLanguage": "en",
+      "description": "Install NotWin, a Nothing-style shell for Windows 11, from the download to the dock.", "image": "https://imsky1812.github.io/NotWin/img/share.jpg",
+      "step": [
+        { "@type": "HowToStep", "position": 1, "name": "Download NotWin", "url": "https://imsky1812.github.io/NotWin/setup.html#download", "text": "Download NotWin-Setup.exe from GitHub. It is about 120 MB and has everything it needs inside." },
+        { "@type": "HowToStep", "position": 2, "name": "Open the file", "url": "https://imsky1812.github.io/NotWin/setup.html#open", "text": "Double-click NotWin-Setup.exe. If Windows says it protected your PC, choose More info, then Run anyway." },
+        { "@type": "HowToStep", "position": 3, "name": "Say Yes to Windows", "url": "https://imsky1812.github.io/NotWin/setup.html#yes", "text": "Windows asks whether the app may make changes to your device. Choose Yes." },
+        { "@type": "HowToStep", "position": 4, "name": "Press Install", "url": "https://imsky1812.github.io/NotWin/setup.html#install", "text": "Press Install on NotWin's setup card and wait about half a minute. The dock takes the place of the taskbar." } ] }
+  ]
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the guide</a>
+<div class="wallpaper" aria-hidden="true"><i></i><i></i><i></i></div>
+
+<header class="notch" id="notch">
+  <button class="notch-pill" id="notchPill" type="button" aria-expanded="false" aria-controls="menu" aria-label="Menu"><svg id="notchFace" aria-hidden="true"></svg></button>
+  <nav class="menu" id="menu" aria-label="Main">
+    <div class="menu-tiles">
+      <a class="mt mt-main" href="https://github.com/imsky1812/NotWin/releases/latest/download/NotWin-Setup.exe"><i data-ic="l_dl"></i><b>Download</b><span>For Windows 11</span></a>
+      <a class="mt" href="./"><i data-ic="l_home"></i><b>Home</b><span>What NotWin does</span></a>
+      <a class="mt" href="calendar.html"><i data-ic="l_grid"></i><b>Google Calendar</b><span>On your desktop</span></a>
+      <a class="mt" href="#stuck"><i data-ic="chat"></i><b>Something stuck?</b><span>Fixes for setup</span></a>
+    </div>
+    <div class="menu-foot">
+      <a href="#steps">The four steps</a><a href="#around">Find your way</a><a href="#yours">Make it yours</a><a href="#later">Update and uninstall</a>
+      <a class="end" href="https://github.com/imsky1812/NotWin">GitHub</a>
+    </div>
+  </nav>
+</header>
+
+<main id="main">
+
+<section class="feat side opening">
+  <div class="head">
+    <h1>Set up NotWin, <span class="serif">step by step.</span></h1>
+    <p>Four short steps, about a minute in all. The pictures here work, so you can try each one before you do it for real.</p>
+    <div class="row">
+      <a class="btn" href="https://github.com/imsky1812/NotWin/releases/latest/download/NotWin-Setup.exe"><i data-ic="l_dl"></i>Download NotWin</a>
+      <a class="link" href="#stuck">Something stuck?</a>
+    </div>
+  </div>
+  <div class="needs">
+    <h2>Before you start</h2>
+    <ul>
+      <li><i data-ic="l_winw"></i><div><b>Windows 11, 64-bit</b><p>Windows 10 won't work. There is nothing else to install first.</p></div></li>
+      <li><i data-ic="l_shield"></i><div><b>An administrator's yes</b><p>Setup puts NotWin in Program Files, so Windows asks once.</p></div></li>
+      <li><i data-ic="l_lock"></i><div><b>Smart App Control off</b><p>Where it's on, Windows blocks NotWin and offers no way round. You'll find it in Windows Security, under App &amp; browser control.</p></div></li>
+    </ul>
+  </div>
+</section>
+
+<section class="feat" id="steps">
+  <h2>From the download <span class="serif">to the dock.</span></h2>
+  <ol class="walk" id="walk">
+    <li id="download" data-step="Download">
+      <span class="num" data-num="1" aria-hidden="true"></span>
+      <div class="say">
+        <h3>Download it</h3>
+        <p>You get one file, <b>NotWin-Setup.exe</b>, from NotWin's page on GitHub. It's about 120 MB.</p>
+        <p>Your browser may hold it back, because few people have downloaded it yet. Choose <b>Keep</b>. In Edge that's behind the three dots next to the file.</p>
+        <a class="link" href="https://github.com/imsky1812/NotWin/releases/latest/download/NotWin-Setup.exe">Download NotWin-Setup.exe</a>
+      </div>
+      <div class="pic" aria-hidden="true">
+        <div class="sheet file">
+          <img src="img/notwin-48.png" width="48" height="48" alt="">
+          <div><b>NotWin-Setup.exe</b><div class="fill"></div><span>About 120 MB</span></div>
+        </div>
+      </div>
+    </li>
+    <li id="open" data-step="Open it">
+      <span class="num" data-num="2" aria-hidden="true"></span>
+      <div class="say">
+        <h3>Open the file</h3>
+        <p>Double-click it in your Downloads folder. Windows may stop and say <q>Windows protected your PC</q>.</p>
+        <p>It says that about any app whose publisher it doesn't know, and NotWin isn't signed by a known one yet. Choose <b>More info</b>, then <b>Run anyway</b>. Do this only for a file you got from the link on this page.</p>
+      </div>
+      <div class="pic">
+        <div class="sheet smart" id="smart">
+          <b class="big">Windows protected your PC</b>
+          <p>Microsoft Defender SmartScreen prevented an unrecognized app from starting. Running this app might put your PC at risk.</p>
+          <button class="more" id="moreInfo" type="button" aria-expanded="false" aria-controls="smartMore">More info</button>
+          <div class="extra" id="smartMore"><div>
+            <dl><dt>App</dt><dd>NotWin-Setup.exe</dd><dt>Publisher</dt><dd>Unknown publisher</dd></dl>
+            <div class="ends"><button class="flat main" id="runAnyway" type="button">Run anyway</button><span class="flat">Don't run</span></div>
+          </div></div>
+        </div>
+        <p class="small">Drawn for this guide. Press <b>More info</b> to see where <b>Run anyway</b> is hiding.</p>
+      </div>
+    </li>
+    <li id="yes" data-step="Say Yes">
+      <span class="num" data-num="3" aria-hidden="true"></span>
+      <div class="say">
+        <h3>Say Yes to Windows</h3>
+        <p>The screen dims and Windows asks if the app may make changes to your device. Choose <b>Yes</b>.</p>
+        <p>NotWin needs it once, to go into Program Files and to sign itself with a certificate made just for your PC. That signature is what lets the dock float above every window. Afterwards NotWin runs as you, not as an administrator.</p>
+      </div>
+      <div class="pic" aria-hidden="true">
+        <div class="sheet uac">
+          <span>User Account Control</span>
+          <b class="big">Do you want to allow this app from an unknown publisher to make changes to your device?</b>
+          <p><b>NotWin-Setup.exe</b><br>Publisher: Unknown</p>
+          <div class="ends"><span class="flat main">Yes</span><span class="flat">No</span></div>
+        </div>
+      </div>
+    </li>
+    <li id="install" data-step="Install">
+      <span class="num" data-num="4" aria-hidden="true"></span>
+      <div class="say">
+        <h3>Press Install</h3>
+        <p>NotWin's own card opens. Press <b>Install</b> and it shows each step as it goes, for about half a minute.</p>
+        <p>Your taskbar then gives way to the dock, and the card says <q>NotWin is installed</q>. From now on NotWin starts with Windows.</p>
+      </div>
+      <div class="pic">
+        <div class="setup dark" id="setup" role="group" aria-label="NotWin's setup card, to try">
+          <video muted loop playsinline preload="none" poster="films/widgets.webp" src="films/widgets.mp4" aria-hidden="true" tabindex="-1"></video>
+          <div class="foot">
+            <div class="top"><img src="img/icon.svg" width="18" height="18" alt=""><b id="setupTitle" aria-live="polite">Install NotWin</b><span id="setupState"></span></div>
+            <div class="track"><i id="setupBar"></i></div>
+            <p id="setupSays">A dock, notch, launcher and widgets in place of the Windows taskbar. It starts with Windows, and you can uninstall it any time in Settings &gt; Apps.</p>
+            <div class="tiles"><span class="tile only-ask"><i data-ic="l_x"></i>Not now</span><button class="tile main" id="setupGo" type="button"><i data-ic="l_dl"></i><span>Install</span></button></div>
+          </div>
+        </div>
+        <p class="small">Press <b>Install</b> to see it happen, sped up. This page installs nothing.</p>
+      </div>
+    </li>
+  </ol>
+</section>
+
+<section class="feat" id="around">
+  <div class="head split">
+    <h2>Find your <span class="serif">way around.</span></h2>
+    <p>Almost everything in NotWin stays out of sight until you reach for it. These are the five places to know.</p>
+  </div>
+  <div class="map">
+    <div class="scene" id="scene" data-at="dock" aria-hidden="true"></div>
+    <ul class="places" id="places">
+      <li><button type="button" data-at="dock"><b>The bottom edge</b><span>Push the mouse all the way down and the dock comes up. Move away and it hides.</span></button></li>
+      <li><button type="button" data-at="win"><b>The <kbd>Win</kbd> key</b><span>Tap it and type. It finds apps, settings and files, and does sums.</span></button></li>
+      <li><button type="button" data-at="notch"><b>The notch</b><span>Rest the mouse on it for your timer, music, clipboard and notes.</span></button></li>
+      <li><button type="button" data-at="widget"><b>Any widget</b><span>Right-click it and choose Edit widgets to drag, resize, add or remove.</span></button></li>
+      <li><button type="button" data-at="start"><b>The start button</b><span>Right-click it for Settings, for a dock that stays up, and to quit.</span></button></li>
+    </ul>
+  </div>
+</section>
+
+<section class="feat" id="yours">
+  <div class="head split">
+    <h2>Now make <span class="serif">it yours.</span></h2>
+    <p>Open Settings with the small gear in the open notch, or by right-clicking the start button. Start with these.</p>
+  </div>
+  <dl class="parts">
+    <div><dt><i data-ic="cloudsun"></i>Weather</dt><dd>Type your city. The notch, Start and the widgets all use it.</dd></div>
+    <div><dt><i data-ic="l_half"></i>Theme</dt><dd>Light or dark, with a choice of eight accent colours.</dd></div>
+    <div><dt><i data-ic="l_app"></i>Widgets</dt><dd>Small, medium or large, all at once.</dd></div>
+    <div><dt><i data-ic="l_winw"></i>Instead of Windows</dt><dd>Which shortcuts NotWin answers, and which go back to Windows.</dd></div>
+    <div><dt><i data-ic="l_grid"></i>Google Calendar</dt><dd>Your events on the desktop. <a href="calendar.html">Follow the guide</a>, it takes about five minutes.</dd></div>
+    <div><dt><i data-ic="l_rot"></i>Sync</dt><dd>Share your setup between PCs through a folder such as OneDrive.</dd></div>
+  </dl>
+</section>
+
+<section class="feat" id="later">
+  <h2>Update it, quit it, <span class="serif">or let it go.</span></h2>
+  <div class="three">
+    <div><i data-ic="l_dl"></i><h3>Update</h3><p>NotWin tells you when there's a new version. Choose <b>Update now</b>, then <b>Yes</b>. It closes for a moment and comes back by itself, with your widgets, notes and settings as they were.</p></div>
+    <div><i data-ic="l_power"></i><h3>Quit and come back</h3><p>Right-click the start button and choose <b>Quit NotWin</b>. Your Windows taskbar returns at once. To start again, search for <b>NotWin</b> in Start and open it.</p></div>
+    <div><i data-ic="l_bin"></i><h3>Uninstall</h3><p>In Windows' Settings, go to <b>Apps</b>, <b>Installed apps</b>, <b>NotWin</b>, <b>Uninstall</b>. The taskbar comes back. Your notes and settings stay in <code>%AppData%\NotWin</code>; delete that folder too if you want nothing left.</p></div>
+  </div>
+</section>
+
+<section class="feat side top" id="stuck">
+  <div class="head"><h2>If something <span class="serif">gets stuck.</span></h2><p>Not here? <a href="https://github.com/imsky1812/NotWin/issues">Ask on GitHub</a> and say what the message was.</p></div>
+  <div class="faq">
+    <details name="faq"><summary>There is no "Run anyway" button</summary><p>Press <b>More info</b> first; the button only shows after that. If the message is from Smart App Control instead, there is no such button and no exception for a single app, so NotWin can't be installed on that PC until its releases are signed. On a work or school PC, whoever manages it may have blocked unknown apps.</p></details>
+    <details name="faq"><summary>"This file doesn't have NotWin inside it"</summary><p>The download was cut short. The whole file is about 120 MB. Delete the one you have and <a href="https://github.com/imsky1812/NotWin/releases/latest/download/NotWin-Setup.exe">download it again</a>.</p></details>
+    <details name="faq"><summary>"Setup did not finish"</summary><p>The card says why under the title. Restart the PC and run the same file once more. If it stops again, the full story is in <code>%TEMP%\NotWin-Setup.log</code>.</p></details>
+    <details name="faq"><summary>Setup waits at "Copying"</summary><p>You're updating while NotWin Files is still copying, or NotWin Photos has changes you haven't saved. Setup waits so that nothing is lost. Let the copy finish, or save the photo, and it goes on.</p></details>
+    <details name="faq"><summary>I said No, or closed the card</summary><p>Then nothing was installed. Open <b>NotWin-Setup.exe</b> again whenever you like.</p></details>
+    <details name="faq"><summary>"Fenn is running"</summary><p>Fenn also takes the place of the taskbar, and two at once would fight over it. Quit Fenn, then choose <b>Check again</b>.</p></details>
+    <details name="faq"><summary>My taskbar is still hidden after quitting</summary><p>A small helper normally brings it back, even after a crash. If it ever doesn't, open Terminal, paste this line and press Enter:</p><div class="cmd"><code id="fix">&amp; 'C:\Program Files\NotWin\NotWin.Watchdog.exe' --restore-now --state "$env:APPDATA\NotWin"</code><button type="button" id="copyFix">Copy</button></div></details>
+  </div>
+</section>
+
+<section class="next">
+  <a class="btn" href="https://github.com/imsky1812/NotWin/releases/latest/download/NotWin-Setup.exe"><i data-ic="l_dl"></i>Download NotWin</a>
+  <a class="link" href="./">See what it does</a>
+</section>
+</main>
+
+<footer>
+  <p>NotWin is an independent project, not affiliated with or endorsed by Nothing Technology Limited.</p>
+  <nav aria-label="Footer"><a href="./">Home</a><a href="https://github.com/imsky1812/NotWin">GitHub</a><a href="https://github.com/imsky1812/NotWin/releases">Releases</a><a href="https://github.com/imsky1812/NotWin/blob/main/PRIVACY.md">Privacy</a><a href="https://github.com/imsky1812/NotWin/blob/main/LICENSE">License</a></nav>
+</footer>
+</body>
+</html>
