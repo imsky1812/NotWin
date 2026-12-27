@@ -33,6 +33,21 @@ Windows taskbar back.
 
 ![The notch dashboard: weather, clipboard, notes and timer tiles](docs/readme/notch.png)
 
+## See it move
+
+Five short films, about 14 seconds each. Click one to play it full size, with sound.
+
+[![Widgets film: a clock, the weather, the playing song and the sun, then a whole wall of widgets](docs/readme/intro/widgets.webp)](docs/readme/intro/widgets.mp4)
+
+**Widgets**: the time, the weather, the song and the sun, at a glance.
+
+| | |
+|---|---|
+| [![Notch film: the pill is a clock, a player, a timer and a heads-up, then opens into the dashboard](docs/readme/intro/notch.webp)](docs/readme/intro/notch.mp4) | [![Dock film: a floating dock with live window previews that hides and comes back](docs/readme/intro/dock.webp)](docs/readme/intro/dock.mp4) |
+| **Notch**: a clock, a player, a timer and a heads-up in one pill | **Dock**: live previews, gone when you look away |
+| [![Search film: press Win and type to find an app, do a sum or switch on dark mode](docs/readme/intro/search.webp)](docs/readme/intro/search.mp4) | [![Theme film: one switch turns the whole desktop from light to dark](docs/readme/intro/theme.webp)](docs/readme/intro/theme.mp4) |
+| **Search**: press **Win**, then just type | **Theme**: one switch, and everything follows |
+
 ## Quickstart
 
 **[⬇ Download NotWin-Setup.exe](https://github.com/imsky1812/NotWin/releases/latest/download/NotWin-Setup.exe)**
